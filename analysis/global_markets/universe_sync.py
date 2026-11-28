@@ -1,15 +1,20 @@
 """Refresh persistent BIAP Global instrument-universe snapshots.
 
 Usage:
-    python -m global_markets.universe_sync
+    python -m global_markets.universe_sync                 # background allowlist only
+    python -m global_markets.universe_sync --all-markets   # every configured exchange (daily list refresh)
+
+``--all-markets`` refreshes the instrument LISTS of all configured exchanges, because API requests only read the stored
+copies. It starts no scan and fetches no filing, so the background allowlist for that work is unchanged. It exits 1 when
+any market failed (that market keeps its previous list).
 
 BIAP_GLOBAL_UNIVERSE_SYNC_MARKETS accepts comma-separated COUNTRY:EXCHANGE
-pairs or the value ``all``. Markets not covered by the scheduled set are still
-cached on demand whenever the app opens them.
+pairs or the value ``all`` (used without ``--all-markets``).
 """
 from __future__ import annotations
 
 import os
+import sys
 
 from .background_scope import is_background_country
 from .country_packs import COUNTRY_PACKS, get_exchange
@@ -57,6 +62,10 @@ _DEFAULT_TARGETS = (
 )
 
 
+def _all_exchanges() -> list[tuple[str, str]]:
+    return [(country, exchange.code) for country, pack in COUNTRY_PACKS.items() for exchange in pack.exchanges]
+
+
 def _targets() -> list[tuple[str, str]]:
     raw = (os.environ.get("BIAP_GLOBAL_UNIVERSE_SYNC_MARKETS") or "").strip()
     if raw.lower() == "all":
@@ -89,11 +98,12 @@ def _targets() -> list[tuple[str, str]]:
     return result
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    all_markets = "--all-markets" in (sys.argv[1:] if argv is None else argv)
     registry = build_registry()
     ok = 0
     failed = 0
-    for country, exchange in _targets():
+    for country, exchange in _all_exchanges() if all_markets else _targets():
         try:
             provider = registry.universe(country, exchange)
             upstream = getattr(provider, "upstream", provider)
@@ -127,6 +137,8 @@ def main() -> int:
             print(f"UNIVERSE_SYNC failed {country}:{exchange} error={type(exc).__name__}:{str(exc)[:220]}")
             failed += 1
     print(f"UNIVERSE_SYNC complete ok={ok} failed={failed}")
+    if all_markets:
+        return 1 if failed or not ok else 0
     return 0 if ok else 1
 
 
