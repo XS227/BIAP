@@ -13,8 +13,11 @@ Not deployed. Nothing below has been run on production.
 - Instrument lists are written to disk also under `ONLINE_FIRST` (company filings and prices are unaffected).
 - No API request downloads a list. A missing list gives 503 `data not yet available` on `/global/instruments`.
 - `/global/risk` answers 200 "data not yet available" (no level) for a ticker that is not in the stored list.
-- New job `universe_sync --all-markets` with `biap-global-universe-refresh.timer`, daily 05:00 UTC. It refreshes **lists only**, for all
-  38 configured exchanges. Scans and filing jobs keep the six-country allowlist.
+- New job `universe_sync --all-markets` with `biap-global-universe-refresh.timer`, daily 05:00 UTC. It refreshes **lists only**, for the
+  35 configured exchanges outside the agents' excluded countries (Iran is left out: its three stored lists stay as they are). Scans and
+  filing jobs keep the six-country allowlist.
+- A market that fails but has a usable stored list is logged as `UNIVERSE_SYNC warning` with the list's age. The unit fails only when a
+  market has no usable stored list, or when no list was saved.
 - Scheduled scans keep refreshing a stale list as before, and now the result is stored.
 
 ## Staging measurement (copy of the stored lists, 3 concurrent `GET /global/instruments/DE/FRANKFURT?limit=500`, 2 rounds)
@@ -24,8 +27,11 @@ Not deployed. Nothing below has been run on production.
 | this change, same old list | 109 MB | 105 MB | 0.10 - 0.31 | 0 |
 | this change, list from the job | 106 MB | 103 MB | 0.11 - 0.32 | 0 |
 
-Job run on a staging copy: 37 of 38 exchanges refreshed in 433 s, peak 449 MB, count changes between -6.2% and +3.7%. GB/LSE failed:
+First job run on a staging copy (before Iran was left out): 37 of 38 exchanges refreshed in 433 s, peak 449 MB, count changes between -6.2% and +3.7%. GB/LSE failed:
 `api.londonstockexchange.com` resolved to no address from the server that day; it keeps its list of 2026-10-19.
+
+Second run, after leaving Iran out and changing the exit rule: 33 of 35 saved, exit code 0, peak 451 MB, Iranian list files unchanged.
+Warnings: GB/LSE (same address problem, list of 2026-10-19) and NZ/NZX (incomplete crawl, 176 of 177, list of 2026-10-14).
 
 ## Deploy (needs approval, outside the restart windows)
 Run the job right after the restart: until then IN/BSE has no usable stored list.
@@ -35,7 +41,7 @@ cd /home/ubuntu/biap-global/BIAP
 sudo deploy/restart-global-prod.sh <sha>
 sudo install -m 644 deploy/systemd/biap-global-universe-refresh.service deploy/systemd/biap-global-universe-refresh.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start biap-global-universe-refresh.service      # about 7 minutes; exit 1 if any exchange failed
+sudo systemctl start biap-global-universe-refresh.service      # about 7 minutes; exit 1 only if a market has no list
 journalctl -u biap-global-universe-refresh --since "-15min" --no-pager | grep UNIVERSE_SYNC
 sudo systemctl enable --now biap-global-universe-refresh.timer
 ```

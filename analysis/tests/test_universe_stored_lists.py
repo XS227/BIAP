@@ -145,14 +145,12 @@ def test_every_registered_list_provider_is_the_stored_one():
             assert isinstance(registry.universe(country, spec.code), PersistentUniverseProvider), (country, spec.code)
 
 
-def test_daily_job_covers_every_exchange_and_reports_failures(monkeypatch):
+def test_daily_job_covers_every_agent_scope_exchange_and_not_iran(monkeypatch):
     seen: list[tuple[str, str]] = []
 
     class Provider:
         def refresh(self, *, country, exchange):
             seen.append((country, exchange))
-            if (country, exchange) == ("DE", "XETRA"):
-                raise GlobalProviderError("upstream down")
             return [object()]
 
     class Registry:
@@ -160,9 +158,66 @@ def test_daily_job_covers_every_exchange_and_reports_failures(monkeypatch):
             return Provider()
 
     monkeypatch.setattr(universe_sync, "build_registry", Registry)
-    assert universe_sync.main(["--all-markets"]) == 1
-    expected = {(c, e.code) for c, pack in COUNTRY_PACKS.items() for e in pack.exchanges}
-    assert set(seen) == expected and ("DE", "FRANKFURT") in expected and len(seen) == len(expected)
+    assert universe_sync.main(["--all-markets"]) == 0
+    expected = {(c, e.code) for c, pack in COUNTRY_PACKS.items() if c != "IR" for e in pack.exchanges}
+    assert set(seen) == expected and len(seen) == len(expected) and ("DE", "FRANKFURT") in expected
+    assert not any(country == "IR" for country, _ in seen)
     seen.clear()
     assert universe_sync.main([]) == 0
     assert {c for c, _ in seen} <= {"SE", "NO", "FR", "IT", "GB", "US"}
+
+
+class _Down(Upstream):
+    def list_instruments(self, *, country=None, exchange=None):
+        raise GlobalProviderError("upstream down")
+
+
+def _job(monkeypatch, tmp_path, *, down: set[str], stored: set[str]) -> int:
+    """Run the daily job on two exchanges, each with a real stored-list provider."""
+    providers = {}
+    for code in ("XETRA", "FRANKFURT"):
+        provider = PersistentUniverseProvider(Upstream(), data_dir=str(tmp_path / code))
+        if code in stored:
+            path = tmp_path / code / "universe" / "DE" / f"{code}.json"
+            provider.refresh(country="DE", exchange="FRANKFURT")
+            payload = json.loads((path.parent / "FRANKFURT.json").read_text(encoding="utf-8"))
+            path.write_text(json.dumps({**payload, "exchange": code}), encoding="utf-8")
+        if code in down:
+            provider.upstream = _Down()
+        else:
+            provider.refresh = lambda *, country, exchange: [object()]
+        providers[code] = provider
+
+    class Registry:
+        def universe(self, country, exchange):
+            return providers[exchange]
+
+    monkeypatch.setattr(universe_sync, "build_registry", Registry)
+    monkeypatch.setattr(universe_sync, "_all_exchanges", lambda: [("DE", "XETRA"), ("DE", "FRANKFURT")])
+    return universe_sync.main(["--all-markets"])
+
+
+def test_failed_market_with_a_stored_list_is_only_a_warning(monkeypatch, tmp_path, capsys):
+    assert _job(monkeypatch, tmp_path, down={"XETRA"}, stored={"XETRA"}) == 0
+    out = capsys.readouterr().out
+    assert "UNIVERSE_SYNC warning DE:XETRA keeps stored list count=1" in out and "upstream down" in out
+    assert "saved=1 warnings=1 failed_without_list=0" in out
+
+
+def test_failed_market_without_a_stored_list_fails_the_job(monkeypatch, tmp_path, capsys):
+    assert _job(monkeypatch, tmp_path, down={"XETRA"}, stored=set()) == 1
+    assert "UNIVERSE_SYNC failed DE:XETRA no stored list" in capsys.readouterr().out
+
+
+def test_a_stored_file_the_api_cannot_use_counts_as_no_list(monkeypatch, tmp_path):
+    """IN/BSE on 2026-11-28: a file with an old schema is on disk but is not served."""
+    path = tmp_path / "XETRA" / "universe" / "DE" / "XETRA.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"schemaVersion": 23, "country": "DE", "exchange": "XETRA", "instruments": [{}], "count": 1}),
+                    encoding="utf-8")
+    assert _job(monkeypatch, tmp_path, down={"XETRA"}, stored=set()) == 1
+
+
+def test_job_that_saves_nothing_fails_even_when_every_list_is_stored(monkeypatch, tmp_path, capsys):
+    assert _job(monkeypatch, tmp_path, down={"XETRA", "FRANKFURT"}, stored={"XETRA", "FRANKFURT"}) == 1
+    assert "saved=0 warnings=2 failed_without_list=0" in capsys.readouterr().out
