@@ -1,6 +1,8 @@
 """P2.2: Equinor-style current-asset subtotals (no held-for-sale group) and dividend per share from ESEF facts."""
 from datetime import date
 
+import pytest
+
 from global_markets.esef import ESEFFundamentalsProvider
 
 END = date(2025, 12, 31)
@@ -10,6 +12,8 @@ CA_ALT = "ifrs-full:CurrentAssetsOtherThanAssetsOrDisposalGroupsClassifiedAsHeld
 CL_ALT = "ifrs-full:CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale"
 HFS_A = "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"
 HFS_L = "ifrs-full:LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale"
+HFS_A_SALE = "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSale"
+HFS_A_OWNERS = "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForDistributionToOwners"
 
 
 def fact(concept, value, period, unit="iso4217:USD"):
@@ -39,6 +43,24 @@ def test_alt_not_used_when_held_for_sale_group_exists():
 
 def test_zero_held_for_sale_counts_as_no_group():
     r = norm(fact(CA_ALT, 500, INST), fact(HFS_A, 0, INST))
+    assert r["current_assets"] == 500
+
+
+@pytest.mark.parametrize("concept", [HFS_A_SALE, HFS_A_OWNERS])
+def test_every_ifrs_name_of_the_asset_side_group_blocks_the_subtotal(concept):
+    """Enel FY2025 tags the group as ...ClassifiedAsHeldForSale: the 33,190m subtotal is not total current assets."""
+    r = norm(fact(CA_ALT, 33190, INST), fact(concept, 1095, INST), fact(CL_ALT, 46307, INST), fact(HFS_L, 756, INST))
+    assert r["current_assets"] is None and r["current_liabilities"] is None
+    assert r["__normalization_meta__"].get("current_assets_method") is None
+
+
+def test_a_zero_group_line_does_not_hide_another_non_zero_one():
+    r = norm(fact(CA_ALT, 500, INST), fact(HFS_A, 0, INST), fact(HFS_A_SALE, 40, INST))
+    assert r["current_assets"] is None
+
+
+def test_prior_year_group_does_not_block_this_year():
+    r = norm(fact(CA_ALT, 500, INST), fact(HFS_A_SALE, 40, "2025-01-01T00:00:00"))
     assert r["current_assets"] == 500
 
 
