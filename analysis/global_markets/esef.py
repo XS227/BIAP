@@ -86,6 +86,9 @@ _CONCEPTS = {
                    "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForDistributionToOwners",
                    "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"),
     "hfs_liabilities": ("ifrs-full:LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale",),
+    # Only for the balance-sheet identity that gives total current items when a held-for-sale group is tagged.
+    "noncurrent_assets": ("ifrs-full:NoncurrentAssets",),
+    "noncurrent_liabilities": ("ifrs-full:NoncurrentLiabilities",),
     "dividend_per_share_recognised": ("ifrs-full:DividendsRecognisedAsDistributionsToOwnersPerShare",),
     "dividend_per_share_declared": (
         "ifrs-full:DividendsProposedOrDeclaredBeforeFinancialStatementsAuthorisedForIssueButNotRecognisedAsDistributionToOwnersPerShare",
@@ -257,6 +260,9 @@ _EXTENSION_LOCAL_PATTERNS = {
     "bank_interest_revenue": (r"^interestincomeandsimilarrevenues$",),
 }
 _ALLOWED_DIMENSIONS = {"concept", "entity", "period", "unit"}
+# Owner decision 2026-11-28: total current items = total - non-current when a held-for-sale group is tagged and the tags add up.
+IDENTITY_TOLERANCE = 0.0005
+HFS_IDENTITY_METHOD = "total_minus_noncurrent_includes_held_for_sale_group"
 # The statement of changes in equity tags the owners' total column with this
 # single IFRS member; any other axis/member is a component, never a total.
 _OWNERS_TOTAL_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:EquityAttributableToOwnersOfParentMember")
@@ -597,6 +603,22 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
     def _any_instant_value(cls, facts: list[dict], period_end: date) -> bool:
         """True when ANY of the listed concepts has a non-zero balance at the period end (a zero line must not hide another)."""
         return any(cls._instant_value([fact], period_end) for fact in facts)
+
+    @classmethod
+    def _current_total_with_held_for_sale(cls, concept_facts: dict, period_end: date, side: str) -> Optional[float]:
+        """Total current assets/liabilities INCLUDING the held-for-sale group: total minus non-current (IFRS 5 presents the
+        group as current). Returned only when the filing's own tags add up: non-current + current-other-than-held-for-sale +
+        group = total, within IDENTITY_TOLERANCE. Anything else (missing tag, other layout) stays None, never estimated."""
+        total = cls._instant_value(concept_facts[side], period_end)
+        noncurrent = cls._instant_value(concept_facts[f"noncurrent_{side}"], period_end)
+        subtotal = cls._instant_value(concept_facts[f"current_{side}_ex_hfs"], period_end)
+        if total is None or total <= 0 or noncurrent is None or subtotal is None:
+            return None
+        for fact in concept_facts[f"hfs_{side}"]:
+            group = cls._instant_value([fact], period_end)
+            if group and abs(noncurrent + subtotal + group - total) <= IDENTITY_TOLERANCE * total:
+                return total - noncurrent
+        return None
 
     @staticmethod
     def _is_concept(concept: str, key: str) -> bool:
@@ -1162,12 +1184,20 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             current_assets = self._instant_value(concept_facts["current_assets_ex_hfs"], period_end)
             if current_assets is not None:
                 current_assets_method = "subtotal_other_than_held_for_sale_no_group_tagged"
+        elif current_assets is None:
+            current_assets = self._current_total_with_held_for_sale(concept_facts, period_end, "assets")
+            if current_assets is not None:
+                current_assets_method = HFS_IDENTITY_METHOD
         current_liabilities = self._instant_value(concept_facts["current_liabilities"], period_end)
         current_liabilities_method = "direct_current_liabilities_tag" if current_liabilities is not None else None
         if current_liabilities is None and not self._instant_value(concept_facts["hfs_liabilities"], period_end):
             current_liabilities = self._instant_value(concept_facts["current_liabilities_ex_hfs"], period_end)
             if current_liabilities is not None:
                 current_liabilities_method = "subtotal_other_than_held_for_sale_no_group_tagged"
+        elif current_liabilities is None:
+            current_liabilities = self._current_total_with_held_for_sale(concept_facts, period_end, "liabilities")
+            if current_liabilities is not None:
+                current_liabilities_method = HFS_IDENTITY_METHOD
         dps = self._duration_value(concept_facts["dividend_per_share_recognised"], period_end)
         dps_basis = "recognised_in_year" if dps is not None else None
         if dps is None:
