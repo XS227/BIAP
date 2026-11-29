@@ -21,6 +21,7 @@ SAFE_PATTERNS=(
   'deploy/install-fx-refresh-timer.sh'
   'deploy/install-price-refresh-runner.sh'
   'deploy/deploy-scope.sh'
+  'deploy/enable-global-agent.sh'       # BIAP Global agent flags (port 8091), run by hand
   '.github/workflows/deploy-backend.yml'
   # research / Global-only workflows (never touch the Kiasha/Iran VPS backend)
   '.github/workflows/biap-global-*.yml'

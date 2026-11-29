@@ -8,12 +8,13 @@ Any day, **09:00-12:30 UTC**: outside the restart windows (22:45-02:00, 17:00-19
 1. #132, wait for CI. 2. #133. 3. #134 (PR3): change its base to `main`, wait for CI, merge. 4. #131, wait for CI, merge.
 #131 brings the Performance impossible-value guard (R7) and `deploy/enable-global-agent.sh`. It enables nothing: do **not** run that script as part
 of this release.
-The four merge without conflicts; all tests pass on the four-way merge (2360 passed on 2026-11-29). After each merge check that the
+The four merge without conflicts; all tests pass on the four-way merge (2360 passed on 2026-11-29, before the gate test was added). After each merge check that the
 "Deploy backend" run is **skipped** (`deploy/deploy-scope.sh` gives `deploy=false`). If another PR was merged in between, rerun the tests on
 the final commit. To leave PR3 out, skip step 3 and section 4.
 
-**Before merging #131:** on 2026-11-29 `deploy/deploy-scope.sh` gives `deploy=true` for it, because `deploy/enable-global-agent.sh` is not in
-its Global-only list. Merged as it is, #131 would deploy `main` to the Kiasha/Iran VPS backend. Do not merge it until this is resolved.
+**#131 and the deploy gates:** `deploy/enable-global-agent.sh` was on neither Global-only list, so merging #131 would have deployed `main` to
+the Kiasha/Iran VPS backend. #134 adds it to `deploy/deploy-scope.sh` and to `EXCLUDE_RE` in `.github/workflows/deploy-backend.yml`
+(owner decision 2026-11-29), so #134 must be merged before #131.
 
 ## 1. Release
 ```
