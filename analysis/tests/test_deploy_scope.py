@@ -32,6 +32,7 @@ def classify(tmp_path, files):
     [".github/workflows/biap-global-xyz.yml"], [".github/workflows/research-foo.yml"],
     ["research/outputs/x.csv", "research/paper_portfolio_diagnostics.py"], ["analysis/global_markets/risk_agent.py"], ["docs/a.md"],
     ["deploy/enable-global-agent.sh", "analysis/global_markets/performance_agent.py"],
+    ["deploy/restart-global-prod.sh", "analysis/tests/test_release_script.py"],
 ])
 def test_research_global_docs_never_deploy(tmp_path, files):
     assert classify(tmp_path, files) == "deploy=false"
