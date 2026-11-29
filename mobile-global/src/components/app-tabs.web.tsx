@@ -38,6 +38,15 @@ export default function AppTabs() {
           <TabTrigger name="track-record" href="/track-record" asChild>
             <HiddenTab />
           </TabTrigger>
+          <TabTrigger name="broker" href={'/broker' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="audit" href={'/audit' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="ai-analysis" href={'/ai-analysis' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
           <TabTrigger name="global" href="/global" asChild>
             <HiddenTab />
           </TabTrigger>
