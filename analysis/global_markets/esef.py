@@ -81,7 +81,10 @@ _CONCEPTS = {
     # held-for-sale group is tagged for the period (otherwise the subtotal would not be the current total).
     "current_assets_ex_hfs": ("ifrs-full:CurrentAssetsOtherThanAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners",),
     "current_liabilities_ex_hfs": ("ifrs-full:CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale",),
-    "hfs_assets": ("ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners",),
+    # IFRS tags the asset-side group under three names (sale, distribution to owners, or both); Enel and Eni use the first.
+    "hfs_assets": ("ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSale",
+                   "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForDistributionToOwners",
+                   "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"),
     "hfs_liabilities": ("ifrs-full:LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale",),
     "dividend_per_share_recognised": ("ifrs-full:DividendsRecognisedAsDistributionsToOwnersPerShare",),
     "dividend_per_share_declared": (
@@ -589,6 +592,11 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
                 choices.append((distance, value))
         choices.sort(key=lambda item: item[0])
         return choices[0][1] if choices else None
+
+    @classmethod
+    def _any_instant_value(cls, facts: list[dict], period_end: date) -> bool:
+        """True when ANY of the listed concepts has a non-zero balance at the period end (a zero line must not hide another)."""
+        return any(cls._instant_value([fact], period_end) for fact in facts)
 
     @staticmethod
     def _is_concept(concept: str, key: str) -> bool:
@@ -1150,7 +1158,7 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
 
         current_assets = self._instant_value(concept_facts["current_assets"], period_end)
         current_assets_method = "direct_current_assets_tag" if current_assets is not None else None
-        if current_assets is None and not self._instant_value(concept_facts["hfs_assets"], period_end):
+        if current_assets is None and not self._any_instant_value(concept_facts["hfs_assets"], period_end):
             current_assets = self._instant_value(concept_facts["current_assets_ex_hfs"], period_end)
             if current_assets is not None:
                 current_assets_method = "subtotal_other_than_held_for_sale_no_group_tagged"
