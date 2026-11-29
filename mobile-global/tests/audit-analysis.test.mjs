@@ -54,6 +54,10 @@ test('isFinancialSector: flag wins, else sector text', () => {
   assert.equal(isFinancialSector(false, 'Financials', 'Banks'), false);
   assert.equal(isFinancialSector(undefined, 'Technology', 'Software'), false);
 });
+test('isFinancialSector: the API financialSector block means financial, also without sector labels or ratios', () => {
+  assert.equal(isFinancialSector({ applicable: true, classificationBasis: 'filing_taxonomy' }, null, null), true);
+  assert.equal(isFinancialSector({ applicable: false, classificationBasis: 'sector' }, undefined, undefined), true);
+});
 
 import { beneishInputs, zmijewskiBand, isCapitalIntensive, runAudit as _runAudit } from '../src/lib/audit-analysis.ts';
 test('Beneish lists only truly missing fields (total_assets, net_income, operating_cash_flow are present)', () => {

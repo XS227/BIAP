@@ -164,7 +164,8 @@ export function runAudit(inp: AuditInput): AuditReport {
 }
 
 /** API flag when present, else the sector/industry text (HSBC comes with sector "Financials", flag null). */
-export function isFinancialSector(flag: boolean | null | undefined, sector?: string | null, industry?: string | null): boolean {
+export function isFinancialSector(flag: boolean | object | null | undefined, sector?: string | null, industry?: string | null): boolean {
   if (typeof flag === 'boolean') return flag;
+  if (flag) return true;   // the API sends the financialSector block only for issuers it classified as financial (even when it computes no ratios)
   return /financial|bank|insur/i.test(`${sector || ''} ${industry || ''}`);
 }

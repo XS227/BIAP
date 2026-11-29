@@ -29,7 +29,7 @@ export default function AuditAnalysisScreen() {
         const c = await getSelectedGlobalCompany();
         if (!c) { if (active) setState({ error: 'No company selected. Open a company in Market first.' }); return; }
         const a = await analyzeGlobalInstrument(c);
-        const fe = (a as unknown as { fundamentalEvidence?: { financialSector?: boolean | null; values?: Record<string, number | null>; reportPeriod?: string | null; sourceProvider?: string | null } }).fundamentalEvidence;
+        const fe = (a as unknown as { fundamentalEvidence?: { financialSector?: object | null; values?: Record<string, number | null>; reportPeriod?: string | null; sourceProvider?: string | null } }).fundamentalEvidence;
         const co = (a as unknown as { company?: { audit_opinion?: string | null; sector?: string | null; industry?: string | null } }).company;
         const input: AuditInput = {
           values: fe?.values ?? {}, reportPeriod: fe?.reportPeriod ?? null, source: fe?.sourceProvider ?? null,
