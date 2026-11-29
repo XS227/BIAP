@@ -4,6 +4,10 @@ The cache is a resilience layer, not a source of truth. A successful upstream
 catalog request is normalized and atomically snapshotted under
 BIAP_GLOBAL_DATA_DIR. If the upstream catalog is temporarily unavailable, BIAP
 can serve the latest verified snapshot while preserving its age/provenance.
+
+Instrument lists are reference data, not company filings: they are written to
+disk also when BIAP_GLOBAL_ONLINE_FIRST is set. A user request never downloads
+a list (see request_mode.stored_lists_only); jobs refresh the stored copy.
 """
 from __future__ import annotations
 
@@ -14,18 +18,21 @@ import os
 from pathlib import Path
 from typing import Iterable, Optional
 
-from .request_mode import is_cache_only
+from .request_mode import LIST_NOT_YET_AVAILABLE, is_cache_only, stored_lists_only
 from .models import GlobalCompany, SourceEvidence
 from .providers import GlobalProviderError, InstrumentUniverseProvider
 from .country_packs import get_exchange
 from .universe import _ordinary_equity_row
 from .lse_official import non_ordinary_description, pooled_investment_icb
-from .source_cache import write_bulk_text
+from .source_cache import write_bytes_atomic
 
 # Version 24 persists Deutsche Boerse's authoritative Reporting Market field.
 # Older German snapshots only carried Primary Market MIC, which is not a safe
 # regulated-vs-Open-Market classifier (operating MICs and segment MICs differ).
 CACHE_SCHEMA_VERSION = 24
+# A stored list served to a user request is labelled "fallback" only when it is older than this: the refresh job runs daily,
+# so a shorter freshness TTL must not downgrade every list between two runs.
+REQUEST_CURRENT_SECONDS = 36 * 3600
 
 
 def _utc_now() -> datetime:
@@ -47,10 +54,11 @@ class PersistentUniverseProvider(InstrumentUniverseProvider):
     """Wrap an upstream universe provider with an atomic disk snapshot.
 
     Fresh cache entries are served immediately to avoid repeatedly downloading
-    large exchange catalogs. Once the freshness TTL expires, the next request
-    refreshes upstream. On upstream failure, the latest cached snapshot is used
-    regardless of age, and the cached SourceEvidence makes that fallback
-    explicit to downstream diagnostics.
+    large exchange catalogs. Once the freshness TTL expires, the next job call
+    refreshes upstream; a user request keeps using the stored snapshot. On
+    upstream failure, the latest cached snapshot is used regardless of age, and
+    the cached SourceEvidence makes that fallback explicit to downstream
+    diagnostics.
     """
 
     provider_id = "persistent-universe-cache"
@@ -134,7 +142,7 @@ class PersistentUniverseProvider(InstrumentUniverseProvider):
             "sources": [asdict(source) for source in company.sources],
         }
 
-    def _write(self, country: str, exchange: str, rows: list[GlobalCompany]) -> None:
+    def _write(self, country: str, exchange: str, rows: list[GlobalCompany]) -> dict:
         if not rows:
             raise GlobalProviderError("refusing to replace universe cache with an empty snapshot")
         path = self._path(country, exchange)
@@ -159,7 +167,8 @@ class PersistentUniverseProvider(InstrumentUniverseProvider):
             "metadata": metadata,
             "instruments": [self._row(row) for row in rows],
         }
-        write_bulk_text(path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+        write_bytes_atomic(path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        return payload
 
     def _decode(self, payload: dict, *, fallback: bool) -> list[GlobalCompany]:
         fetched_at = str(payload.get("fetchedAt") or "") or None
@@ -316,10 +325,12 @@ class PersistentUniverseProvider(InstrumentUniverseProvider):
         }
 
     def refresh(self, *, country: str, exchange: str) -> list[GlobalCompany]:
+        """Download the list, store it and return the NEW rows. Jobs only: refused inside a user request."""
+        if stored_lists_only():
+            raise GlobalProviderError(LIST_NOT_YET_AVAILABLE)
         rows = list(self.upstream.list_instruments(country=country, exchange=exchange))
-        self._write(country, exchange, rows)
-        payload = self._read_payload(country, exchange)
-        return self._decode(payload, fallback=False) if payload else rows
+        # Decode the payload just built, never a disk re-read that could return an older snapshot.
+        return self._decode(self._write(country, exchange, rows), fallback=False)
 
     def search_instruments(
         self,
@@ -364,6 +375,11 @@ class PersistentUniverseProvider(InstrumentUniverseProvider):
         cached = self._read_payload(country, exchange)
         if cached is not None and self._is_fresh(cached):
             return self._decode(cached, fallback=False)
+        if stored_lists_only():      # a user request never downloads a list
+            if cached is None:
+                raise GlobalProviderError(LIST_NOT_YET_AVAILABLE)
+            age = self._age_seconds(cached)
+            return self._decode(cached, fallback=age is None or age > REQUEST_CURRENT_SECONDS)
         try:
             return self.refresh(country=country, exchange=exchange)
         except Exception as exc:
