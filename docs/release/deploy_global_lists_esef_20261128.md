@@ -1,13 +1,19 @@
-# Deploy plan: PR #132, PR #133 and PR3 (written 2026-11-28, NOT executed)
+# Deploy plan: PR #132, #133, #134 (PR3) and #131 (written 2026-11-28, updated 2026-11-29, NOT executed)
 
 ## When
 Any day, **09:00-12:30 UTC**: outside the restart windows (22:45-02:00, 17:00-19:10, 21:15-22:15), the weekday price refresh
 (17:00-22:45) and the German benchmark job (about 12:55). About 40 minutes with PR3, most of it waiting for jobs and the 30-minute check.
 
 ## 0. Merge (GitHub)
-1. #132, wait for CI. 2. #133. 3. PR3: change its base to `main`, wait for CI, merge.
-The three merge without conflicts. After each merge check that the "Deploy backend" run is **skipped** (`deploy/deploy-scope.sh` gives
-`deploy=false`). If another PR was merged in between, rerun the tests on the final commit. To leave PR3 out, stop after step 2 and skip section 4.
+1. #132, wait for CI. 2. #133. 3. #134 (PR3): change its base to `main`, wait for CI, merge. 4. #131, wait for CI, merge.
+#131 brings the Performance impossible-value guard (R7) and `deploy/enable-global-agent.sh`. It enables nothing: do **not** run that script as part
+of this release.
+The four merge without conflicts; all tests pass on the four-way merge (2360 passed on 2026-11-29). After each merge check that the
+"Deploy backend" run is **skipped** (`deploy/deploy-scope.sh` gives `deploy=false`). If another PR was merged in between, rerun the tests on
+the final commit. To leave PR3 out, skip step 3 and section 4.
+
+**Before merging #131:** on 2026-11-29 `deploy/deploy-scope.sh` gives `deploy=true` for it, because `deploy/enable-global-agent.sh` is not in
+its Global-only list. Merged as it is, #131 would deploy `main` to the Kiasha/Iran VPS backend. Do not merge it until this is resolved.
 
 ## 1. Release
 ```
@@ -16,7 +22,10 @@ date -u; git log -1 --oneline; git status --short          # tracked files must 
 curl -s http://127.0.0.1:8091/global/status | python3 -c 'import sys,json;d=json.load(sys.stdin);print({k:v for k,v in d.items() if k.endswith("AgentEnabled") or k=="decisionAccuracyEnabled"})'
 git rev-parse HEAD                                          # note as PREV (today 60bdab1)
 cp -a /var/lib/biap-global/universe /var/lib/biap-global/backup-pre-universe-refresh-$(date -u +%Y%m%dT%H%M%SZ)
-git fetch origin main && git checkout --detach origin/main
+# the tree fetches only feat/biap-global by default: name the main refspec, or origin/main stays old
+git fetch origin +refs/heads/main:refs/remotes/origin/main && git checkout --detach origin/main
+git merge-base --is-ancestor 60bdab1 HEAD && echo "contains 60bdab1"      # must print; otherwise stop
+git log --first-parent --oneline 60bdab1..HEAD              # must show the merges of #132, #133, #134, #131
 sudo deploy/restart-global-prod.sh $(git rev-parse --short HEAD)
 ```
 The script backs up fundamentals and scan-cache to `/var/backups`, runs the tests and restarts. If the tests fail it does not restart:
@@ -53,6 +62,8 @@ systemctl list-timers biap-global-universe-refresh.timer --no-pager
 | i | POST `/global/analyze` AAPL | 200 |
 | j | `journalctl -u biap-global --since "-15min" --no-pager \| grep -ciE "traceback\|error\| 5[0-9][0-9] "` | 0 (do not call IN/BSE before the job) |
 | k | after 30 minutes: j again, `NRestarts`, `MemoryPeak` | 0 errors, 0 restarts |
+| l | (#131) in `analysis/`: `env BIAP_GLOBAL_DATA_DIR=$(mktemp -d) PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 .venv-global/bin/python -m pytest tests/test_performance_agent.py -q -p no:cacheprovider` | all pass (32 on 2026-11-29) |
+| m | (#131) POST `/global/performance` US NASDAQ AAPL; `grep -c '^PERFORMANCE_AGENT_ENABLED=' .env.global` | 404; 0 |
 
 ## 4. PR3 only: re-read the stored filings (after section 3 passes)
 ```
@@ -82,7 +93,7 @@ cp -a /var/lib/biap-global/backup-pre-universe-refresh-<stamp>/. /var/lib/biap-g
 cd /home/ubuntu/biap-global/BIAP && git checkout --detach PREV && sudo systemctl restart biap-global.service
 curl -s http://127.0.0.1:8091/health
 ```
-Rollback triggers: any check a-j fails, the service restarts by itself, or memory passes 500 MB.
+Rollback triggers: any check a-j, l or m fails, the service restarts by itself, or memory passes 500 MB.
 After a code rollback the old list behaviour (download inside requests) is back.
 
 ## Known effects
