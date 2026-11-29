@@ -51,3 +51,7 @@ def test_second_gate_also_ignores_global_only_deploy_scripts():
     exclude = re.compile(re.search(r"EXCLUDE_RE='([^']+)'", text).group(1))
     assert exclude.search("deploy/enable-global-agent.sh") and exclude.search("deploy/restart-global-prod.sh")
     assert not exclude.search("deploy/configure-public-routes.sh") and not exclude.search("analysis/api_server.py")
+
+
+def test_global_apk_publish_change_never_deploys(tmp_path):
+    assert classify(tmp_path, [".github/workflows/publish-biap-global-apk.yml", "analysis/global_mobile_release.json"]) == "deploy=false"
