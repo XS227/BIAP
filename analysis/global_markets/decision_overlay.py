@@ -121,10 +121,11 @@ _FUND_AGE = re.compile(r"fundamentalPeriodAgeDays=([0-9.]+)")
 
 def effective_evidence_status(status: Optional[str], reasoning: Optional[str], analyzed_at: Optional[str],
                               now: Optional[datetime] = None, quote_observed: Optional[str] = None) -> str:
-    """Evidence status as of now, from the stored row: stored BLOCK stays BLOCK, and the ages recorded at analysis time
-    keep growing, so a price or filing that has since crossed the gate limits is BLOCK again (what a fresh analysis says).
-    ``quote_observed`` (date/time of the ledger's latest stage-1 quote) replaces the analysis-time price age when given,
-    so a price-only refresh clears a stale-price BLOCK without re-analysing."""
+    """Evidence status as of now, from the stored row. A stored BLOCK stays BLOCK until the next scan re-analyses the stock
+    (owner decision 2026-11-29: a fresh price never lifts a stored BLOCK). For a stored PASS or WARN, the ages recorded at
+    analysis time keep growing, so a price or filing that has since crossed the gate limits turns it into BLOCK (what a
+    fresh analysis would say). ``quote_observed`` (date/time of the ledger's latest stage-1 quote) replaces the analysis-time
+    price age for that growth, so a price-only refresh keeps a PASS from turning stale without re-analysing."""
     if str(status or "").upper() == "BLOCK":
         return "BLOCK"
     try:

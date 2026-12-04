@@ -179,3 +179,13 @@ def test_effective_evidence_status_uses_refreshed_quote_date_over_stored_price_a
     assert eff("PASS", why, "2026-10-15T21:38:37+00:00", now, quote_observed="2026-10-10") == "BLOCK"    # refreshed quote itself is stale
     long_ago = "coverage=100%; priceAgeDays=1.0; fundamentalPeriodAgeDays=540.0"
     assert eff("PASS", long_ago, "2026-10-01T00:00:00+00:00", now, quote_observed="2026-10-20") == "BLOCK"  # filing age still ages
+
+
+def test_a_fresh_quote_never_lifts_a_stored_block():
+    """Owner decision 2026-11-29: only the next scan re-analyses a stock; a newer price does not clear its stored BLOCK."""
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+    why = "coverage=100%; priceAgeDays=43.3; fundamentalPeriodAgeDays=62.0; missing=fresh_price"
+    eff = ov.effective_evidence_status
+    assert eff("BLOCK", why, "2026-12-03T21:47:43+00:00", now, quote_observed="2026-12-03") == "BLOCK"
+    assert eff("BLOCK", why, "2026-12-03T21:47:43+00:00", now, quote_observed="2026-12-04") == "BLOCK"
