@@ -26,6 +26,7 @@ SAFE_PATTERNS=(
   '.github/workflows/deploy-backend.yml'
   # research / Global-only workflows (never touch the Kiasha/Iran VPS backend)
   '.github/workflows/biap-global-*.yml'
+  '.github/workflows/publish-biap-global-apk.yml'    # publishes only the BIAP Global APK
   '.github/workflows/biap-nov19-*.yml'
   '.github/workflows/biap-preliminary-*.yml'
   '.github/workflows/paper-portfolio-*.yml'

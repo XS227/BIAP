@@ -1,10 +1,10 @@
 {
-  "version": "0.3.23",
-  "versionCode": 26,
-  "releasedAt": "2026-10-13",
+  "version": "0.3.26",
+  "versionCode": 29,
+  "releasedAt": "2026-11-29",
   "changes": [
-    "UK ranking is released: pooled investment trusts/funds are classified by the LSE's own ICB sector and no longer dilute operating-company fundamentals coverage (the 70% gate is unchanged)",
-    "Portfolios fill every position slot with an allocatable qualified name and redistribute weight a capped position cannot take; leftover cash states which limit binds",
-    "Sector now comes from official ICB (LSE, Euronext), BME and a labelled ISIN-matched reference, so insurers are treated as financial institutions and the sector cap has real data"
+    "Stock screen: Risk assessment and, where one exists, the track record of past BIAP calls",
+    "The stored scan score and tier are shown with their scan time, separate from the live analysis; a blocked stock says why",
+    "Audit Analysis treats banks and insurers as financial institutions"
   ]
 }
