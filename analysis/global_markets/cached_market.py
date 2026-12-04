@@ -142,7 +142,7 @@ class PersistentMarketProvider(MarketDataProvider):
         write_bulk_text(path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
         return payload
 
-    def _decode(self, seed: GlobalCompany, payload: dict, *, fallback: bool) -> GlobalCompany:
+    def _decode(self, seed: GlobalCompany, payload: dict, *, fallback: bool, reason: Optional[str] = None) -> GlobalCompany:
         market = payload.get("market") if isinstance(payload.get("market"), dict) else {}
         updates = {field: market.get(field) for field in _MARKET_FIELDS if field in market}
         stored_sources: list[SourceEvidence] = []
@@ -167,12 +167,21 @@ class PersistentMarketProvider(MarketDataProvider):
             and seed.exchange.upper() == "LSE"
             and seed.raw_provider_fields.get("stage_one_market_provider") == "yahoo-public-chart"
         )
-        if ((basis == "last_completed_session" or verified_gb_vendor_close)
+        # When the upstream refresh FAILED (vendor outage, rate-limit budget), the stored snapshot is only a fallback: an
+        # official exchange-wide stage-one quote fetched in this scan must not be rolled back to a snapshot that can be
+        # weeks old (2026-12-03: the Yahoo hourly budget ran out 29 minutes into the NASDAQ scan and 564 stocks fell back
+        # to a 15 October price, which the Evidence gate then blocked as "fresh_price missing"). The quote date is
+        # compared with the snapshot's price date, so an older quote never replaces a newer snapshot.
+        official_stage_one_quote = fallback and any(
+            source.source_type == "official_exchange_market_quote" for source in seed.sources)
+        kept_stage_one_price = False
+        if ((basis in ("last_completed_session", "trading_calendar_session") or verified_gb_vendor_close or official_stage_one_quote)
                 and seed.price and seed.price > 0 and seed.price_observed_at):
             seed_at, cached_at = _parse_iso(seed.price_observed_at), _parse_iso(updates.get("price_observed_at"))
             if seed_at is not None and (cached_at is None or seed_at.date() >= cached_at.date()):
                 for field in ("price", "price_observed_at", "volume_today"):
                     updates.pop(field, None)
+                kept_stage_one_price = True
         age = self._age_seconds(payload)
         age_hours = None if age is None else age / 3600.0
         fetched_at = str(payload.get("fetchedAt") or "") or None
@@ -200,6 +209,10 @@ class PersistentMarketProvider(MarketDataProvider):
             "market_cache_age_hours": None if age_hours is None else round(age_hours, 2),
             "market_upstream_provider": upstream,
         })
+        if kept_stage_one_price:
+            raw_fields["market_price_from"] = "stage_one_quote"
+        if fallback and reason:
+            raw_fields["market_fallback_reason"] = reason[:200]
         return replace(
             seed,
             **updates,
@@ -273,17 +286,17 @@ class PersistentMarketProvider(MarketDataProvider):
             return self._decode(company, cached, fallback=False)
         if is_cache_only():
             if cached is not None:
-                return self._decode(company, cached, fallback=True)
+                return self._decode(company, cached, fallback=True, reason="cache-only request")
             raise GlobalProviderError(NOT_YET_AVAILABLE)
         if self.upstream is None:
             if cached is not None:
-                return self._decode(company, cached, fallback=True)
+                return self._decode(company, cached, fallback=True, reason="market upstream is not configured")
             raise GlobalProviderError("market upstream is not configured and no verified cache exists")
         try:
             return self.refresh(company)
         except Exception as exc:
             if cached is not None:
-                return self._decode(company, cached, fallback=True)
+                return self._decode(company, cached, fallback=True, reason=f"{type(exc).__name__}: {exc}")
             if isinstance(exc, GlobalProviderError):
                 raise
             raise GlobalProviderError(f"market data unavailable and no cache exists: {type(exc).__name__}") from exc

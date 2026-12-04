@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -774,6 +775,15 @@ def rss_mb() -> float:
         return 0.0
 
 
+def _market_fallback(result: Any) -> tuple[bool, str]:
+    """(price came from an old stored snapshot because the live refresh failed, short normalized reason) for one analysis result."""
+    company = result.get("company") if isinstance(result, dict) else None
+    fields = (company.get("raw_provider_fields") if isinstance(company, dict) else None) or {}
+    if fields.get("market_cache") != "fallback" or fields.get("market_price_from") == "stage_one_quote":
+        return False, ""       # a fresh stage-one quote was kept: the price is current, only the history is old
+    return True, re.sub(r"\d+", "N", str(fields.get("market_fallback_reason") or "unknown"))[:80]
+
+
 def drain(
     ledger: AnalysisLedger,
     analyze: Any,
@@ -788,6 +798,7 @@ def drain(
     starts, so a restart/kill/disconnect loses at most the in-flight company."""
     started = time.monotonic()
     processed = Counter()
+    fallback_reasons = Counter()
     failed: list[str] = []
     peak = rss_mb()
     with ledger.worker_lock() as owned:
@@ -812,6 +823,9 @@ def drain(
             try:
                 seeded = seed(company, ledger.quote_for(ticker)) if seed else company
                 result = analyze(seeded)
+                stale_price, why = _market_fallback(result)
+                if stale_price:
+                    fallback_reasons[why] += 1
                 status = ledger.record_result(ticker, result)
                 if status == PENDING:
                     failed.append(ticker)  # transient source error: retry on a later run, not in a tight loop
@@ -820,10 +834,16 @@ def drain(
                 failed.append(ticker)
             processed[status] += 1
             peak = max(peak, rss_mb())
+    attempted, fallbacks = sum(processed.values()), sum(fallback_reasons.values())
+    if fallbacks and attempted >= 50 and fallbacks / attempted > 0.02:
+        logging.getLogger(__name__).warning("market refresh failed for %d of %d analysed stocks (old stored price used): %s",
+                                            fallbacks, attempted, dict(fallback_reasons.most_common(3)))
     return {
         "ran": True,
         "processed": dict(processed),
-        "attempted": sum(processed.values()),
+        "attempted": attempted,
+        "marketFallback": fallbacks,
+        "marketFallbackReasons": dict(fallback_reasons.most_common(3)),
         "seconds": round(time.monotonic() - started, 1),
         "peakRssMb": peak,
         "budgetExhausted": time.monotonic() - started >= time_budget_sec,
