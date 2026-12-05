@@ -132,3 +132,31 @@ def test_genuine_liabilities_close_to_assets_with_negligible_equity_are_kept():
     ], end)
     assert result["total_liabilities"] == 999500
     assert result["__normalization_meta__"]["liabilities_method"] == "direct_ifrs_liabilities"
+
+
+AXIS = "ifrs-full:ComponentsOfEquityAxis"
+
+
+def _column(member, value, period="2025-12-31"):
+    return {"value": str(value), "dimensions": {"concept": "ifrs-full:Equity", "entity": "scheme:LEI", "period": period,
+                                                "unit": "iso4217:EUR", AXIS: f"ifrs-full:{member}"}}
+
+
+def test_retained_earnings_from_two_split_equity_columns_is_summed_and_marked():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        _column("RetainedEarningsExcludingProfitLossForReportingPeriodMember", 6321.8),
+        _column("RetainedEarningsProfitLossForReportingPeriodMember", 10213.0),
+        _column("RetainedEarningsExcludingProfitLossForReportingPeriodMember", 5166.6, "2024-12-31"),
+        fact("ifrs-full:Revenue", 5000, "2025-01-01T00:00:00/2026-01-01T00:00:00"),
+    ], date(2025, 12, 31))
+    meta = result.pop("__normalization_meta__")
+    assert round(result["retained_earnings"], 1) == 16534.8
+    assert meta["retained_earnings_method"] == "equity_statement_retained_earnings_split_columns_sum"
+
+
+def test_one_split_column_alone_is_not_used():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        _column("RetainedEarningsExcludingProfitLossForReportingPeriodMember", 6321.8),
+        fact("ifrs-full:Revenue", 5000, "2025-01-01T00:00:00/2026-01-01T00:00:00"),
+    ], date(2025, 12, 31))
+    assert result["retained_earnings"] is None
