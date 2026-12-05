@@ -93,6 +93,9 @@ def altman_signal(company: GlobalCompany, c: Optional[dict] = None) -> dict:
     if zone == "DISTRESS" and decision_logic.is_v2() and is_capital_intensive(company):
         severity = 1                                  # same guard as distress_agent (P1.8): structurally high liabilities
         reason += "; capital-intensive sector, so the distress zone is treated as elevated, not severe"
+    approx = (company.raw_provider_fields or {}).get("retained_earnings_approximate")
+    if approx:
+        reason += f"; retained earnings is {approx}"
     return _signal("altman", name, available=True, severity=severity, value=z, band=zone,
                    inputs={"working_capital_to_assets": wc / ta, "retained_earnings_to_assets": float(company.retained_earnings) / ta,
                            "ebit_to_assets": float(company.operating_income) / ta, "equity_to_liabilities": float(company.total_equity) / tl},

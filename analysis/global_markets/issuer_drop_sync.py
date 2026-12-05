@@ -96,6 +96,11 @@ _BUNDLED_VERIFIED_SNAPSHOTS = {
             "total_debt": 20_343_000_000.0,
             "eps": 21.86,
         },
+        "rawProviderFields": {
+            "retained_earnings_approximate": (
+                "approximate: other reserves + net profit group share (no retained earnings line)"
+            ),
+        },
     },
     ("NO", "AKER"): {
         "verified": True,
