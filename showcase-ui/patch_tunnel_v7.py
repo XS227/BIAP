@@ -12,6 +12,11 @@ from html.parser import HTMLParser
 
 MARKER = 'biap-tunnel-v7'
 CSS = """
+.bar{position:relative;display:flex;flex-wrap:nowrap;gap:12px;min-height:72px;justify-content:space-between}.bar .brand{margin-inline-end:auto;min-width:0}.bar .lang{flex-shrink:0}.bar .profile-open{flex-shrink:0}
+.menu-toggle{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border:1px solid #9aaff04d;border-radius:12px;background:linear-gradient(135deg,#0754ed28,#9845ff23);color:#d9e7ff;cursor:pointer}.menu-toggle svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round}.menu-drawer{position:absolute;inset-block-start:calc(100% + 9px);inset-inline-end:var(--page-gutter);width:min(310px,calc(100vw - 2*var(--page-gutter)));max-height:calc(100dvh - 100px);overflow:auto;background:linear-gradient(145deg,#1d2845f8,#11182dfc);border:1px solid #9aaff047;border-radius:17px;padding:13px;box-shadow:0 20px 60px #0008;z-index:150}.menu-drawer[hidden],.menu-drawer .nav[hidden]{display:none!important}.menu-drawer .nav{display:flex;flex-direction:column;flex-wrap:nowrap;gap:3px;align-items:stretch;width:100%;margin:0;padding:0;order:initial;flex-basis:auto}.menu-drawer .nav a{display:block;padding:11px 15px;border-radius:10px;font-size:14px;font-weight:400;color:#dae6fa}.menu-drawer .nav a:hover,.menu-drawer .nav a:focus-visible{background:#56d5d416;color:#9ef5f0}.menu-caption{font-size:11px;color:#a8b7d4;padding:7px 15px 9px}
+.foot{padding:21px 0;border-top:1px solid #9aaff02e;background:#080d1b}.foot .wrap{text-align:center;font-size:11px;font-weight:400;line-height:1.6;color:#a9b5ce}
+@media(max-width:600px){.bar{gap:7px;min-height:64px}.bar .brand{font-size:15px;line-height:1.25}.bar .brand small{font-size:9px}.bar .brand-mark{width:32px;height:32px}.bar .lang button{padding:5px 7px;font-size:11px}.menu-toggle{width:36px;height:36px}.menu-toggle svg{width:20px;height:20px}}
+
 /* biap-tunnel-v7 */
 :root{--page-gutter:clamp(25px,5vw,68px)}
 .wrap{box-sizing:border-box;width:100%;margin-inline:auto;padding-inline:var(--page-gutter)!important}
@@ -144,6 +149,25 @@ def gallery(source, fa, personal):
             f'<a data-open-module href="https://biap.dadashi.no/global/">{open_label}</a><a href="{all_url}">{all_label}</a>'
             '</div></div></div></section>')
 
+
+def compact_navigation(s):
+    if 'id="site-menu"' in s:
+        return s
+    h=re.search(r'<header>.*?</header>',s,re.S)
+    if not h:
+        raise ValueError('Missing header')
+    head=h.group(0)
+    navs=re.findall(r'<nav\b[^>]*>.*?</nav>',head,re.S)
+    if len(navs)!=2:
+        raise ValueError('Expected two localized navs')
+    for nav in navs:
+        head=head.replace(nav,'',1)
+    head=head.replace('</div></header>',"<button type=\"button\" class=\"menu-toggle\" aria-label=\"Menu\" aria-expanded=\"false\" aria-controls=\"site-menu\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg></button>"+'<div class="menu-drawer" id="site-menu" hidden><div class="menu-caption">Navigation</div>'+''.join(navs)+'</div></div></header>',1)
+    if 'id="site-menu"' not in head:
+        raise ValueError('Unable to insert hamburger menu')
+    s=s[:h.start()]+head+s[h.end():]
+    return s.replace('</body>','<script>'+"(function(){const b=document.querySelector('.menu-toggle'),d=document.getElementById('site-menu');function sync(){let fa=document.documentElement.lang==='fa';b.setAttribute('aria-label',fa?'منو':'Menu');d.querySelector('.menu-caption').textContent=fa?'فهرست':'Navigation'}function state(open,focus){b.setAttribute('aria-expanded',String(open));d.hidden=!open;b.querySelector('path').setAttribute('d',open?'M6 6l12 12M18 6L6 18':'M4 6h16M4 12h16M4 18h16');if(open&&focus)d.querySelector('.nav:not([hidden]) a')?.focus();if(!open&&focus)b.focus()}b.addEventListener('click',()=>state(d.hidden,true));document.addEventListener('click',e=>{if(!d.hidden&&!d.contains(e.target)&&!b.contains(e.target))state(false,false)});d.addEventListener('click',e=>{if(e.target.closest('a'))state(false,false)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!d.hidden){e.preventDefault();state(false,true)}});new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});sync()})();"+'</script></body>',1)
+
 def patch(s, source, personal, portrait=None):
     if MARKER in s:
         raise ValueError('Already patched; use the pre-v7 backup for repeatable builds')
@@ -169,6 +193,13 @@ def patch(s, source, personal, portrait=None):
             s,n = re.subn(r'(<img class="profile-picture" src=")[^"]+(")',lambda m:m.group(1)+html.escape(portrait,quote=True)+m.group(2),s)
             if n!=1:
                 raise ValueError('Profile image not found')
+            s=re.sub(r'(<img class="profile-picture"[^>]+)width="280" height="359"',r'\g<1>width="680" height="871"',s)
+    s=compact_navigation(s)
+    if not personal:
+        foot=iter(['© 2026 BIAP · Research only — not investment advice.','© ۲۰۲۶ بیاب · صرفاً پژوهش؛ نه توصیه سرمایه‌گذاری.'])
+        s,n=re.subn(r'<footer class="foot">.*?</footer>',lambda m:'<footer class="foot"><div class="wrap">'+next(foot)+'</div></footer>',s,flags=re.S)
+        if n!=2:
+            raise ValueError('Expected two localized footers')
     s=s.replace('</head>','<style>'+CSS+'</style></head>',1)
     s=s.replace('</body>','<script>'+JS+'</script></body>',1)
     HTMLParser().feed(s)
