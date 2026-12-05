@@ -621,10 +621,23 @@ def _official_snapshot_view(result: dict) -> dict:
         ledger.close()
     if not snap:
         return result
+    evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
+    contract = (result.get("fundamentalEvidence") or {}).get("freshnessDetail") if isinstance(result.get("fundamentalEvidence"), dict) else None
+    contract = contract if isinstance(contract, dict) else {}
     live = {"analyzedAt": result.get("analyzedAt"), "score": result.get("score"), "confidence": result.get("confidence"),
-            "call": result.get("call"), "note": "May differ from the official tier: computed now on current inputs."}
+            "call": result.get("call"), "note": "May differ from the official tier: computed now on current inputs.",
+            # PR C: the live gate and confidences travel with the live numbers, with the dates of the inputs behind them
+            "evidenceStatus": evidence.get("status"), "decisionConfidence": result.get("decisionConfidence"),
+            "evidenceConfidence": result.get("evidenceConfidence"), "overallCalibratedConfidence": result.get("overallCalibratedConfidence"),
+            "priceObservedAt": contract.get("priceObservedAt"), "filingPeriodEnd": contract.get("latestOfficialPeriodEnd")}
+    official = {"analyzedAt": snap["analyzed_at"], "score": snap["score"], "confidence": snap["confidence"], "call": snap["call"] or result.get("call"),
+                "evidenceStatus": snap.get("evidence_status"), "source": "stored scan snapshot"}
+    # which top-level fields are the official (stored) numbers and which still come from the live run (additive; no value moved)
+    sources = {**{k: "stored" for k in ("score", "confidence", "call", "analyzedAt", "blockingGate")},
+               **{k: "live" for k in ("evidence", "decisionConfidence", "evidenceConfidence", "overallCalibratedConfidence", "governance", "distress")}}
     return {**result, "score": snap["score"], "confidence": snap["confidence"], "call": snap["call"] or result.get("call"),
-            "analyzedAt": snap["analyzed_at"], "officialSnapshot": True, "detailsFromLive": True, "live": live}
+            "analyzedAt": snap["analyzed_at"], "officialSnapshot": True, "detailsFromLive": True, "live": live, "official": official,
+            "fieldSources": sources}
 
 
 @router.post("/analyze")
