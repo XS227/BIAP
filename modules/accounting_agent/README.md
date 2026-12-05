@@ -14,3 +14,6 @@ Tripletex, Fiken, PowerOffice Go, product-specific Visma, Fortnox, e-conomic, SA
 
 ## Security
 Local preview only; do not expose document parsing to public traffic. Production requires isolated parser workers, tenant-scoped storage, approval records, audit logs, provider-specific idempotency, retention policies and security review. Extracted document text must never be treated as agent instructions.
+
+## Company-scoped review workspace
+See [WORKSPACE.md](WORKSPACE.md) for persistent duplicate detection, tenant-scoped drafts, review-only exports and read-only SIpress capability discovery. The local workspace does not implement authenticated remote access or external posting.
