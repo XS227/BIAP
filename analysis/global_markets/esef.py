@@ -273,6 +273,8 @@ _OWNERS_TOTAL_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:Equity
 _NCI_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:NoncontrollingInterestsMember")
 # The retained-earnings column of the same statement: a total-equity concept on
 # exactly this column is the closing retained earnings balance.
+# Issuer-extension EBIT lines: "profit (loss) before finance result and income taxes" and close variants.
+_ISSUER_EBIT_LOCAL = re.compile(r"profit(loss)?before(the)?financ(e|ial)(result|costs|items)(and)?(income)?taxes?", re.IGNORECASE)
 _RETAINED_EARNINGS_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsMember")
 # Some filers (ASML) split retained earnings into two equity-statement columns that add up to the balance-sheet line.
 _RETAINED_EARNINGS_SPLIT_DIMENSIONS = (
@@ -1277,6 +1279,19 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         # + interest expense, same filing period. A tagged operating profit is never replaced, and EBITDA (computed
         # above) is not derived from it. Marked in the extraction meta.
         operating_income_method = "tagged" if operating_income is not None else None
+        if operating_income is None:
+            # The issuer's own EBIT line under an extension concept (Airbus: profit before finance result and income taxes).
+            own_ebit = self._duration_value(
+                [f for f in facts
+                 if isinstance(f.get("dimensions"), dict)
+                 and not {k for k in f["dimensions"] if k not in _ALLOWED_DIMENSIONS}
+                 and not str(f["dimensions"].get("concept") or "").lower().startswith("ifrs-full:")
+                 and _ISSUER_EBIT_LOCAL.fullmatch(_concept_local_name(f["dimensions"].get("concept")))],
+                period_end,
+            )
+            if own_ebit is not None:
+                operating_income = own_ebit
+                operating_income_method = "issuer_extension_ebit"
         if operating_income is None:
             pretax_value = self._duration_value(concept_facts["profit_before_tax"], period_end)
             interest_value = self._interest_expense(concept_facts, period_end)

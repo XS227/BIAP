@@ -197,6 +197,38 @@ def test_no_derivation_without_interest_for_the_same_period():
     assert result["operating_income"] is None
 
 
+def test_issuer_extension_ebit_line_is_used_when_no_ifrs_operating_profit_is_tagged():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        fact("airbus:ProfitLossBeforeFinancialResultAndIncomeTaxes", 6082, _duration()),
+        fact("ifrs-full:Revenue", 73420, _duration()),
+    ], date(2025, 12, 31))
+    meta = result.pop("__normalization_meta__")
+    assert result["operating_income"] == 6082
+    assert meta["operating_income_method"] == "issuer_extension_ebit"
+
+
+def test_issuer_extension_ebit_never_replaces_a_tagged_operating_profit_or_beats_nothing_else():
+    tagged = ESEFFundamentalsProvider().normalized_fields([
+        fact("ifrs-full:ProfitLossFromOperatingActivities", 700, _duration()),
+        fact("airbus:ProfitLossBeforeFinancialResultAndIncomeTaxes", 6082, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert tagged["operating_income"] == 700
+    assert tagged["__normalization_meta__"]["operating_income_method"] == "tagged"
+    other = ESEFFundamentalsProvider().normalized_fields([
+        fact("airbus:SomethingElse", 6082, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert other["operating_income"] is None
+
+
+def test_issuer_extension_ebit_of_another_period_is_not_used():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        fact("airbus:ProfitLossBeforeFinancialResultAndIncomeTaxes", 5304, "2024-01-01T00:00:00/2025-01-01T00:00:00"),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert result["operating_income"] is None
+
 def _issuer_column(member, value, period="2025-12-31"):
     return {"value": str(value), "dimensions": {"concept": "ifrs-full:Equity", "entity": "scheme:LEI", "period": period,
                                                 "unit": "iso4217:EUR", AXIS: member}}
