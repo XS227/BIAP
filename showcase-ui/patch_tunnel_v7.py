@@ -20,7 +20,7 @@ CSS = """
 .tunnel-head{position:absolute;inset:5% var(--page-gutter) auto;z-index:5;text-align:center;pointer-events:none}
 .tunnel-head h2{margin:8px 0;font-weight:300;font-size:clamp(25px,4vw,47px);color:#abf0ee}
 .tunnel-head p{margin:5px 0;font-size:12px;color:#c2cce3}
-.tunnel-stage{position:absolute;inset:19% 0 20%;overflow:hidden;direction:ltr}
+.tunnel-stage{position:absolute;inset:23% 0 22%;overflow:hidden;direction:ltr}
 .tunnel-card{position:absolute;left:0;top:0;width:clamp(105px,15vw,184px);height:clamp(69px,9vw,113px);box-sizing:border-box;padding:9px 11px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:3px;overflow:hidden;border:1px solid #c9d6ff96;border-radius:12px;background:linear-gradient(145deg,#ffffff33,transparent 38%),linear-gradient(125deg,color-mix(in srgb,var(--c) 85%,#171a41),color-mix(in srgb,var(--c) 36%,#151937) 65%,#171d39);box-shadow:inset 0 1px 0 #ffffff90,0 6px 12px #0005;text-decoration:none;color:#f5fbff;transform-origin:center;backface-visibility:hidden;filter:none}
 .tunnel-card small{font-size:8px;font-weight:400;line-height:1;letter-spacing:.08em;color:#e3eaff}
 .tunnel-card strong{font-size:clamp(11px,1.2vw,15px);font-weight:500;line-height:1.15;color:#fff}
@@ -37,7 +37,7 @@ CSS = """
 .tunnel-progress span{display:block;height:100%;background:linear-gradient(90deg,#0754ed,#56d5d4,#9845ff)}
 .tunnel-card strong,.tunnel-card small{unicode-bidi:plaintext}
 .profile-picture{max-width:340px!important;width:100%;height:auto;object-fit:contain;filter:none!important;image-rendering:auto;box-shadow:none!important}
-@media(max-width:600px){:root{--page-gutter:clamp(23px,6.8vw,34px)}.tunnel-section{height:200vh;min-height:970px}.tunnel-head{top:4%}.tunnel-head h2{font-size:25px}.tunnel-head p{font-size:11px}.tunnel-stage{inset:20% 0 22%}.tunnel-detail{bottom:3%}.tunnel-detail p{font-size:11px}.tunnel-nav{gap:5px}.tunnel-nav a{padding:7px;font-size:11px}.tunnel-card{padding:6px;border-radius:9px}}
+@media(max-width:600px){:root{--page-gutter:clamp(23px,6.8vw,34px)}.tunnel-section{height:200vh;min-height:970px}.tunnel-head{top:4%}.tunnel-head h2{font-size:25px}.tunnel-head p{font-size:11px}.tunnel-stage{inset:21% 0 22%}.tunnel-detail{bottom:3%}.tunnel-detail p{font-size:11px}.tunnel-nav{gap:5px}.tunnel-nav a{padding:7px;font-size:11px}.tunnel-card{padding:6px;border-radius:9px}}
 @media(prefers-reduced-motion:reduce){.tunnel-section{height:auto;min-height:0}.tunnel-pin{position:relative;top:0;height:auto;min-height:0;padding:24px var(--page-gutter)}.tunnel-head,.tunnel-detail{position:relative;inset:auto;margin:12px 0}.tunnel-stage{position:relative;inset:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;overflow:visible}.tunnel-card{position:relative;left:auto!important;top:auto!important;width:100%;height:100px;transform:none!important;opacity:1!important;pointer-events:auto!important;visibility:visible!important}.tunnel-nav button,.tunnel-progress{display:none}}
 """
 JS = r"""
@@ -59,24 +59,30 @@ JS = r"""
    const travel=Math.max(1,el.offsetHeight-pin.offsetHeight);
    const p=clamp((top-el.getBoundingClientRect().top)/travel,0,1);
    const selected=Math.round(p*(cards.length-1)), w=stage.clientWidth,h=stage.clientHeight;
-   const mobile=w<600, colPos=p*(cards.length/3-1);
-   const baseH=cards[0].offsetHeight;
+   const mobile=w<600, colPos=Math.floor(selected/3);
+   const baseH=cards[0].offsetHeight,baseW=cards[0].offsetWidth;
+   const cols=cards.length/3, q=mobile?.70:.77;
+   const margin=mobile?12:Math.max(28,w*.05),gap=mobile?4:9;
+   const weights=Array.from({length:cols},(_,i)=>Math.pow(q,i));
+   const sum=weights.reduce((a,b)=>a+b,0);
+   const nearW=Math.min((w-2*margin-gap*(cols-1))/sum,(h*.88/3)*baseW/baseH);
+   const total=nearW*sum+gap*(cols-1);
+   const offset=(w-total)/2;
+   const slots=[];let edge=offset;
+   weights.forEach(weight=>{const width=nearW*weight;slots.push({x:edge+width/2,scale:width/baseW});edge+=width+gap;});
    for(let i=0;i<cards.length;i++){
-    const c=cards[i],col=Math.floor(i/3),row=i%3;
-    // The nearest column is wide, the distant end narrows into a curved ribbon.
-    // Rotation wraps smoothly off screen; no raster blurring or placeholder data.
-    let slot=(col-colPos+6)%6;
-    let u=slot/5.6;
-    const scale=(mobile?1.36:1.5)*Math.exp(-1.17*u);
-    const x=w*((mobile?.16:.11)+.83*(1-Math.exp(-1.5*u))/(1-Math.exp(-1.5)));
-    const curve=h*(.50-.16*Math.sin(Math.PI*u));
-    const y=curve+(row-1)*(baseH+9)*scale;
+    const c=cards[i],col=Math.floor(i/3),row=i%3,slot=(col-colPos+cols)%cols,u=slot/(cols-1);
+    const {x,scale}=slots[slot];
+    const y=h*(.50-.12*Math.sin(Math.PI*u))+(row-1)*(baseH+5)*scale;
+    const wrapped=c.dataset.slot!==undefined&&Math.abs(Number(c.dataset.slot)-slot)>2;
+    c.style.transition=wrapped||reduced.matches?'none':'left 180ms ease-out, top 180ms ease-out, transform 180ms ease-out';
+    c.dataset.slot=String(slot);
     c.style.left=x+'px';c.style.top=y+'px';
-    c.style.transform='translate(-50%,-50%) rotateY('+(-27+20*u)+'deg) rotateZ('+(-9*Math.sin(Math.PI*u))+'deg) scale('+scale+')';
-    c.style.zIndex=String(20-Math.floor(slot*3));
-    c.style.opacity=String(Math.min(1,Math.max(0,(6-slot)*4)));
-    c.style.visibility=slot>5.85?'hidden':'visible';
-    c.style.pointerEvents=slot>5.85?'none':'auto';
+    c.style.transform='translate(-50%,-50%) rotateY('+(-16+12*u)+'deg) rotateZ('+(-4*Math.sin(Math.PI*u))+'deg) scale('+scale+')';
+    c.style.zIndex=String(20-slot);
+    c.style.opacity='1';
+    c.style.visibility='visible';
+    c.style.pointerEvents='auto';
     c.classList.toggle('is-selected',i===selected);
    }
    const a=cards[selected], detail=el.querySelector('.tunnel-detail');
