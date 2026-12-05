@@ -2,15 +2,8 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 
+import { NOT_ADVICE, NO_INVENTED_NUMBERS, guideForPath } from '@/lib/help-guides';
 import { BottomTabInset, Brand, Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-
-type Guide = {
-  title: string;
-  purpose: string;
-  steps: string[];
-  checks: string[];
-  caution: string;
-};
 
 const MODULE_NAMES: Record<string, string> = {
   financial: 'Financial Model',
@@ -26,119 +19,17 @@ const MODULE_NAMES: Record<string, string> = {
   bizdev: 'Business Development',
 };
 
-function guideFor(pathname: string, moduleKey?: string): Guide {
-  if (pathname === '/' || pathname === '/index') {
-    return {
-      title: 'Home',
-      purpose: 'Your BIAP Global starting point. The selected country and exchange become the shared market context for Market, Kiasha, stock analysis and the portfolio workflow.',
-      steps: [
-        'Use Change country when you want to switch the active market.',
-        'Open Market to browse instruments or run a market scan.',
-        'Open Kiasha to see evidence-gated ranked ideas.',
-        'Open Portfolio to compare several exchanges and construct a global paper portfolio.',
-      ],
-      checks: ['Confirm the country, exchange and currency before interpreting results.', 'A selected company is reused by supported analysis modules.'],
-      caution: 'BIAP Global is research and decision support. A market selection changes the data provider, not the core analysis engine.',
-    };
-  }
-  if (pathname === '/global') {
-    return {
-      title: 'Market Selector',
-      purpose: 'Choose the country and exchange whose data providers should feed the BIAP analysis engine.',
-      steps: ['Choose a country.', 'Choose one of its supported exchanges.', 'Return to Market, Kiasha or Portfolio with that context saved.'],
-      checks: ['Market data, filings and official evidence can come from different providers.', 'Provider availability is shown rather than silently replaced with invented data.'],
-      caution: 'If a required official source is unavailable, BIAP may withhold a recommendation.',
-    };
-  }
-  if (pathname === '/market') {
-    return {
-      title: 'Market',
-      purpose: 'Browse the selected exchange, search securities and run the same BIAP screening pipeline across that market.',
-      steps: ['Search by ticker, company name or ISIN.', 'Open a stock for deep analysis.', 'Use Run scan to screen the exchange through liquidity, six scoring agents and the evidence gate.'],
-      checks: ['Check price freshness and volume.', 'Confirm the listing identity/MIC.', 'Review official filing coverage before relying on a score.'],
-      caution: 'A missing instrument list or scan error means the provider connection needs attention; it is not a negative view on the market.',
-    };
-  }
-  if (pathname === '/kiasha') {
-    return {
-      title: 'Kiasha Global',
-      purpose: 'Kiasha combines the independent scoring agents and the Evidence/Verification gate into a ranked research view for the active market.',
-      steps: ['Run the selected-market scan.', 'Review only candidates that pass evidence checks.', 'Open a candidate to inspect every agent vote before using it in a portfolio.'],
-      checks: ['Fundamental', 'Market risk', 'Forecast', 'Comparison', 'Quality', 'Liquidity', 'Evidence/Verification'],
-      caution: 'A strong aggregate score is not enough by itself. Evidence can block promotion to a BUY candidate.',
-    };
-  }
-  if (pathname === '/portfolio') {
-    return {
-      title: 'Global Portfolio Agent',
-      purpose: 'Compare several exchanges and combine only evidence-qualified candidates into one paper portfolio.',
-      steps: ['Select up to four exchanges.', 'Set capital, base currency, risk tolerance, horizon, position count and cash reserve.', 'Run market comparison and portfolio construction.', 'Review the final analytical table and the reason each position was selected.'],
-      checks: ['Cross-market FX conversion', 'Country and position concentration', 'Evidence status', 'Agent agreement', 'Liquidity and tradability'],
-      caution: 'Portfolio output is a research proposal. Live broker execution remains disabled until separate execution and compliance controls are implemented.',
-    };
-  }
-  if (pathname.startsWith('/stock/')) {
-    return {
-      title: 'Stock Analysis',
-      purpose: 'Deep analysis of one listed company using normalized market, valuation, financial and official-evidence data.',
-      steps: ['Verify the company identity and listing.', 'Review price, valuation, fundamentals and risk metrics.', 'Compare all six scoring-agent signals.', 'Read Evidence/Verification before the Kiasha interpretation.'],
-      checks: ['Data source and observation time', 'Fundamental quality', 'Risk flags', 'Forecast context', 'Peer comparison', 'Quality and liquidity'],
-      caution: 'NO_RECOMMENDATION is a valid result when data is stale, incomplete, contradictory or insufficiently verified.',
-    };
-  }
-  if (pathname === '/modules') {
-    return {
-      title: 'Analysis Modules',
-      purpose: 'Use the selected listed company across reusable business and financial analysis modules.',
-      steps: ['Select a company from Market or Kiasha first.', 'Open a module.', 'Review which fields came from public market/filing data and which require private company data.'],
-      checks: ['Public issuer data should never be confused with private CRM/operational data.', 'Missing private inputs remain missing instead of being fabricated.'],
-      caution: 'Not every module can be completed from stock-market disclosures alone.',
-    };
-  }
-  if (pathname === '/module') {
-    const name = MODULE_NAMES[moduleKey || ''] || 'Analysis Module';
-    return {
-      title: name,
-      purpose: `Apply the ${name} workflow to the currently selected company using normalized BIAP Global data where appropriate.`,
-      steps: ['Confirm the selected company.', 'Review source coverage.', 'Add private/internal data only when the module genuinely requires it.', 'Interpret the result together with the stock-level evidence and risk view.'],
-      checks: ['Source provenance', 'Period alignment', 'Currency consistency', 'Public vs private data boundary'],
-      caution: 'The module must not infer unavailable internal business data from share price alone.',
-    };
-  }
-  if (pathname === '/data-connect') {
-    return {
-      title: 'Data Connections',
-      purpose: 'Attach private company data such as CSV/Excel exports, CRM data, SQL sources or custom APIs to supported modules.',
-      steps: ['Choose the private data source.', 'Map fields carefully.', 'Validate periods, units and currencies.', 'Use connected data only in modules that need it.'],
-      checks: ['Field mapping', 'Date coverage', 'Duplicates', 'Currency/units', 'Access permissions'],
-      caution: 'Private data is separate from official investment evidence and should not silently replace regulatory filings.',
-    };
-  }
-  if (pathname === '/orders') {
-    return {
-      title: 'Execution',
-      purpose: 'Shows the execution boundary between BIAP research, paper portfolios and future broker connections.',
-      steps: ['Review the recommendation and portfolio first.', 'Keep execution in paper/human-approval mode.', 'Connect a supported broker only after execution and compliance gates are ready.'],
-      checks: ['Broker status', 'Market/currency match', 'Risk limits', 'Human approval'],
-      caution: 'Live global trading is intentionally disabled in this version.',
-    };
-  }
-  return {
-    title: 'BIAP Global Guide',
-    purpose: 'Context-sensitive help for the current BIAP Global screen.',
-    steps: ['Confirm the selected market.', 'Review source quality.', 'Use agent outputs together rather than in isolation.', 'Open the detailed view when a result needs interpretation.'],
-    checks: ['Data freshness', 'Evidence coverage', 'Risk', 'Agent agreement'],
-    caution: 'Research outputs can be uncertain. BIAP may withhold a recommendation when evidence is insufficient.',
-  };
-}
-
 export function ModuleHelpOverlay() {
   const pathname = usePathname();
   const params = useGlobalSearchParams<{ key?: string }>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = Colors[scheme];
   const [visible, setVisible] = useState(false);
-  const guide = useMemo(() => guideFor(pathname, typeof params.key === 'string' ? params.key : undefined), [pathname, params.key]);
+  const guide = useMemo(() => {
+    const g = guideForPath(pathname);
+    const name = pathname === '/module' && typeof params.key === 'string' ? MODULE_NAMES[params.key] : undefined;
+    return name ? { ...g, title: name } : g;
+  }, [pathname, params.key]);
 
   return (
     <>
@@ -166,22 +57,31 @@ export function ModuleHelpOverlay() {
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-              <Section title="Purpose" colors={colors}>
-                <Text style={[styles.body, { color: colors.textSecondary }]}>{guide.purpose}</Text>
+              <Section title="What does this module do?" colors={colors}>
+                <Text style={[styles.body, { color: colors.textSecondary }]}>{guide.does}</Text>
               </Section>
 
-              <Section title="How to use it" colors={colors}>
-                {guide.steps.map((item, index) => <Bullet key={`${index}-${item}`} text={item} colors={colors} />)}
+              <Section title="Inputs and data sources" colors={colors}>
+                {guide.sources.map((item, index) => <Bullet key={`${index}-${item}`} text={item} colors={colors} />)}
+                <Bullet text={NO_INVENTED_NUMBERS} colors={colors} />
               </Section>
 
-              <Section title="What to check" colors={colors}>
-                {guide.checks.map((item, index) => <Bullet key={`${index}-${item}`} text={item} colors={colors} />)}
+              <Section title="What each item means" colors={colors}>
+                {guide.items.map((item) => (
+                  <View key={item.label} style={[styles.card, { borderColor: colors.backgroundSelected }]}>
+                    <Text style={[styles.cardLabel, { color: colors.text }]}>{item.label}</Text>
+                    <Text style={[styles.body, { color: colors.textSecondary }]}>{item.meaning}</Text>
+                    <Text style={[styles.body, { color: colors.text }]}><Text style={{ fontWeight: '800' }}>How to read it: </Text>{item.read}</Text>
+                  </View>
+                ))}
               </Section>
 
-              <View style={[styles.caution, { borderColor: Brand.warning, backgroundColor: colors.background }]}> 
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Important</Text>
-                <Text style={[styles.body, { color: colors.textSecondary }]}>{guide.caution}</Text>
-              </View>
+              {guide.advice ? (
+                <View style={[styles.caution, { borderColor: Brand.warning, backgroundColor: colors.background }]}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>Important</Text>
+                  <Text style={[styles.body, { color: colors.textSecondary }]}>{NOT_ADVICE}</Text>
+                </View>
+              ) : null}
             </ScrollView>
           </View>
         </View>
@@ -242,5 +142,7 @@ const styles = StyleSheet.create({
   bulletRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.two },
   bulletMark: { fontSize: 18, lineHeight: 23, marginRight: Spacing.two },
   bulletText: { flex: 1 },
+  card: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, marginBottom: Spacing.two, gap: 4 },
+  cardLabel: { fontFamily: Fonts.sans, fontWeight: '800', fontSize: 15 },
   caution: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, marginBottom: Spacing.four },
 });

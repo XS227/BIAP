@@ -11,6 +11,7 @@ import { checkForUpdateInteractive } from '@/lib/app-update';
 import { agentFlags } from '@/lib/agent-format';
 import { sessionGlobalStatus } from '@/lib/global-api';
 import { useAgentLang } from '@/lib/agent-lang';
+import { AI_ANALYSIS_SERVER_ROUTE_AVAILABLE } from '@/lib/help-guides';
 import { tr } from '@/lib/agent-i18n';
 
 type Item = { icon:string; title:string; sub:string; onPress:()=>void; accent?:string };
@@ -38,7 +39,7 @@ export default function MoreScreen(){
     {icon:'🔌',title:'Private Data Connections',sub:'CSV/Excel and company data for CRM, pricing, journey, unit economics and internal KPIs.',onPress:()=>router.push('/data-connect' as never),accent:Brand.dataViolet},
     {icon:'💼',title:'Portfolio Agent',sub:'Capital, FX, cash reserve, risk tolerance and concentration-aware allocation.',onPress:()=>router.push('/portfolio'),accent:Brand.secondary},
     {icon:'🧠',title:'Kiasha',sub:'Evidence-gated market scan and ranked stock ideas for the selected market.',onPress:()=>router.push('/kiasha'),accent:'#7c3aed'},
-    {icon:'✨',title:'AI Company Analysis',sub:'Strengths, weaknesses, risks and missing data written from stored BIAP results. AI-generated, not investment advice.',onPress:()=>router.push('/ai-analysis' as never),accent:'#7c3aed'},
+    ...(AI_ANALYSIS_SERVER_ROUTE_AVAILABLE?[{icon:'✨',title:'AI Company Analysis',sub:'Strengths, weaknesses, risks and missing data written from stored BIAP results. AI-generated, not investment advice.',onPress:()=>router.push('/ai-analysis' as never),accent:'#7c3aed'} as Item]:[]),
     {icon:'🔎',title:'Audit Analysis',sub:'Accruals, cash-flow divergence, Beneish, Altman and Zmijewski checks on stored data, with inputs and sources.',onPress:()=>router.push('/audit' as never),accent:Brand.warning},
     {icon:'🏦',title:'Trade at a Broker',sub:'Open a licensed broker’s official platform. BIAP never receives orders, passwords or funds.',onPress:()=>router.push('/broker' as never),accent:Brand.positive},
     ...(accuracyOn?[{icon:'🎯',title:tr(lang,'trackCardTitle'),sub:tr(lang,'trackCardSub'),onPress:()=>router.push('/track-record' as never),accent:Brand.positive} as Item]:[]),

@@ -1,10 +1,11 @@
 {
-  "version": "0.3.26",
-  "versionCode": 29,
-  "releasedAt": "2026-11-29",
+  "version": "0.3.27",
+  "versionCode": 30,
+  "releasedAt": "2026-12-05",
   "changes": [
-    "Stock screen: Risk assessment and, where one exists, the track record of past BIAP calls",
-    "The stored scan score and tier are shown with their scan time, separate from the live analysis; a blocked stock says why",
-    "Audit Analysis treats banks and insurers as financial institutions"
+    "Each screen has a \"?\" guide in English and Persian, including the Risk and Performance cards and the live / official scan labels",
+    "Lists and the stock screen show one language only, the one you selected",
+    "The stock screen says which numbers are live and which come from the official scan",
+    "AI Company Analysis is hidden until the server supports it"
   ]
 }
