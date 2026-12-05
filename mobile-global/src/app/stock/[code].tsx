@@ -1,5 +1,4 @@
-import { useAgentLang } from '@/lib/agent-lang';
-import { liveAnalysisLabel, liveMayDiffer, scoreScanSuffix, sourceTag } from '@/lib/scan-display';
+import { LIVE_ANALYSIS_LABEL, LIVE_MAY_DIFFER, scoreScanSuffix, sourceTag } from '@/lib/scan-display';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -116,7 +115,6 @@ function AgentCard({ signal, colors }: { signal: GlobalAgentSignal; colors: type
 }
 
 export default function GlobalStockDetailScreen() {
-  const [agentLang] = useAgentLang();
   const params = useLocalSearchParams<{ code?: string; country?: string; exchange?: string; currency?: string; name?: string; isin?: string; lei?: string }>();
   const colors = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
   const [analysis, setAnalysis] = useState<GlobalAnalysis | null>(null);
@@ -223,9 +221,9 @@ export default function GlobalStockDetailScreen() {
 
   const decisionRows = useMemo(() => [
     ...(analysis?.investment ? [['Investment tier', tierLabel(analysis.investment.tier)], ['Conservative rule (reference)', friendly(analysis?.call)]] : [['Kiasha call', friendly(analysis?.call)]]),
-    [`Decision confidence${sourceTag(analysis, 'decisionConfidence', agentLang)}`, analysis?.decisionConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.decisionConfidence.toFixed(3)}`],
-    [`Evidence confidence${sourceTag(analysis, 'evidenceConfidence', agentLang)}`, analysis?.evidenceConfidence == null ? '—' : `${analysis.evidenceConfidence.toFixed(3)}`],
-    [`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence', agentLang)}`, analysis?.overallCalibratedConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.overallCalibratedConfidence.toFixed(3)}`],
+    [`Decision confidence${sourceTag(analysis, 'decisionConfidence')}`, analysis?.decisionConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.decisionConfidence.toFixed(3)}`],
+    [`Evidence confidence${sourceTag(analysis, 'evidenceConfidence')}`, analysis?.evidenceConfidence == null ? '—' : `${analysis.evidenceConfidence.toFixed(3)}`],
+    [`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence')}`, analysis?.overallCalibratedConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.overallCalibratedConfidence.toFixed(3)}`],
     ['Short-term outlook', friendly(decision?.shortTermOutlook)],
     ['Long-term outlook', friendly(decision?.longTermOutlook)],
     ['Momentum', friendly(decision?.momentum)],
@@ -288,12 +286,10 @@ export default function GlobalStockDetailScreen() {
         </View>
 
         {analysis.officialSnapshot ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
-          <Text style={[styles.body, { color: colors.textSecondary }]}>{agentLang === 'fa' ? `امتیاز، اطمینان و رتبهٔ رسمی: اسکن ذخیره‌شده${scoreScanSuffix(analysis.analyzedAt, 'fa')} - همان عددهای فهرست بازار و کیاشا.` : `Official score, confidence and tier: stored scan${scoreScanSuffix(analysis.analyzedAt)} - the same numbers as the market list and Kiasha.`}</Text>
-          {analysis.live ? <Text style={[styles.body, { color: colors.textSecondary }]}>{agentLang === 'fa'
-            ? `${liveAnalysisLabel('fa')}${scoreScanSuffix(analysis.live.analyzedAt, 'fa')}: امتیاز ${analysis.live.score == null ? '—' : n(analysis.live.score, 3)}، اطمینان ${analysis.live.confidence == null ? '—' : n(analysis.live.confidence, 3)}. ${liveMayDiffer('fa')}. جدول‌های عامل در پایین از همین اجرای لحظه‌ای‌اند.`
-            : `${liveAnalysisLabel('en')}${scoreScanSuffix(analysis.live.analyzedAt, 'en')}: score ${analysis.live.score == null ? '—' : n(analysis.live.score, 3)}, confidence ${analysis.live.confidence == null ? '—' : n(analysis.live.confidence, 3)}. ${liveMayDiffer('en')}. The agent tables below are from this live run.`}</Text> : null}
+          <Text style={[styles.body, { color: colors.textSecondary }]}>{`Official score, confidence and tier: stored scan${scoreScanSuffix(analysis.analyzedAt)} - the same numbers as the market list and Kiasha.`}</Text>
+          {analysis.live ? <Text style={[styles.body, { color: colors.textSecondary }]}>{`${LIVE_ANALYSIS_LABEL}${scoreScanSuffix(analysis.live.analyzedAt)}: score ${analysis.live.score == null ? '—' : n(analysis.live.score, 3)}, confidence ${analysis.live.confidence == null ? '—' : n(analysis.live.confidence, 3)}. ${LIVE_MAY_DIFFER}. The agent tables below are from this live run.`}</Text> : null}
         </View> : analysis.analyzedAt ? <Text style={[styles.body, { color: colors.textSecondary }]}>{`Analysis${scoreScanSuffix(analysis.analyzedAt)}`}</Text> : null}
-        <View style={styles.metrics}><Metric label={`Conservative score${sourceTag(analysis, 'score', agentLang)}`} value={analysis.score == null ? '—' : n(analysis.score, 3)} colors={colors}/>{analysis.investment?.score != null ? <Metric label="Scan-list score" value={n(analysis.investment.score, 3)} colors={colors}/> : null}<Metric label={`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence', agentLang)}`} value={analysis.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`} colors={colors}/><Metric label={`Evidence${sourceTag(analysis, 'evidence', agentLang)}`} value={analysis.evidence?.status || '—'} colors={colors}/></View>
+        <View style={styles.metrics}><Metric label={`Conservative score${sourceTag(analysis, 'score')}`} value={analysis.score == null ? '—' : n(analysis.score, 3)} colors={colors}/>{analysis.investment?.score != null ? <Metric label="Scan-list score" value={n(analysis.investment.score, 3)} colors={colors}/> : null}<Metric label={`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence')}`} value={analysis.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`} colors={colors}/><Metric label={`Evidence${sourceTag(analysis, 'evidence')}`} value={analysis.evidence?.status || '—'} colors={colors}/></View>
 
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}><Text style={[styles.cardTitle, { color: colors.text }]}>Kiasha decision</Text><Text style={[styles.body, { color: colors.textSecondary }]}>Kiasha combines the six scoring agent signals after provider normalization, then applies the Evidence/Verification gate. Evidence PASS means the data is sufficiently verified; it is not itself a BUY signal. A new BUY candidate also needs a positive score and enough decision confidence.</Text></View>
 

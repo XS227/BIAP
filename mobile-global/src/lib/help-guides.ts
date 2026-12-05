@@ -1,97 +1,187 @@
-// "?" help guides in English and Persian for the screens that had none, plus the stock screen. Pure data (no React Native imports) so it is unit tested.
-// Plain language for a non-expert. Scope: the 12 covered markets. Everything here is a research tool, not investment advice.
-import type { Lang } from './agent-i18n';
+// "?" help for every BIAP Global screen, ENGLISH ONLY (owner 2026-12-05). Same three-part structure as the Iranian app's module help:
+// 1. what the module does, 2. inputs and data sources, 3. one card per number or badge (meaning + how to read it).
+// Pure data (no React Native imports) so it is unit tested. Scope: the 12 covered markets.
 
-export type HelpGuide = { title: string; purpose: string; steps: string[]; checks: string[]; caution: string };
-export type HelpSections = { eyebrow: string; purpose: string; steps: string; checks: string; important: string; close: string; switchTo: string };
+export type HelpItem = { label: string; meaning: string; read: string };
+export type HelpGuide = { title: string; does: string; sources: string[]; items: HelpItem[]; advice: boolean };
 
-export const HELP_SECTIONS: Record<Lang, HelpSections> = {
-  en: { eyebrow: 'BIAP GLOBAL GUIDE', purpose: 'Purpose', steps: 'How to use it', checks: 'What to check', important: 'Important', close: 'Close help', switchTo: 'فارسی' },
-  fa: { eyebrow: 'راهنمای BIAP GLOBAL', purpose: 'این صفحه برای چیست', steps: 'چطور استفاده کنم', checks: 'به چه چیزی نگاه کنم', important: 'مهم', close: 'بستن راهنما', switchTo: 'EN' },
-};
+export const NO_INVENTED_NUMBERS = 'BIAP never fills missing values with invented numbers: a missing value stays empty or the answer says "data not yet available".';
+export const NOT_ADVICE = 'Research tool, not investment advice.';
 
-const NOT_ADVICE = { en: 'This is a research tool, not investment advice.', fa: 'این یک ابزار پژوهشی است و توصیهٔ سرمایه‌گذاری نیست.' };
+const I = (label: string, meaning: string, read: string): HelpItem => ({ label, meaning, read });
+const FILINGS = 'Company filings: SEC EDGAR (US) and ESEF / national official filing databases (Europe, UK)';
+const LISTS = 'Official exchange instrument lists, refreshed daily';
+const PRICES = 'Market prices: official exchange quotes where available, Yahoo Finance price history otherwise';
 
-export const HELP_GUIDES: Record<string, Record<Lang, HelpGuide>> = {
-  '/track-record': {
-    en: { title: 'Track record', purpose: 'Shows how BIAP\'s past BUY and SELL calls turned out compared with the market, after 1 month and later.',
-      steps: ['Pick a time horizon.', 'Read the summary: how many calls, how many beat the market.', 'Open the list to see single stocks.'],
-      checks: ['The number of calls: a small number says little.', 'Past results do not predict future results.'], caution: `${NOT_ADVICE.en} Only the 12 covered markets are included.` },
-    fa: { title: 'سابقهٔ عملکرد', purpose: 'نشان می‌دهد توصیه‌های خرید و فروش قبلی BIAP بعد از یک ماه و بیشتر، نسبت به بازار چه نتیجه‌ای داشته‌اند.',
-      steps: ['یک بازهٔ زمانی انتخاب کنید.', 'خلاصه را بخوانید: چند توصیه بوده و چندتا از بازار بهتر بوده‌اند.', 'فهرست را باز کنید تا تک‌تک سهم‌ها را ببینید.'],
-      checks: ['تعداد توصیه‌ها: عدد کم چیز زیادی نمی‌گوید.', 'نتیجهٔ گذشته آینده را تضمین نمی‌کند.'], caution: `${NOT_ADVICE.fa} فقط ۱۲ بازار تحت پوشش حساب می‌شوند.` },
+export const HELP_GUIDES: Record<string, HelpGuide> = {
+  '/': {
+    title: 'Home', advice: true,
+    does: 'Your starting point. The country and exchange you pick here become the market used by Market, Kiasha, the stock page and the portfolio.',
+    sources: [LISTS, 'Your saved selection on this phone'],
+    items: [I('Country / exchange', 'The market all other screens use.', 'Check it before reading any result: a score in one market is not comparable with another market.'), I('Currency', 'The currency prices are quoted in.', 'Compare companies in different currencies only after converting them.')],
   },
-  '/audit': {
-    en: { title: 'Audit analysis', purpose: 'Checks a company\'s reported numbers for warning signs, such as profit that is not backed by cash.',
-      steps: ['Search for a company in the covered markets.', 'Open the report and read each check.', 'Look at the inputs and sources listed under each check.'],
-      checks: ['Which checks could not run because data is missing.', 'A warning sign is a reason to look closer, not proof of a problem.'], caution: `${NOT_ADVICE.en} It uses stored filings and can be out of date.` },
-    fa: { title: 'تحلیل حسابرسی', purpose: 'اعداد گزارش‌شدهٔ یک شرکت را برای نشانه‌های هشدار بررسی می‌کند، مثلاً سودی که پشتوانهٔ نقدی ندارد.',
-      steps: ['شرکتی را در بازارهای تحت پوشش جستجو کنید.', 'گزارش را باز کنید و هر بررسی را بخوانید.', 'ورودی‌ها و منبع‌های ذکرشده زیر هر بررسی را ببینید.'],
-      checks: ['کدام بررسی‌ها به‌خاطر نبود داده اجرا نشده‌اند.', 'نشانهٔ هشدار یعنی بهتر است دقیق‌تر نگاه کنید، نه اینکه مشکل ثابت شده است.'], caution: `${NOT_ADVICE.fa} از گزارش‌های ذخیره‌شده استفاده می‌کند و ممکن است قدیمی باشد.` },
+  '/global': {
+    title: 'Country and exchange', advice: false,
+    does: 'Choose which of the 12 covered markets BIAP should analyse.',
+    sources: [LISTS, 'The list of supported markets in the app'],
+    items: [I('Supported exchange', 'A market BIAP has official data for.', 'If your exchange is missing, BIAP does not cover it yet; nothing is guessed for it.'), I('Provider status', 'Whether the data source for that market is reachable.', 'An unavailable source means "no answer", not a negative view of the market.')],
   },
-  '/broker': {
-    en: { title: 'Trade at a broker', purpose: 'Opens a licensed broker\'s own website or app, so you can act there if you decide to.',
-      steps: ['Choose your country and a broker.', 'Open the broker\'s official platform.', 'Log in and place any order there.'],
-      checks: ['That you opened the broker\'s official address.', 'The ticker, exchange and currency before you confirm anything.'], caution: 'BIAP never receives orders, passwords or money. This is a research tool, not investment advice.' },
-    fa: { title: 'معامله نزد کارگزار', purpose: 'سایت یا اپ رسمی یک کارگزار مجاز را باز می‌کند تا اگر تصمیم گرفتید، همان‌جا اقدام کنید.',
-      steps: ['کشور و کارگزار را انتخاب کنید.', 'پلتفرم رسمی کارگزار را باز کنید.', 'همان‌جا وارد شوید و هر سفارشی را ثبت کنید.'],
-      checks: ['اینکه آدرس رسمی کارگزار را باز کرده‌اید.', 'نماد، بورس و ارز را قبل از تأیید هر چیز کنترل کنید.'], caution: 'BIAP هرگز سفارش، رمز عبور یا پول دریافت نمی‌کند. این یک ابزار پژوهشی است و توصیهٔ سرمایه‌گذاری نیست.' },
+  '/market': {
+    title: 'Market', advice: true,
+    does: 'Browse the companies listed on the selected exchange and see the latest ranked results of the market scan.',
+    sources: [LISTS, PRICES, FILINGS],
+    items: [
+      I('Scan list', 'Companies ranked by the stored scan score × confidence.', 'The scan time is shown next to each score. Scores are only comparable inside the same market.'),
+      I('BUY / ACCUMULATE / HOLD / REDUCE / SELL', 'The investment tier from the official scan.', 'A tier is a research summary. ACCUMULATE is below the BUY threshold; it is a ranking, not a forecast.'),
+      I('Score', 'Combined result of the scoring agents; above 0 leans positive, below 0 negative.', 'Look at confidence and evidence too: a high score with low confidence is weak.'),
+      I('Confidence', 'How consistent and well-supported the evidence is, from 0 to 1.', 'High confidence is not certainty about the market, only agreement of the evidence.'),
+      I('Price and volume', 'Last known price and traded volume.', 'Check the price date; a low volume makes a price less meaningful.'),
+    ],
   },
-  '/credit-lab': {
-    en: { title: 'Credit lab', purpose: 'Estimates how safe a company\'s debt looks, using its filed numbers. A separate demo model exists for a person.',
-      steps: ['Choose a listed company in Market first.', 'Read the risk band and the reasons.', 'Use the person model only to learn how a scorecard works.'],
-      checks: ['The band is illustrative, not a bank rating.', 'Missing inputs lower the reliability.'], caution: `${NOT_ADVICE.en} It is not a lending decision.` },
-    fa: { title: 'آزمایشگاه اعتبار', purpose: 'با اعداد گزارش‌شدهٔ شرکت برآورد می‌کند بدهی آن چقدر ایمن به نظر می‌رسد. یک مدل نمایشی جدا هم برای اشخاص وجود دارد.',
-      steps: ['اول در بازار یک شرکت بورسی انتخاب کنید.', 'سطح ریسک و دلیل‌ها را بخوانید.', 'مدل اشخاص را فقط برای آشنایی با نحوهٔ کار کارت امتیازی به کار ببرید.'],
-      checks: ['این سطح نمایشی است و رتبهٔ بانکی نیست.', 'ورودی‌های ناقص اطمینان را کم می‌کنند.'], caution: `${NOT_ADVICE.fa} تصمیم وام‌دهی نیست.` },
+  '/kiasha': {
+    title: 'Kiasha', advice: true,
+    does: 'Kiasha combines the independent scoring agents and the evidence check into a ranked list for the selected market.',
+    sources: [LISTS, PRICES, FILINGS, 'The stored result of the last full market scan'],
+    items: [
+      I('Rank', 'Position by score × confidence.', 'A rank is relative to the other companies in this market on that scan.'),
+      I('BUY candidate', 'Passed the score, confidence and evidence rules.', 'It is a candidate for your own research, not an order.'),
+      I('Evidence PASS / BLOCK', 'Whether the data is good enough to rely on.', 'BLOCK keeps a company out of BUY, usually because the price is old or official statements are missing. It says nothing about the business.'),
+      I('Held by', 'The rule that stopped a better tier.', 'It explains why a company is not higher; the cause may be data, risk or disagreement between agents.'),
+      I('Scan time', 'When the stored result was computed.', 'Results are not live; the next scan may change them.'),
+    ],
   },
-  '/favorites': {
-    en: { title: 'Favorites', purpose: 'The stocks you starred, saved on this phone only.',
-      steps: ['Open a stock and tap the star to save it.', 'Tap a saved stock to open its analysis.', 'Tap the star again to remove it.'],
-      checks: ['The list is not shared and is lost if you remove the app.', 'Open each stock again to see its latest analysis.'], caution: NOT_ADVICE.en },
-    fa: { title: 'علاقه‌مندی‌ها', purpose: 'سهم‌هایی که ستاره زده‌اید؛ فقط روی همین گوشی ذخیره می‌شوند.',
-      steps: ['یک سهم را باز کنید و برای ذخیره، ستاره را بزنید.', 'روی سهم ذخیره‌شده بزنید تا تحلیلش باز شود.', 'برای حذف، دوباره ستاره را بزنید.'],
-      checks: ['فهرست جایی به اشتراک گذاشته نمی‌شود و با حذف اپ از بین می‌رود.', 'برای دیدن آخرین تحلیل، هر سهم را دوباره باز کنید.'], caution: NOT_ADVICE.fa },
-  },
-  '/profile': {
-    en: { title: 'Profile', purpose: 'Your account: sign out or change your password.',
-      steps: ['Check the account shown at the top.', 'To change your password, enter the old one and a new one of at least 8 characters.', 'Sign out when you share the phone.'],
-      checks: ['Changing the password closes your other sessions.'], caution: 'Never share your password. BIAP staff will not ask for it.' },
-    fa: { title: 'پروفایل', purpose: 'حساب شما: خروج یا تغییر رمز عبور.',
-      steps: ['حساب نمایش‌داده‌شده در بالا را ببینید.', 'برای تغییر رمز، رمز قبلی و یک رمز جدید دست‌کم ۸ نویسه‌ای وارد کنید.', 'اگر گوشی را با دیگری مشترکاً استفاده می‌کنید، خارج شوید.'],
-      checks: ['تغییر رمز، نشست‌های دیگر شما را می‌بندد.'], caution: 'رمز عبور را به کسی ندهید. کارکنان BIAP آن را نمی‌پرسند.' },
-  },
-  '/more': {
-    en: { title: 'More', purpose: 'The list of everything else in the app: modules, audit, broker, track record, favorites and your profile.',
-      steps: ['Tap an item to open it.', 'Each screen has its own "?" guide.', 'Change the country or exchange here if you want another market.'],
-      checks: ['The version number at the bottom, when you ask for support.', 'Some items appear only when the server offers them.'], caution: `${NOT_ADVICE.en} Only the 12 covered markets are analysed.` },
-    fa: { title: 'بیشتر', purpose: 'فهرست همهٔ بخش‌های دیگر اپ: ماژول‌ها، حسابرسی، کارگزار، سابقهٔ عملکرد، علاقه‌مندی‌ها و پروفایل.',
-      steps: ['روی هر مورد بزنید تا باز شود.', 'هر صفحه راهنمای «؟» خودش را دارد.', 'اگر بازار دیگری می‌خواهید، کشور یا بورس را از همین‌جا عوض کنید.'],
-      checks: ['شمارهٔ نسخه در پایین، وقتی پشتیبانی می‌خواهید.', 'بعضی موردها فقط وقتی سرور پشتیبانی کند دیده می‌شوند.'], caution: `${NOT_ADVICE.fa} فقط ۱۲ بازار تحت پوشش تحلیل می‌شوند.` },
-  },
-  '/ai-analysis': {
-    en: { title: 'AI company analysis', purpose: 'A written summary of a company\'s strengths, weaknesses, risks and missing data, based on BIAP\'s stored results.',
-      steps: ['Choose a company.', 'Read the four parts.', 'Compare with the stock page.'],
-      checks: ['The text is written by AI and can contain mistakes.', 'It only repeats what BIAP already computed.'], caution: `AI-generated. ${NOT_ADVICE.en}` },
-    fa: { title: 'تحلیل هوش مصنوعی شرکت', purpose: 'خلاصه‌ای نوشتاری از نقاط قوت، ضعف، ریسک‌ها و دادهٔ ناموجود یک شرکت، بر پایهٔ نتیجه‌های ذخیره‌شدهٔ BIAP.',
-      steps: ['یک شرکت انتخاب کنید.', 'چهار بخش را بخوانید.', 'با صفحهٔ سهم مقایسه کنید.'],
-      checks: ['متن را هوش مصنوعی نوشته و ممکن است اشتباه داشته باشد.', 'فقط همان چیزی را بازگو می‌کند که BIAP قبلاً محاسبه کرده است.'], caution: `تولیدشده با هوش مصنوعی. ${NOT_ADVICE.fa}` },
+  '/portfolio': {
+    title: 'Portfolio', advice: true,
+    does: 'Combines the best evidence-passing candidates from up to four exchanges into one paper portfolio for your capital and risk settings.',
+    sources: [LISTS, PRICES, FILINGS, 'Exchange rates for converting to your base currency', 'Your inputs: capital, risk tolerance, horizon, cash reserve'],
+    items: [
+      I('Allocation', 'Share of capital given to each position.', 'Large shares in one stock, sector or country raise concentration risk.'),
+      I('Cash reserve', 'Capital kept out of the market.', 'More cash lowers market risk and also lowers possible return.'),
+      I('Near candidates', 'Highest-ranked ACCUMULATE names when no BUY exists.', 'A ranking of what is closest, not a forecast that they will become BUY.'),
+      I('Base currency', 'The currency all values are converted to.', 'Exchange-rate moves change the result even if prices do not.'),
+    ],
   },
   '/stock/': {
-    en: { title: 'Stock analysis', purpose: 'Everything BIAP knows about one listed company in a covered market: price, financials, evidence, and two extra cards, Risk and Performance.',
-      steps: ['Check the company name, exchange and currency.', 'Read the decision: the tier comes from the official scan.', 'Read the Risk Agent card: can the company carry its debt, and how good are its earnings?', 'Read the Performance Agent card: is it STRONG, STABLE, WEAK or DETERIORATING, alone and against similar companies?'],
-      checks: ['"official scan" with a time = the stored result of the last full market scan. This is the official tier.', '"live" = computed now from current inputs; it may differ from the official tier until the next scan.', 'The statement date on each card: the numbers come from the latest filed report.', 'The Evidence status says how reliable the data is, not whether to buy.'], caution: `${NOT_ADVICE.en} "No recommendation" is a normal answer when data is old or missing.` },
-    fa: { title: 'تحلیل سهم', purpose: 'هر آنچه BIAP دربارهٔ یک شرکت بورسی در بازارهای تحت پوشش می‌داند: قیمت، صورت‌های مالی، شواهد و دو کارت اضافه، ریسک و عملکرد.',
-      steps: ['نام شرکت، بورس و ارز را کنترل کنید.', 'تصمیم را بخوانید: رتبه از اسکن رسمی می‌آید.', 'کارت عامل ریسک: آیا شرکت از پس بدهی‌اش برمی‌آید و کیفیت سودش چقدر است؟', 'کارت عامل عملکرد: قوی، پایدار، ضعیف یا رو به افت است، چه به‌تنهایی و چه در مقایسه با شرکت‌های مشابه؟'],
-      checks: ['«اسکن رسمی» با زمان = نتیجهٔ ذخیره‌شدهٔ آخرین اسکن کامل بازار. این رتبهٔ رسمی است.', '«زنده» = همین حالا با ورودی‌های فعلی محاسبه شده؛ تا اسکن بعدی ممکن است با رتبهٔ رسمی فرق کند.', 'تاریخ صورت مالی روی هر کارت: عددها از آخرین گزارش ثبت‌شده‌اند.', 'وضعیت شواهد می‌گوید دادهٔ چقدر قابل اتکاست، نه اینکه بخرید یا نه.'], caution: `${NOT_ADVICE.fa} «بدون توصیه» جواب عادی است، وقتی داده قدیمی یا ناقص باشد.` },
+    title: 'Stock page', advice: true,
+    does: 'Everything BIAP knows about one listed company: the decision, the evidence behind it, and two extra research cards, Risk and Performance.',
+    sources: [PRICES, FILINGS, LISTS, 'The stored scan snapshot for the official tier', 'Peer reference built from stored statements (sector and market)'],
+    items: [
+      I('Official scan vs live', '"official scan" with a time is the stored result of the last full market scan. "live" is computed now from current inputs.', 'The tier and score shown first are the official ones. A live number can differ until the next scan; neither changes the other.'),
+      I('Investment tier', 'BUY, ACCUMULATE, HOLD, REDUCE or SELL from the official scan.', 'A research summary. "Held by" tells you which rule limited it.'),
+      I('Conservative score', 'The strict engine score; above 0 positive, below 0 negative.', 'Use together with confidence and evidence.'),
+      I('Decision / Evidence / Overall calibrated confidence', 'Confidence in the decision, the quality of the data, and both combined.', 'Low evidence confidence means old or incomplete data. Overall = decision × evidence.'),
+      I('Evidence PASS / BLOCK', 'PASS: data is current and official enough. BLOCK: a data rule failed, for example no recent price or no official statements.', 'A block is about data, not about the company. A new price does not lift a stored BLOCK; the next scan does.'),
+      I('Risk Agent level: LOW / MEDIUM / HIGH / CRITICAL', 'How worrying the company\'s solvency and earnings-quality signs are.', 'LOW is no strong warning, not "safe". One elevated sign alone stays LOW with a watch note. CRITICAL means several serious signs.'),
+      I('Risk FULL / PARTIAL', 'FULL: all main inputs were available. PARTIAL: some were missing.', 'A PARTIAL level is less reliable; the missing inputs are listed.'),
+      I('Risk calibration (preliminary / not calibrated)', 'Whether the level was checked against real outcomes. US: preliminary. Other markets: not calibrated.', 'Treat levels as indications. Banks and insurers are not scored by these models.'),
+      I('Altman Z\'\' and other signals', 'Distress and earnings-quality measures behind the Risk level.', 'They come from the latest filed statements; the statement date is shown. They are models, not predictions.'),
+      I('Performance Agent: STRONG / STABLE / WEAK / DETERIORATING', 'How the company is doing on profitability, growth and cash, and whether it is getting worse.', 'DETERIORATING means the trend signals point down even if today\'s level looks fine. It is based on annual filings, which are months old.'),
+      I('"vs sector" level', 'The same measures compared with similar companies (same sector and market, or the whole market if peers are few).', 'A STRONG company in a weak sector may only look average; "market-wide" means too few sector peers.'),
+      I('No level / Not enough data', 'Fewer than three measures could be computed, or the company type is not scored.', 'Not a bad result: BIAP prefers no level to a guess.'),
+      I('Statement date', 'The end of the financial period the numbers come from.', 'Newer filings replace older ones once they are fetched; very old statements lower trust.'),
+      I('Price and price date', 'Latest known price and when it was observed.', 'A price older than about a week makes the evidence BLOCK.'),
+    ],
+  },
+  '/modules': {
+    title: 'Analysis modules', advice: true,
+    does: 'Reusable business and finance tools you can run on the company you selected.',
+    sources: [FILINGS, PRICES, 'Your own files if you connect private data'],
+    items: [I('Module', 'One analysis workflow, such as KPI or SWOT.', 'Some modules need private company data that stock-market filings cannot give.'), I('Selected company', 'The listed company the module uses.', 'Pick it first in Market or Kiasha.')],
+  },
+  '/module': {
+    title: 'Module', advice: true,
+    does: 'Runs one analysis workflow on the selected company.',
+    sources: [FILINGS, PRICES, 'Private data you connect in Data connections, if the module needs it'],
+    items: [I('Source coverage', 'Which inputs came from public data and which are missing.', 'Missing private inputs stay missing; the result is partial, not estimated.'), I('Period and currency', 'The reporting period and currency of each input.', 'Mixed periods or currencies make a comparison misleading.')],
+  },
+  '/data-connect': {
+    title: 'Data connections', advice: false,
+    does: 'Attach your own company data, such as CSV or Excel files, to the modules that need it.',
+    sources: ['Files and connections you provide'],
+    items: [I('Field mapping', 'Which column means which field.', 'A wrong mapping gives wrong results; check units and currency.'), I('Date coverage', 'The periods your data covers.', 'Gaps and duplicates change averages and trends.'), I('Private vs official data', 'Your data is kept apart from official filings.', 'It never silently replaces a regulatory filing.')],
+  },
+  '/orders': {
+    title: 'Orders and execution', advice: true,
+    does: 'Shows the boundary between research, paper portfolios and a real broker. Live trading is switched off in this app.',
+    sources: ['Your paper portfolio', 'Broker information you choose to open'],
+    items: [I('Paper', 'A simulated order with no real money.', 'Real trades have costs, price slippage and limited liquidity that paper results ignore.'), I('Status', 'The stage of an order: pending, done, cancelled or rejected.', 'Only the status tells you what happened.'), I('Live trading', 'Not available in this app.', 'BIAP never receives orders, passwords or funds.')],
+  },
+  '/track-record': {
+    title: 'Track record', advice: true,
+    does: 'Shows how past BIAP BUY and SELL calls turned out compared with the market, so you can judge how much weight to give them.',
+    sources: ['BIAP\'s own stored calls, frozen when they were made', 'Later market prices from Yahoo Finance for the same stocks', 'A market index as the comparison (benchmark)'],
+    items: [
+      I('Calls', 'The number of BUY or SELL calls counted.', 'A small number says little; look at it before looking at the percentages.'),
+      I('Hit rate', 'The share of calls that beat the benchmark.', 'About half is what chance gives. Judge it with the edge and the number of calls.'),
+      I('Edge', 'Average return of the calls minus the benchmark over the same period.', 'Positive means the calls did better than the market on average in that sample; it can change.'),
+      I('Horizon (1 month and longer)', 'How long after the call the result is measured.', 'Longer horizons have fewer finished calls.'),
+      I('Cohort', 'The group of calls made under one version of the rules.', 'Results of an older rule set do not describe the current one.'),
+      I('Market filter', 'Show one market only.', 'Markets differ in size and in how many calls they have.'),
+    ],
+  },
+  '/audit': {
+    title: 'Audit analysis', advice: true,
+    does: 'Looks for warning signs in a company\'s reported numbers, for example profit that is not backed by cash.',
+    sources: [FILINGS, 'Stored statement snapshots with the inputs and sources shown under each check'],
+    items: [
+      I('Accruals / cash-flow divergence', 'Profit compared with the cash the business produced.', 'Profit far above cash can mean aggressive accounting, or just timing.'),
+      I('Beneish M-score', 'A model that flags possible earnings manipulation.', 'A flag means look closer, not "fraud". It is not run for banks and insurers.'),
+      I('Altman Z\'\'', 'A distress score from the balance sheet and earnings.', 'Safe, grey and distress zones are rules of thumb.'),
+      I('Zmijewski score', 'A second distress model.', 'Use it to cross-check Altman, not alone.'),
+      I('Inputs and sources', 'The numbers and filings each check used.', 'Check the statement date; old data gives old answers.'),
+      I('Not computed', 'A check could not run because an input is missing.', 'Shown honestly instead of estimated.'),
+    ],
+  },
+  '/broker': {
+    title: 'Trade at a broker', advice: true,
+    does: 'Opens a licensed broker\'s official website or app so you can act there yourself.',
+    sources: ['A list of brokers and their official addresses'],
+    items: [I('Broker', 'A licensed firm that can place orders for you.', 'Check that it is licensed for your country and the exchange.'), I('Official link', 'The address BIAP opens.', 'Confirm the address before logging in.'), I('BIAP\'s role', 'None in the order.', 'BIAP never receives orders, passwords or money.')],
+  },
+  '/credit-lab': {
+    title: 'Credit lab', advice: true,
+    does: 'Estimates how safe a company\'s debt looks from its filed numbers. A separate demo scorecard exists for a private person.',
+    sources: [FILINGS, 'Stored statement snapshots', 'For the person model: only the numbers you type in'],
+    items: [I('Internal risk band (illustrative)', 'A rough band from low to high credit risk.', 'It is not a bank rating or a lending decision.'), I('Agent 9 and Agent 10', 'The company distress model and the scorecard.', 'If they disagree, treat the result as uncertain.'), I('Missing inputs', 'Numbers the models could not get.', 'Fewer inputs means a less reliable band.')],
+  },
+  '/favorites': {
+    title: 'Favorites', advice: false,
+    does: 'The stocks you starred, saved on this phone only.',
+    sources: ['Your saved list on this phone'],
+    items: [I('Star', 'Saves or removes a stock.', 'The list is not shared and is lost if you remove the app.'), I('Opening a stock', 'Loads the latest analysis.', 'The tier shown is from the last scan, with its time.')],
+  },
+  '/profile': {
+    title: 'Profile', advice: false,
+    does: 'Your account: sign out or change your password.',
+    sources: ['Your BIAP account'],
+    items: [I('Change password', 'Needs your old password and a new one of at least 8 characters.', 'Changing it signs you out of other sessions.'), I('Sign out', 'Ends this session on this phone.', 'Do it if the phone is shared. BIAP staff never ask for your password.')],
+  },
+  '/more': {
+    title: 'More', advice: true,
+    does: 'Everything else in the app: modules, audit, broker, track record, favorites, profile and the app version.',
+    sources: ['The app and the server it connects to'],
+    items: [I('Version number', 'The app version at the bottom.', 'Quote it when you ask for support.'), I('Items that appear only sometimes', 'Some entries show only when the server offers them.', 'A missing entry means the server does not support it yet.')],
+  },
+  '/ai-analysis': {
+    title: 'AI company analysis', advice: true,
+    does: 'A written summary of a company\'s strengths, weaknesses, risks and missing data, based on BIAP\'s stored results. It is currently hidden until the server supports it.',
+    sources: ['BIAP\'s stored analysis of the company'],
+    items: [I('Strengths / Weaknesses / Risks', 'The AI\'s reading of the stored results.', 'AI text can contain mistakes; check the numbers on the stock page.'), I('Missing data', 'What BIAP could not find.', 'Gaps are listed, not filled in.')],
   },
 };
 
-/** The guide for a path in one language, or null when this module has none (the English-only guides in the overlay still apply). */
-export function bilingualGuide(pathname: string, lang: Lang): HelpGuide | null {
-  const key = pathname.startsWith('/stock/') ? '/stock/' : pathname.replace(/\/+$/, '') || '/';
-  return HELP_GUIDES[key]?.[lang] ?? null;
+export const MODULE_FALLBACK: HelpGuide = {
+  title: 'BIAP Global guide', advice: true,
+  does: 'Help for the current screen.',
+  sources: [LISTS, PRICES, FILINGS],
+  items: [I('Evidence', 'How reliable the data behind a result is.', 'Weak evidence means treat the result with care.')],
+};
+
+/** The guide for a path ('/stock/AAPL' -> the stock guide). */
+export function guideForPath(pathname: string): HelpGuide {
+  const key = pathname.startsWith('/stock/') ? '/stock/' : (pathname.replace(/\/+$/, '') || '/');
+  return HELP_GUIDES[key] ?? HELP_GUIDES[key === '/index' ? '/' : ''] ?? MODULE_FALLBACK;
 }
 
-/** Items hidden in More until the server offers them. `/global/ai-analysis` exists only on the Iran branches today. */
+/** More hides "AI Company Analysis" until the server route `/global/ai-analysis` exists (today only on the Iran branches). */
 export const AI_ANALYSIS_SERVER_ROUTE_AVAILABLE = false;

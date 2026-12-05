@@ -1,35 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { HELP_GUIDES, HELP_SECTIONS, bilingualGuide, AI_ANALYSIS_SERVER_ROUTE_AVAILABLE } = await import('../src/lib/help-guides.ts');
+const { HELP_GUIDES, guideForPath, AI_ANALYSIS_SERVER_ROUTE_AVAILABLE, NO_INVENTED_NUMBERS } = await import('../src/lib/help-guides.ts');
 const fs = await import('node:fs');
 
-const NEEDED = ['/track-record', '/audit', '/broker', '/credit-lab', '/favorites', '/profile', '/more', '/ai-analysis', '/stock/'];
-const PERSIAN = /[\u0600-\u06FF]/;
+const SCREENS = ['/', '/global', '/market', '/kiasha', '/portfolio', '/stock/', '/modules', '/module', '/data-connect', '/orders', '/track-record', '/audit', '/broker', '/credit-lab', '/favorites', '/profile', '/more', '/ai-analysis'];
+const PERSIAN = /[؀-ۿ]/;
 
-test('every screen without a guide now has one, in English and Persian', () => {
-  for (const key of NEEDED) {
-    for (const lang of ['en', 'fa']) {
-      const g = HELP_GUIDES[key]?.[lang];
-      assert.ok(g, `${key} ${lang}`);
-      assert.ok(g.title && g.purpose && g.steps.length >= 3 && g.checks.length >= 1 && g.caution, `${key} ${lang} incomplete`);
-      assert.equal(PERSIAN.test(g.purpose), lang === 'fa', `${key} ${lang} language mix`);
-      assert.equal(PERSIAN.test(g.caution), lang === 'fa', `${key} ${lang} caution language`);
-    }
-    if (key !== '/profile') assert.match(HELP_GUIDES[key].en.caution, /not investment advice|never receives/, key);   // the profile screen has no investment content
+test('every Global screen has the three-part English guide', () => {
+  for (const key of SCREENS) {
+    const g = HELP_GUIDES[key];
+    assert.ok(g, key);
+    assert.ok(g.title && g.does && g.sources.length >= 1 && g.items.length >= 2, `${key} incomplete`);
+    for (const it of g.items) assert.ok(it.label && it.meaning && it.read, `${key}: ${it.label}`);
+    assert.doesNotMatch(JSON.stringify(g), PERSIAN, `${key} has Persian text: help is English only`);
   }
-  assert.equal(bilingualGuide('/stock/AAPL', 'en').title, 'Stock analysis');
-  assert.equal(bilingualGuide('/market', 'en'), null);          // screens that already have an English guide keep it
-  assert.ok(HELP_SECTIONS.fa.purpose && HELP_SECTIONS.fa.important);
+  assert.match(NO_INVENTED_NUMBERS, /never fills missing values with invented numbers/);
+  assert.equal(guideForPath('/stock/AAPL').title, 'Stock page');
+  assert.equal(guideForPath('/index').title, 'Home');
 });
 
-test('the stock guide explains Risk, Performance and the live / official labels', () => {
-  const en = JSON.stringify(HELP_GUIDES['/stock/'].en), fa = JSON.stringify(HELP_GUIDES['/stock/'].fa);
-  for (const w of ['Risk Agent', 'Performance Agent', 'official scan', 'live']) assert.ok(en.includes(w), w);
-  for (const w of ['عامل ریسک', 'عامل عملکرد', 'اسکن رسمی', 'زنده']) assert.ok(fa.includes(w), w);
+test('the stock guide explains every agent card and badge', () => {
+  const text = JSON.stringify(HELP_GUIDES['/stock/']);
+  for (const w of ['LOW / MEDIUM / HIGH / CRITICAL', 'FULL', 'PARTIAL', 'calibration', 'STRONG / STABLE / WEAK / DETERIORATING', 'vs sector', 'PASS', 'BLOCK', 'official scan', 'live']) assert.ok(text.includes(w), w);
+});
+
+test('"research tool, not investment advice" is on the investment screens', () => {
+  for (const key of ['/market', '/kiasha', '/portfolio', '/stock/', '/track-record', '/audit', '/broker']) assert.equal(HELP_GUIDES[key].advice, true, key);
 });
 
 test('AI Company Analysis stays hidden in More until the server route exists', () => {
   assert.equal(AI_ANALYSIS_SERVER_ROUTE_AVAILABLE, false);
-  const more = fs.readFileSync(new URL('../src/app/more.tsx', import.meta.url), 'utf8');
-  assert.match(more, /AI_ANALYSIS_SERVER_ROUTE_AVAILABLE\?\[/);
+  assert.match(fs.readFileSync(new URL('../src/app/more.tsx', import.meta.url), 'utf8'), /AI_ANALYSIS_SERVER_ROUTE_AVAILABLE\?\[/);
 });
