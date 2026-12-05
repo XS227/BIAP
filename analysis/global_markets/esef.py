@@ -274,6 +274,11 @@ _NCI_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:NoncontrollingI
 # The retained-earnings column of the same statement: a total-equity concept on
 # exactly this column is the closing retained earnings balance.
 _RETAINED_EARNINGS_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsMember")
+# Some filers (ASML) split retained earnings into two equity-statement columns that add up to the balance-sheet line.
+_RETAINED_EARNINGS_SPLIT_DIMENSIONS = (
+    ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsExcludingProfitLossForReportingPeriodMember"),
+    ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember"),
+)
 _COMPONENTS_AXIS = "ifrs-full:ComponentsOfEquityAxis"
 _RESTATEMENT_AXIS = "ifrs-full:RetrospectiveApplicationAndRetrospectiveRestatementAxis"
 _PREVIOUSLY_STATED = "ifrs-full:PreviouslyStatedMember"
@@ -1049,6 +1054,19 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             retained_earnings = self._instant_value(column, period_end)
             if retained_earnings is not None:
                 retained_earnings_method = "equity_statement_retained_earnings_column"
+        if retained_earnings is None:
+            # Both split columns must exist for the same closing date; one alone would understate retained earnings.
+            parts = [
+                self._instant_value(
+                    [f for f in self._column_facts(facts, "equity", dimension, plain=False)
+                     if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"],
+                    period_end,
+                )
+                for dimension in _RETAINED_EARNINGS_SPLIT_DIMENSIONS
+            ]
+            if all(part is not None for part in parts):
+                retained_earnings = sum(parts)
+                retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum"
         net_income = self._duration_value(concept_facts["net_income"], period_end)
         net_income_prev = self._duration_value(concept_facts["net_income"], period_end, previous=True)
         net_income_method = "direct_profit_loss_tag" if net_income is not None else None
