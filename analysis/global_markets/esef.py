@@ -1100,7 +1100,7 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         if retained_earnings is None:
             retained_earnings = self._retained_earnings_with_issuer_profit_column(facts, concept_facts, period_end)
             if retained_earnings is not None:
-                retained_earnings_method = "equity_statement_retained_earnings_plus_issuer_profit_column"
+                retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum_issuer_column"
         net_income = self._duration_value(concept_facts["net_income"], period_end)
         net_income_prev = self._duration_value(concept_facts["net_income"], period_end, previous=True)
         net_income_method = "direct_profit_loss_tag" if net_income is not None else None

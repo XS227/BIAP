@@ -211,7 +211,7 @@ def test_eni_style_issuer_profit_column_is_added_when_it_equals_profit_attributa
     ], date(2025, 12, 31))
     meta = result.pop("__normalization_meta__")
     assert result["retained_earnings"] == 35817
-    assert meta["retained_earnings_method"] == "equity_statement_retained_earnings_plus_issuer_profit_column"
+    assert meta["retained_earnings_method"] == "equity_statement_retained_earnings_split_columns_sum_issuer_column"
 
 
 def test_issuer_profit_column_that_differs_from_owners_profit_is_not_used():
