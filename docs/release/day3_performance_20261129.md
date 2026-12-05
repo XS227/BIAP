@@ -102,6 +102,13 @@ Expected for b (staging 2026-11-29). A level may differ only if a stored stateme
 
 Cache-only: on staging, with the network blocked and every attempt logged, the sample requests, the concurrency runs and 240 mixed requests made **0 outbound attempts** and the sample requests wrote **0 data files**.
 
+## Re-measured on 2026-12-05 (production `3265790`, PR A and PR B deployed)
+Measured in-process against the production tree and data (cache-only route function, outbound blocked, flag on in the process only; no file written):
+- The Before-Day-3 items are done: #132, #133, #134, #131, #136, #139 (prices) and #140 (statements) are released; the universe job succeeded; the German prior-year limit is accepted (known limit 1).
+- AAPL now stores the FY2026 filing (period end 2026-09-26). Table for check b: every row unchanged (AAPL, SAP, SIE STRONG/STRONG; ENEL DETERIORATING; ENI STABLE; 7203 INSUFFICIENT_DATA; 5243 422; Iran 404; NOSUCHTICKER 400), each answer 0.02-0.10 s.
+- The 12-market distribution (7,629 listings, all 200) is identical to the table below: S/St/W/D 1508/1297/1785/1219 absolute, 1194/2390/926/1211 relative, 1,820 without a level. The refreshed US snapshots mostly carry the filings that were already stored.
+- The "Peer reference" note below (no rebuild needed) was true on 2026-11-29. On 2026-12-05 stored US snapshots are newer than the 2026-11-25 peer file; compare a rebuild before relying on percentile edges.
+
 ## Expected distribution (staging, 12 covered markets, 7,629 listings, all answered 200)
 S = STRONG, St = STABLE, W = WEAK, D = DETERIORATING. "n/a" = financial institution.
 
