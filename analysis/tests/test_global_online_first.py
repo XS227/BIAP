@@ -50,3 +50,15 @@ def test_ambient_online_first_env_does_not_leak_into_tests():
 
     assert "BIAP_GLOBAL_ONLINE_FIRST" not in os.environ
     assert source_cache.online_first() is False
+
+
+def test_lvmh_bundled_snapshot_has_retained_earnings_and_the_equity_lines_add_up():
+    from global_markets.issuer_drop_sync import _bundled_record
+    from global_markets.models import GlobalCompany
+    seed = GlobalCompany(country="FR", exchange="EURONEXT_PARIS", mic_code="XPAR", currency="EUR", ticker="MC", name="LVMH")
+    values = _bundled_record(seed)["fundamentals"]
+    # LVMH 31 Dec 2025: share capital 149 + LVMH shares -759 + translation -442 + revaluation 1,751 + other reserves 55,894
+    # + net profit 10,878 = equity Group share 67,472 (within 1 rounding); + minority interests 1,477 = equity 68,949.
+    assert abs((149 - 759 - 442 + 1_751 + 55_894 + 10_878) - 67_472) <= 1      # rounding in the published millions
+    assert 67_472 + 1_477 == values["total_equity"] / 1_000_000
+    assert values["retained_earnings"] == (55_894 + 10_878) * 1_000_000
