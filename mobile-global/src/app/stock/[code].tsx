@@ -1,4 +1,4 @@
-import { LIVE_ANALYSIS_LABEL, LIVE_MAY_DIFFER, scoreScanSuffix } from '@/lib/scan-display';
+import { LIVE_ANALYSIS_LABEL, LIVE_MAY_DIFFER, scoreScanSuffix, sourceTag } from '@/lib/scan-display';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -221,9 +221,9 @@ export default function GlobalStockDetailScreen() {
 
   const decisionRows = useMemo(() => [
     ...(analysis?.investment ? [['Investment tier', tierLabel(analysis.investment.tier)], ['Conservative rule (reference)', friendly(analysis?.call)]] : [['Kiasha call', friendly(analysis?.call)]]),
-    ['Decision confidence', analysis?.decisionConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.decisionConfidence.toFixed(3)}`],
-    ['Evidence confidence', analysis?.evidenceConfidence == null ? '—' : `${analysis.evidenceConfidence.toFixed(3)}`],
-    ['Overall calibrated', analysis?.overallCalibratedConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.overallCalibratedConfidence.toFixed(3)}`],
+    [`Decision confidence${sourceTag(analysis, 'decisionConfidence')}`, analysis?.decisionConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.decisionConfidence.toFixed(3)}`],
+    [`Evidence confidence${sourceTag(analysis, 'evidenceConfidence')}`, analysis?.evidenceConfidence == null ? '—' : `${analysis.evidenceConfidence.toFixed(3)}`],
+    [`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence')}`, analysis?.overallCalibratedConfidence == null ? (analysis?.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`) : `${analysis.overallCalibratedConfidence.toFixed(3)}`],
     ['Short-term outlook', friendly(decision?.shortTermOutlook)],
     ['Long-term outlook', friendly(decision?.longTermOutlook)],
     ['Momentum', friendly(decision?.momentum)],
@@ -244,7 +244,7 @@ export default function GlobalStockDetailScreen() {
     [analysis?.investment ? 'If already owned (conservative rule)' : 'If already owned', friendly(decision?.kiasha?.existingHolderAction)],
     ...(decision?.kiasha?.existingHolderNote ? [['', decision.kiasha.existingHolderNote] as [string, string]] : []),
     ['Evidence', analysis?.evidence?.status || '—'],
-  ], [analysis?.call, analysis?.investment?.tier, analysis?.confidence, analysis?.decisionConfidence, analysis?.evidenceConfidence, analysis?.overallCalibratedConfidence, analysis?.evidence?.status, decision, dm]);
+  ], [analysis?.call, analysis?.investment?.tier, analysis?.confidence, analysis?.decisionConfidence, analysis?.evidenceConfidence, analysis?.overallCalibratedConfidence, analysis?.evidence?.status, analysis?.fieldSources, analysis?.official?.analyzedAt, decision, dm]);
 
   return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={Brand.primary} />} contentContainerStyle={styles.content}>
     <View style={styles.maxWidth}>
@@ -289,7 +289,7 @@ export default function GlobalStockDetailScreen() {
           <Text style={[styles.body, { color: colors.textSecondary }]}>{`Official score, confidence and tier: stored scan${scoreScanSuffix(analysis.analyzedAt)} - the same numbers as the market list and Kiasha.`}</Text>
           {analysis.live ? <Text style={[styles.body, { color: colors.textSecondary }]}>{`${LIVE_ANALYSIS_LABEL}${scoreScanSuffix(analysis.live.analyzedAt)}: score ${analysis.live.score == null ? '—' : n(analysis.live.score, 3)}, confidence ${analysis.live.confidence == null ? '—' : n(analysis.live.confidence, 3)}. ${LIVE_MAY_DIFFER}. The agent tables below are from this live run.`}</Text> : null}
         </View> : analysis.analyzedAt ? <Text style={[styles.body, { color: colors.textSecondary }]}>{`Analysis${scoreScanSuffix(analysis.analyzedAt)}`}</Text> : null}
-        <View style={styles.metrics}><Metric label="Conservative score" value={analysis.score == null ? '—' : n(analysis.score, 3)} colors={colors}/>{analysis.investment?.score != null ? <Metric label="Scan-list score" value={n(analysis.investment.score, 3)} colors={colors}/> : null}<Metric label="Overall calibrated" value={analysis.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`} colors={colors}/><Metric label="Evidence" value={analysis.evidence?.status || '—'} colors={colors}/></View>
+        <View style={styles.metrics}><Metric label={`Conservative score${sourceTag(analysis, 'score')}`} value={analysis.score == null ? '—' : n(analysis.score, 3)} colors={colors}/>{analysis.investment?.score != null ? <Metric label="Scan-list score" value={n(analysis.investment.score, 3)} colors={colors}/> : null}<Metric label={`Overall calibrated${sourceTag(analysis, 'overallCalibratedConfidence')}`} value={analysis.confidence == null ? '—' : `${analysis.confidence.toFixed(3)}`} colors={colors}/><Metric label={`Evidence${sourceTag(analysis, 'evidence')}`} value={analysis.evidence?.status || '—'} colors={colors}/></View>
 
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}><Text style={[styles.cardTitle, { color: colors.text }]}>Kiasha decision</Text><Text style={[styles.body, { color: colors.textSecondary }]}>Kiasha combines the six scoring agent signals after provider normalization, then applies the Evidence/Verification gate. Evidence PASS means the data is sufficiently verified; it is not itself a BUY signal. A new BUY candidate also needs a positive score and enough decision confidence.</Text></View>
 

@@ -272,7 +272,9 @@ export type GlobalAnalysis = {
   /** v2: score/confidence/call are the stored scan snapshot (same as list and Kiasha); the agent tables still come from the live run. */
   officialSnapshot?: boolean;
   detailsFromLive?: boolean;
-  live?: { analyzedAt?: string | null; score?: number | null; confidence?: number | null; call?: string | null; note?: string };
+  live?: { analyzedAt?: string | null; score?: number | null; confidence?: number | null; call?: string | null; note?: string;
+    /** PR C (server): the live gate and confidences with the dates of the inputs behind them. */
+    evidenceStatus?: string | null; overallCalibratedConfidence?: number | null; priceObservedAt?: string | null; filingPeriodEnd?: string | null };
   fundamentalEvidence?: GlobalFundamentalEvidence;
   decisionReasons?: GlobalDecisionReasons;
   identity?: string;
@@ -301,6 +303,9 @@ export type GlobalAnalysis = {
   decisionConfidence?: number;
   evidenceConfidence?: number;
   overallCalibratedConfidence?: number;
+  /** PR C (server): which top-level fields are the stored scan numbers and which the live run, plus both blocks. Absent on older servers. */
+  fieldSources?: Record<string, 'stored' | 'live'>;
+  official?: { analyzedAt?: string | null; score?: number | null; confidence?: number | null; call?: string | null; evidenceStatus?: string | null; source?: string };
   evidence?: GlobalEvidence;
   distress?: GlobalDistress;
   creditScoring?: GlobalCreditScoring;

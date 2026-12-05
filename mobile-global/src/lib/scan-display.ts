@@ -3,7 +3,7 @@
 import type { GlobalInvestmentDecision } from './decision-tier';
 
 /** One small line above every ranked list (owner decision 2026-11-02). */
-export const SORT_KEY_NOTE = 'Sorted by score × confidence · مرتب‌شده بر اساس امتیاز × اطمینان';
+export const SORT_KEY_NOTE = 'Sorted by the stored scan score × confidence · مرتب‌شده بر اساس امتیاز × اطمینان ثبت‌شدهٔ اسکن';
 
 /** "2026-11-02 13:06 UTC" from an ISO time; '' when missing or unparseable (v1 rows carry no time). */
 export function scanTimeLabel(iso: string | null | undefined): string {
@@ -19,7 +19,7 @@ export function scoreScanSuffix(iso: string | null | undefined): string {
   return label ? ` · scan ${label}` : '';
 }
 
-export const NEAR_CANDIDATE_LABEL = 'Near candidate, has not reached the buy threshold yet · نامزد نزدیک، هنوز به آستانه خرید نرسیده';
+export const NEAR_CANDIDATE_LABEL = 'Highest-ranked ACCUMULATE names, below the BUY threshold (a ranking, not a forecast) · بالاترین رتبه‌های «انباشت» زیر آستانهٔ خرید (رتبه‌بندی است، نه پیش‌بینی)';
 
 export type NearCandidate = { country: string; exchange: string; ticker: string; name: string; score: number | null; confidence: number | null; key: number; investment: GlobalInvestmentDecision };
 type TierRowLike = { ticker: string; name?: string | null; investment: GlobalInvestmentDecision };
@@ -41,3 +41,17 @@ export function nearestCandidates(markets: { country: string; exchange: string; 
 
 export const LIVE_ANALYSIS_LABEL = 'Live analysis · تحلیل لحظه‌ای';
 export const LIVE_MAY_DIFFER = 'May differ from the official tier · ممکن است با رده رسمی متفاوت باشد';
+
+// PR D: say where each number on the stock screen comes from (needs the server's `fieldSources`, PR C; silent without it).
+type Labelled = { fieldSources?: Record<string, string>; official?: { analyzedAt?: string | null } | null; analyzedAt?: string | null } | null | undefined;
+
+/** " · live" or " · official scan 2026-12-04 21:48 UTC" for a top-level field; '' when the server does not say (older servers). */
+export function sourceTag(analysis: Labelled, field: string): string {
+  const kind = analysis?.fieldSources?.[field];
+  if (kind === 'live') return ' · live';
+  if (kind === 'stored') {
+    const when = scanTimeLabel(analysis?.official?.analyzedAt ?? analysis?.analyzedAt);
+    return when ? ` · official scan ${when}` : ' · official scan';
+  }
+  return '';
+}
