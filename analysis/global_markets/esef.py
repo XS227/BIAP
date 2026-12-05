@@ -1221,6 +1221,17 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             if reporting_currency:
                 break
 
+        # A filer that does not tag operating profit (Shell reports no such line): EBIT is derived as profit before tax
+        # + interest expense, same filing period. A tagged operating profit is never replaced, and EBITDA (computed
+        # above) is not derived from it. Marked in the extraction meta.
+        operating_income_method = "tagged" if operating_income is not None else None
+        if operating_income is None:
+            pretax_value = self._duration_value(concept_facts["profit_before_tax"], period_end)
+            interest_value = self._interest_expense(concept_facts, period_end)
+            if pretax_value is not None and interest_value is not None:
+                operating_income = pretax_value + abs(interest_value)
+                operating_income_method = "derived_profit_before_tax_plus_interest_expense_same_period"
+
         return {
             "reporting_currency": reporting_currency,
             "revenue": revenue,
@@ -1267,6 +1278,7 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
                 "liabilities_method": liabilities_method,
                 "retained_earnings_method": retained_earnings_method,
                 "ebitda_method": ebitda_method,
+                "operating_income_method": operating_income_method,
                 **({"nonstandard_metrics": nonstandard_metrics} if nonstandard_metrics else {}),
                 "net_income_attributable_to_owners": self._duration_value(
                     concept_facts["net_income_owners"], period_end

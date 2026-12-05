@@ -132,3 +132,39 @@ def test_genuine_liabilities_close_to_assets_with_negligible_equity_are_kept():
     ], end)
     assert result["total_liabilities"] == 999500
     assert result["__normalization_meta__"]["liabilities_method"] == "direct_ifrs_liabilities"
+
+
+def _duration():
+    return "2025-01-01T00:00:00/2026-01-01T00:00:00"
+
+
+def test_missing_operating_profit_is_derived_from_pretax_plus_interest_and_marked():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        fact("ifrs-full:ProfitLossBeforeTax", 900, _duration()),
+        fact("ifrs-full:InterestExpense", 100, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    meta = result.pop("__normalization_meta__")
+    assert result["operating_income"] == 1000
+    assert meta["operating_income_method"] == "derived_profit_before_tax_plus_interest_expense_same_period"
+    assert result["ebitda"] is None            # EBITDA is not built from a derived EBIT
+
+
+def test_tagged_operating_profit_is_never_replaced_by_the_derivation():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        fact("ifrs-full:ProfitLossFromOperatingActivities", 700, _duration()),
+        fact("ifrs-full:ProfitLossBeforeTax", 900, _duration()),
+        fact("ifrs-full:InterestExpense", 100, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    meta = result.pop("__normalization_meta__")
+    assert result["operating_income"] == 700 and meta["operating_income_method"] == "tagged"
+
+
+def test_no_derivation_without_interest_for_the_same_period():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        fact("ifrs-full:ProfitLossBeforeTax", 900, _duration()),
+        fact("ifrs-full:InterestExpense", 100, "2024-01-01T00:00:00/2025-01-01T00:00:00"),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert result["operating_income"] is None
