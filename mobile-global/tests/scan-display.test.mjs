@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { SORT_KEY_NOTE, scanTimeLabel, scoreScanSuffix, nearestCandidates } = await import('../src/lib/scan-display.ts');
+const { sortKeyNote, scanTimeLabel, scoreScanSuffix, nearestCandidates } = await import('../src/lib/scan-display.ts');
 
 test('sort key note and scan time label', () => {
-  assert.match(SORT_KEY_NOTE, /score × confidence/);
+  assert.match(sortKeyNote('en'), /score × confidence/);
   assert.equal(scanTimeLabel('2026-11-02T13:06:45+00:00'), '2026-11-02 13:06 UTC');
   assert.equal(scanTimeLabel(undefined), '');
   assert.equal(scanTimeLabel('garbage'), '');

@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 
+import { useAgentLang } from '@/lib/agent-lang';
+import { HELP_SECTIONS, bilingualGuide } from '@/lib/help-guides';
 import { BottomTabInset, Brand, Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 
 type Guide = {
@@ -138,7 +140,11 @@ export function ModuleHelpOverlay() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = Colors[scheme];
   const [visible, setVisible] = useState(false);
-  const guide = useMemo(() => guideFor(pathname, typeof params.key === 'string' ? params.key : undefined), [pathname, params.key]);
+  const [lang, setLang] = useAgentLang();
+  const guide = useMemo(() => bilingualGuide(pathname, lang) ?? guideFor(pathname, typeof params.key === 'string' ? params.key : undefined), [pathname, params.key, lang]);
+  const hasBoth = bilingualGuide(pathname, 'en') !== null;       // one language at a time; the toggle only shows where both exist
+  const t = HELP_SECTIONS[hasBoth ? lang : 'en'];
+  const rtl = hasBoth && lang === 'fa';
 
   return (
     <>
@@ -157,29 +163,30 @@ export function ModuleHelpOverlay() {
           <View style={[styles.sheet, { backgroundColor: colors.backgroundElement }]}> 
             <View style={styles.sheetHeader}>
               <View style={styles.headerCopy}>
-                <Text style={[styles.eyebrow, { color: Brand.primary }]}>BIAP GLOBAL GUIDE</Text>
+                <Text style={[styles.eyebrow, { color: Brand.primary }]}>{t.eyebrow}</Text>
                 <Text style={[styles.title, { color: colors.text }]}>{guide.title}</Text>
               </View>
-              <Pressable accessibilityLabel="Close help" onPress={() => setVisible(false)} style={[styles.closeButton, { backgroundColor: colors.backgroundSelected }]}> 
+              {hasBoth ? <Pressable accessibilityRole="button" onPress={() => setLang(lang === 'fa' ? 'en' : 'fa')} style={[styles.closeButton, { backgroundColor: colors.backgroundSelected, width: 60 }]}><Text style={[styles.closeText, { color: colors.text, fontSize: 15, fontWeight: '700' }]}>{t.switchTo}</Text></Pressable> : null}
+              <Pressable accessibilityLabel={t.close} onPress={() => setVisible(false)} style={[styles.closeButton, { backgroundColor: colors.backgroundSelected }]}> 
                 <Text style={[styles.closeText, { color: colors.text }]}>×</Text>
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-              <Section title="Purpose" colors={colors}>
+            <ScrollView contentContainerStyle={[styles.scrollContent, rtl ? { direction: 'rtl' } : null]} showsVerticalScrollIndicator={false}>
+              <Section title={t.purpose} colors={colors}>
                 <Text style={[styles.body, { color: colors.textSecondary }]}>{guide.purpose}</Text>
               </Section>
 
-              <Section title="How to use it" colors={colors}>
+              <Section title={t.steps} colors={colors}>
                 {guide.steps.map((item, index) => <Bullet key={`${index}-${item}`} text={item} colors={colors} />)}
               </Section>
 
-              <Section title="What to check" colors={colors}>
+              <Section title={t.checks} colors={colors}>
                 {guide.checks.map((item, index) => <Bullet key={`${index}-${item}`} text={item} colors={colors} />)}
               </Section>
 
               <View style={[styles.caution, { borderColor: Brand.warning, backgroundColor: colors.background }]}> 
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Important</Text>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>{t.important}</Text>
                 <Text style={[styles.body, { color: colors.textSecondary }]}>{guide.caution}</Text>
               </View>
             </ScrollView>

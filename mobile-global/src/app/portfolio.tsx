@@ -1,3 +1,4 @@
+import { useAgentLang } from '@/lib/agent-lang';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +15,7 @@ import {
   scanGlobalMarket,
 } from '@/lib/global-api';
 import { PORTFOLIO_ENGINE_NOTE } from '@/lib/decision-tier';
-import { NEAR_CANDIDATE_LABEL, NearCandidate, nearestCandidates, SORT_KEY_NOTE, scoreScanSuffix } from '@/lib/scan-display';
+import { nearCandidateLabel, NearCandidate, nearestCandidates, sortKeyNote, scoreScanSuffix } from '@/lib/scan-display';
 import { pickerCountries } from '@/constants/market-picker';
 import { getGlobalMarketSelection, GlobalMarketSelection } from '@/lib/global-market-selection';
 import { evidenceCounts, rankCriterionLabel, topRanked } from '@/lib/scan-summary';
@@ -165,6 +166,7 @@ function stat(scope: Scope, r: ScanWithMode): MarketStat {
 }
 
 export default function GlobalPortfolioScreen() {
+  const [agentLang] = useAgentLang();
   const colors = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
   const [current, setCurrent] = useState<GlobalMarketSelection | null>(null);
   const [countries, setCountries] = useState<GlobalCountry[]>([]);
@@ -542,8 +544,8 @@ export default function GlobalPortfolioScreen() {
           {notes.length ? <View style={[s.card, { backgroundColor: colors.backgroundElement, marginTop: 8 }]}>{notes.map((note) => <Text key={note} style={[s.tiny, { color: colors.textSecondary }]}>• {note}</Text>)}</View> : null}
           {error ? <Text style={[s.error, { color: Brand.warning }]}>{error}</Text> : null}
           {nearCandidates.length ? <View style={[s.card, { backgroundColor: colors.backgroundElement }]}>
-            <Text style={[s.title, { color: colors.text }]}>{NEAR_CANDIDATE_LABEL}</Text>
-            <Text style={[s.tiny, { color: colors.textSecondary }]}>{SORT_KEY_NOTE}</Text>
+            <Text style={[s.title, { color: colors.text }]}>{nearCandidateLabel(agentLang)}</Text>
+            <Text style={[s.tiny, { color: colors.textSecondary }]}>{sortKeyNote(agentLang)}</Text>
             {nearCandidates.map((c) => <Text key={`${c.country}:${c.exchange}:${c.ticker}`} style={[s.body, { color: colors.text }]}>{`${c.ticker} · ${c.name} (${c.country}/${c.exchange}) · ACCUMULATE · score ${c.score == null ? '—' : c.score.toFixed(3)} · confidence ${c.confidence == null ? '—' : c.confidence.toFixed(2)}${scoreScanSuffix(c.investment.analyzedAt)}`}</Text>)}
             <Text style={[s.tiny, { color: colors.textSecondary }]}>These are not BUY candidates and are not part of any portfolio.</Text>
           </View> : null}
