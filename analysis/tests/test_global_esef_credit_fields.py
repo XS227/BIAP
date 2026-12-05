@@ -195,3 +195,39 @@ def test_no_derivation_without_interest_for_the_same_period():
         fact("ifrs-full:Revenue", 5000, _duration()),
     ], date(2025, 12, 31))
     assert result["operating_income"] is None
+
+
+def _issuer_column(member, value, period="2025-12-31"):
+    return {"value": str(value), "dimensions": {"concept": "ifrs-full:Equity", "entity": "scheme:LEI", "period": period,
+                                                "unit": "iso4217:EUR", AXIS: member}}
+
+
+def test_eni_style_issuer_profit_column_is_added_when_it_equals_profit_attributable_to_owners():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        _column("RetainedEarningsExcludingProfitLossForReportingPeriodMember", 33209),
+        _issuer_column("eni:ProfitLossAttributableToOwnersOfParentMember", 2608),
+        fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 2608, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    meta = result.pop("__normalization_meta__")
+    assert result["retained_earnings"] == 35817
+    assert meta["retained_earnings_method"] == "equity_statement_retained_earnings_plus_issuer_profit_column"
+
+
+def test_issuer_profit_column_that_differs_from_owners_profit_is_not_used():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        _column("RetainedEarningsExcludingProfitLossForReportingPeriodMember", 33209),
+        _issuer_column("eni:ProfitLossAttributableToOwnersOfParentMember", 2600),
+        fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 2608, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert result["retained_earnings"] is None
+
+
+def test_issuer_profit_column_alone_without_the_ifrs_column_is_not_used():
+    result = ESEFFundamentalsProvider().normalized_fields([
+        _issuer_column("eni:ProfitLossAttributableToOwnersOfParentMember", 2608),
+        fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 2608, _duration()),
+        fact("ifrs-full:Revenue", 5000, _duration()),
+    ], date(2025, 12, 31))
+    assert result["retained_earnings"] is None
