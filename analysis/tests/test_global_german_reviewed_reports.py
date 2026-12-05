@@ -162,3 +162,11 @@ def test_dax_large_caps_have_reviewed_full_statements(ticker, isin, period, asse
     for field_name in ("current_assets", "current_liabilities", "operating_cash_flow", "total_debt"):
         assert getattr(enriched, field_name) is not None
     assert enriched.sources[-1].source_type == "official_issuer_financial_statement"
+
+
+def test_bmw_retained_earnings_are_the_group_revenue_reserves_and_the_equity_columns_add_up():
+    company = _mbg(ticker="BMW", isin="DE0005190003")
+    enriched = GermanReviewedAnnualReportProvider().enrich_fundamentals(company)
+    assert enriched.retained_earnings == 95_471_000_000
+    # 616 + 2,479 + 95,471 - 2,168 - 701 = 95,697 attributable; + 2,209 non-controlling = 97,906 total equity
+    assert (616 + 2_479 + 95_471 - 2_168 - 701) + 2_209 == enriched.total_equity / 1_000_000
