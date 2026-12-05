@@ -650,6 +650,36 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
                 result.append(fact)
         return result
 
+    def _retained_earnings_with_issuer_profit_column(self, facts: list[dict], concept_facts: dict, period_end: date) -> Optional[float]:
+        """Retained earnings before profit (IFRS column) + the issuer's own "profit for the period" equity column (ENI).
+
+        Used only when that extension column is exactly the profit attributable to owners that the income statement tags
+        (so the column cannot be another item), and the IFRS column exists for the same closing date.
+        """
+        base = self._instant_value(
+            [f for f in self._column_facts(facts, "equity", _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0], plain=False)
+             if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"],
+            period_end,
+        )
+        owners_profit = self._duration_value(concept_facts["net_income_owners"], period_end)
+        if base is None or owners_profit is None:
+            return None
+        axis = _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0][0]
+        columns = []
+        for fact in facts:
+            dims = fact.get("dimensions") if isinstance(fact.get("dimensions"), dict) else {}
+            member = str(dims.get(axis) or "")
+            local = member.split(":", 1)[-1].lower()
+            extra = {k: v for k, v in dims.items() if k not in _ALLOWED_DIMENSIONS}
+            if (str(dims.get("concept") or "").lower() == "ifrs-full:equity" and set(extra) == {axis}
+                    and ":" in member and not member.lower().startswith("ifrs-full:")
+                    and "profit" in local and "owner" in local):
+                columns.append(fact)
+        column = self._instant_value(columns, period_end)
+        if column is None or abs(column - owners_profit) > max(1.0, abs(owners_profit) * 1e-6):
+            return None
+        return base + column
+
     def _equity(self, facts: list[dict], concept_facts: dict, period_end: date) -> tuple[Optional[float], Optional[str]]:
         direct = [f for f in concept_facts["equity"] if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"]
         value = self._instant_value(direct, period_end)
@@ -1069,6 +1099,10 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             if all(part is not None for part in parts):
                 retained_earnings = sum(parts)
                 retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum"
+        if retained_earnings is None:
+            retained_earnings = self._retained_earnings_with_issuer_profit_column(facts, concept_facts, period_end)
+            if retained_earnings is not None:
+                retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum_issuer_column"
         net_income = self._duration_value(concept_facts["net_income"], period_end)
         net_income_prev = self._duration_value(concept_facts["net_income"], period_end, previous=True)
         net_income_method = "direct_profit_loss_tag" if net_income is not None else None
