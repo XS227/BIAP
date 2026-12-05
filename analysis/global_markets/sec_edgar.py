@@ -29,6 +29,10 @@ SEC_SUBMISSIONS_BASE = "https://data.sec.gov/submissions"
 # built from it is a lower bound and is labelled as such.
 DNA_TAGS_COMPLETE = ("DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet")
 DNA_TAGS_PARTIAL = ("Depreciation",)
+PRETAX_INCOME_TAGS = (
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+)
 # SIC division ranges -> broad sector; peers are only compared inside one sector.
 _SIC_SECTORS = (
     (100, 999, "Agriculture"), (1000, 1499, "Mining & Energy"), (1500, 1799, "Construction"),
@@ -387,6 +391,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         net_income = self._annual_series(gaap, ("NetIncomeLoss", "ProfitLoss"))
         gross_profit = self._latest(gaap, ("GrossProfit",))
         operating_income = self._latest(gaap, ("OperatingIncomeLoss",))
+        pretax_income = self._latest(gaap, PRETAX_INCOME_TAGS)
         assets = self._latest(gaap, ("Assets",))
         liabilities = self._latest(gaap, ("Liabilities",))
         equity = self._consistent_equity(gaap, assets, liabilities)
@@ -510,6 +515,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
 
         gross_profit = current_period_row(gross_profit)
         operating_income = current_period_row(operating_income)
+        pretax_income = current_period_row(pretax_income)
         assets = current_period_row(assets)
         liabilities = current_period_row(liabilities)
         equity = current_period_row(equity)
@@ -530,6 +536,21 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             (None, None),
         )
         operating_income_value = self._value(operating_income)
+        # Filers such as Exxon Mobil do not tag OperatingIncomeLoss. EBIT is then derived as pre-tax income + interest
+        # expense, both from the SAME filing period; a reported OperatingIncomeLoss is never replaced. Marked "derived"
+        # in raw_provider_fields so it can be audited; EBITDA is not derived from it.
+        operating_income_derived = None
+        if operating_income_value is None:
+            pretax_value, interest_value = self._value(pretax_income), self._value(interest)
+            if pretax_value is not None and interest_value is not None:
+                operating_income_derived = pretax_value + abs(interest_value)
+                operating_income_derivation = {
+                    "status": "derived",
+                    "formula": "pre-tax income from continuing operations + interest expense",
+                    "pretax_income": pretax_value,
+                    "interest_expense": abs(interest_value),
+                    "period_end": period_end,
+                }
         dna_value = self._value(dna)
         ebitda = None
         if operating_income_value is not None and dna_value is not None and dna_value >= 0:
@@ -609,7 +630,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             revenue_prev=revenue_prev,
             revenue_yoy_pct=self._pct_change(revenue, revenue_prev),
             gross_profit=self._value(gross_profit),
-            operating_income=self._value(operating_income),
+            operating_income=operating_income_value if operating_income_value is not None else operating_income_derived,
             net_income=income,
             net_margin_pct=self._margin(income, revenue),
             net_margin_prev_pct=self._margin(income_prev, revenue_prev),
@@ -642,6 +663,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                     "period_end": period_end,
                     "lower_bound": dna_tag in DNA_TAGS_PARTIAL,
                 }} if ebitda is not None else {}),
+                **({"operating_income_derived": operating_income_derivation} if operating_income_derived is not None else {}),
                 **({"sec_predecessor_cik": predecessor_cik} if predecessor_cik else {}),
                 **({"sec_interim": interim} if interim else {}),
             },

@@ -81,3 +81,33 @@ def test_large_entries_expire_after_the_short_ttl(tmp_path, monkeypatch):
     monkeypatch.setattr(sc.time, "time", lambda: now + sc._MEMO_LARGE_TTL_SECONDS + 5)
     assert sc.read_json(tmp_path / "large.txt") is None          # expired
     assert sc.read_json(tmp_path / "small.txt") == "z" * 10      # small entry keeps the long TTL
+
+def test_lvmh_bundled_snapshot_has_retained_earnings_and_the_equity_lines_add_up():
+    from global_markets.issuer_drop_sync import _bundled_record
+    from global_markets.models import GlobalCompany
+    seed = GlobalCompany(country="FR", exchange="EURONEXT_PARIS", mic_code="XPAR", currency="EUR", ticker="MC", name="LVMH")
+    values = _bundled_record(seed)["fundamentals"]
+    # LVMH 31 Dec 2025: share capital 149 + LVMH shares -759 + translation -442 + revaluation 1,751 + other reserves 55,894
+    # + net profit 10,878 = equity Group share 67,472 (within 1 rounding); + minority interests 1,477 = equity 68,949.
+    assert abs((149 - 759 - 442 + 1_751 + 55_894 + 10_878) - 67_472) <= 1      # rounding in the published millions
+    assert 67_472 + 1_477 == values["total_equity"] / 1_000_000
+    assert values["retained_earnings"] == (55_894 + 10_878) * 1_000_000
+
+
+def test_lvmh_retained_earnings_is_marked_approximate_in_record_and_altman_reason():
+    from dataclasses import replace
+    from global_markets.issuer_drop_sync import _bundled_record
+    from global_markets.models import GlobalCompany
+    from global_markets.risk_agent import altman_signal
+    seed = GlobalCompany(country="FR", exchange="EURONEXT_PARIS", mic_code="XPAR", currency="EUR", ticker="MC", name="LVMH")
+    record = _bundled_record(seed)
+    note = record["rawProviderFields"]["retained_earnings_approximate"]
+    assert note == "approximate: other reserves + net profit group share (no retained earnings line)"
+    v = record["fundamentals"]
+    company = replace(seed, raw_provider_fields=dict(record["rawProviderFields"]), **{
+        k: v[k] for k in ("total_assets", "total_liabilities", "total_equity", "retained_earnings", "operating_income",
+                          "current_assets", "current_liabilities")})
+    signal = altman_signal(company)
+    assert signal["available"] and note in signal["reason"]
+    plain = altman_signal(replace(company, raw_provider_fields={}))
+    assert "approximate" not in plain["reason"]

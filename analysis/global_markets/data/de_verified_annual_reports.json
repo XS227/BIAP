@@ -352,7 +352,7 @@
       "audited": true,
       "quality": 0.96,
       "rawProviderFields": {
-        "de_reviewed_definitions": "BMW Group Report 2025, Group column (automotive + financial services), EUR millions; page text obtained via fetch tool because the issuer CDN blocks the VPS; balance-sheet subtotals and revenue/net profit/total assets/equity/cash/operating cash flow reconcile exactly to the previously verified snapshot. operating_income = profit before financial result 10,186. ebitda = 10,186 + depreciation and amortisation of tangible, intangible and investment assets 8,692 (BIAP-derived; leased-product depreciation not separately stated). total_debt = financial liabilities non-current 68,159 + current 42,310 (includes financial-services funding). free_cash_flow deliberately not set: group investment line includes leased products."
+        "de_reviewed_definitions": "BMW Group Report 2025, Group column (automotive + financial services), EUR millions; page text obtained via fetch tool because the issuer CDN blocks the VPS; balance-sheet subtotals and revenue/net profit/total assets/equity/cash/operating cash flow reconcile exactly to the previously verified snapshot. operating_income = profit before financial result 10,186. ebitda = 10,186 + depreciation and amortisation of tangible, intangible and investment assets 8,692 (BIAP-derived; leased-product depreciation not separately stated). total_debt = financial liabilities non-current 68,159 + current 42,310 (includes financial-services funding). retained_earnings = Revenue reserves (Gewinnruecklagen) 95,471 from the Group balance sheet (page re-read 2026-12-05; subscribed capital 616 + capital reserves 2,479 + revenue reserves 95,471 - accumulated other equity 2,168 - treasury shares 701 = 95,697 equity attributable to shareholders; + non-controlling 2,209 = 97,906). free_cash_flow deliberately not set: group investment line includes leased products."
       },
       "fundamentals": {
         "revenue": 133453000000,
@@ -363,6 +363,7 @@
         "total_assets": 265967000000,
         "total_liabilities": 168061000000,
         "total_equity": 97906000000,
+        "retained_earnings": 95471000000,
         "current_assets": 91648000000,
         "current_liabilities": 81724000000,
         "cash_and_equivalents": 18854000000,

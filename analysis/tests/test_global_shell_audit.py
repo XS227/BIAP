@@ -42,7 +42,10 @@ def test_shell_debt_tags_are_mapped_as_sum_of_current_and_noncurrent():
 
 def test_ambiguous_ebitda_and_fcf_inputs_are_never_guessed_but_are_disclosed():
     r, meta = norm()
-    assert r["ebitda"] is None and r["operating_income"] is None and r["free_cash_flow"] is None
+    assert r["ebitda"] is None and r["free_cash_flow"] is None
+    # Owner decision 2026-12-05: a missing operating profit is derived (profit before tax + interest expense) and marked.
+    assert r["operating_income"] == 29756e6 + 4671e6
+    assert meta["operating_income_method"] == "derived_profit_before_tax_plus_interest_expense_same_period"
     excluded = meta["excluded_candidates"]
     assert any("DepreciationAmortisationAndImpairment" in k for k in excluded)
     assert any("PurchaseOfOtherLongtermAssets" in k for k in excluded)
