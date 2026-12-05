@@ -24,7 +24,7 @@ from typing import Optional
 from .request_mode import NOT_YET_AVAILABLE, is_cache_only
 from .models import GlobalCompany, SourceEvidence
 from .providers import GlobalProviderError, MarketDataProvider
-from .source_cache import write_bulk_text
+from .source_cache import write_bytes_atomic
 
 
 _MARKET_FIELDS = (
@@ -139,8 +139,25 @@ class PersistentMarketProvider(MarketDataProvider):
             "raw_provider_fields": company.raw_provider_fields,
             "sources": [asdict(source) for source in company.sources if any(token in source.source_type.lower() for token in ("market", "price", "quote", "history", "valuation", "profile"))],
         }
-        write_bulk_text(path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+        text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        # The small normalized market snapshot is the only price source of the cache-only agents (Risk, Performance), so it is
+        # written to disk also under BIAP_GLOBAL_ONLINE_FIRST (which only redirects raw bulk downloads); otherwise their
+        # price date stays frozen at the last pre-online-first write. An older price never replaces a newer stored one.
+        if self._newer_price_stored(path, company):
+            return payload
+        write_bytes_atomic(path, text.encode("utf-8"))
         return payload
+
+    @staticmethod
+    def _newer_price_stored(path: Path, company: GlobalCompany) -> bool:
+        """True when the stored snapshot carries a later price observation than the one about to be written."""
+        try:
+            stored = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            return False
+        old = _parse_iso(((stored.get("market") or {}) if isinstance(stored, dict) else {}).get("price_observed_at"))
+        new = _parse_iso(company.price_observed_at)
+        return old is not None and new is not None and old > new
 
     def _decode(self, seed: GlobalCompany, payload: dict, *, fallback: bool, reason: Optional[str] = None) -> GlobalCompany:
         market = payload.get("market") if isinstance(payload.get("market"), dict) else {}
