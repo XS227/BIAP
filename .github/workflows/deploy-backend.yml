@@ -151,7 +151,7 @@ jobs:
           CHANGED="$(ssh -i ~/.ssh/biap_deploy_key -p "$PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
             "cd '$APP_DIR' && git fetch -q origin main && git diff --name-only HEAD origin/main")"
           OWNED_RE='^(analysis/|mobile/|deploy/)'
-          EXCLUDE_RE='^(analysis/global_|analysis/tests/|analysis/logs/|deploy/restart-global-prod\.sh$|deploy/(configure-global-route|setup-global-data|sync-global-sources)\.sh$|deploy/systemd/biap-global)'
+          EXCLUDE_RE='^(analysis/global_|analysis/tests/|analysis/logs/|deploy/restart-global-prod\.sh$|deploy/enable-global-agent\.sh$|deploy/(configure-global-route|setup-global-data|sync-global-sources)\.sh$|deploy/systemd/biap-global)'
           RELEVANT="$(printf '%s\n' "$CHANGED" | grep -E "$OWNED_RE" | grep -Ev "$EXCLUDE_RE" || true)"
           if [[ -z "$RELEVANT" ]]; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"

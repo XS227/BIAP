@@ -1,5 +1,6 @@
 """deploy/deploy-scope.sh decides whether a push to main needs the Kiasha/Iran VPS deploy (Global/docs/research/CI-only => no)."""
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -30,6 +31,8 @@ def classify(tmp_path, files):
     [".github/workflows/biap-nov19-returns.yml", ".github/workflows/paper-portfolio-diagnostics.yml"],
     [".github/workflows/biap-global-xyz.yml"], [".github/workflows/research-foo.yml"],
     ["research/outputs/x.csv", "research/paper_portfolio_diagnostics.py"], ["analysis/global_markets/risk_agent.py"], ["docs/a.md"],
+    ["deploy/enable-global-agent.sh", "analysis/global_markets/performance_agent.py"],
+    ["deploy/restart-global-prod.sh", "analysis/tests/test_release_script.py"],
 ])
 def test_research_global_docs_never_deploy(tmp_path, files):
     assert classify(tmp_path, files) == "deploy=false"
@@ -41,3 +44,15 @@ def test_research_global_docs_never_deploy(tmp_path, files):
 ])
 def test_backend_changes_still_deploy(tmp_path, files):
     assert classify(tmp_path, files) == "deploy=true"
+
+
+def test_second_gate_also_ignores_global_only_deploy_scripts():
+    """deploy-backend.yml compares the VPS checkout with main: a Global-only script must not count there either."""
+    text = (ROOT / ".github" / "workflows" / "deploy-backend.yml").read_text(encoding="utf-8")
+    exclude = re.compile(re.search(r"EXCLUDE_RE='([^']+)'", text).group(1))
+    assert exclude.search("deploy/enable-global-agent.sh") and exclude.search("deploy/restart-global-prod.sh")
+    assert not exclude.search("deploy/configure-public-routes.sh") and not exclude.search("analysis/api_server.py")
+
+
+def test_global_apk_publish_change_never_deploys(tmp_path):
+    assert classify(tmp_path, [".github/workflows/publish-biap-global-apk.yml", "analysis/global_mobile_release.json"]) == "deploy=false"

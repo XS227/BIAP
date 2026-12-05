@@ -27,7 +27,7 @@ from .request_mode import NOT_YET_AVAILABLE, is_cache_only
 from .evidence_contract import fundamental_evidence_contract, is_official_fundamental_source, official_fundamental_sources
 from .models import GlobalCompany, SourceEvidence
 from .providers import FundamentalsProvider, GlobalProviderError, append_source
-from .source_cache import write_bulk_text
+from .source_cache import write_bytes_atomic
 
 
 _FUNDAMENTAL_FIELDS = (
@@ -355,11 +355,21 @@ class PersistentFundamentalsProvider(FundamentalsProvider):
             "evidenceContract": fundamental_evidence_contract(company),
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        write_bulk_text(self._latest_path(company), text)
-
+        # Normalized statements are small and are the only copy the cache-only agents (Risk, Performance) can read, so they are
+        # written to disk even under BIAP_GLOBAL_ONLINE_FIRST (which only redirects raw bulk downloads): otherwise the stored
+        # statements stay frozen at the last pre-online-first filing while live analysis already uses the newer one.
+        # An older filing never replaces a newer stored one.
         archive = self._archive_path(company, company.filing_period_end)
         if not archive.exists() or official:
-            write_bulk_text(archive, text)
+            write_bytes_atomic(archive, text.encode("utf-8"))
+        if not self._newer_filing_stored(company):
+            write_bytes_atomic(self._latest_path(company), text.encode("utf-8"))
+
+    def _newer_filing_stored(self, company: GlobalCompany) -> bool:
+        """True when the stored latest snapshot carries a later filing period than the one about to be written."""
+        stored = _parse_iso(((self._read(company) or {}).get("filingPeriodEnd")))
+        new = _parse_iso(company.filing_period_end)
+        return stored is not None and new is not None and stored > new
 
     def _decode(self, seed: GlobalCompany, payload: dict, *, fallback: bool) -> GlobalCompany:
         stored = payload.get("fundamentals") if isinstance(payload.get("fundamentals"), dict) else {}

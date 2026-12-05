@@ -1,16 +1,25 @@
 """Refresh persistent BIAP Global instrument-universe snapshots.
 
 Usage:
-    python -m global_markets.universe_sync
+    python -m global_markets.universe_sync                 # background allowlist only
+    python -m global_markets.universe_sync --all-markets   # every agent-scope exchange (daily list refresh)
+
+``--all-markets`` refreshes the instrument LISTS of all configured exchanges, because API requests only read the stored
+copies. Countries excluded from the Global agents (``agent_scope``: IR) are left out. It starts no scan and fetches no
+filing, so the background allowlist for that work is unchanged.
+
+A market that fails but still has a usable stored list is a WARNING (it keeps that list). The job exits 1 only when a
+market has NO usable stored list or when it saved no list at all.
 
 BIAP_GLOBAL_UNIVERSE_SYNC_MARKETS accepts comma-separated COUNTRY:EXCHANGE
-pairs or the value ``all``. Markets not covered by the scheduled set are still
-cached on demand whenever the app opens them.
+pairs or the value ``all`` (used without ``--all-markets``).
 """
 from __future__ import annotations
 
 import os
+import sys
 
+from .agent_scope import is_excluded
 from .background_scope import is_background_country
 from .country_packs import COUNTRY_PACKS, get_exchange
 from .runtime import build_registry
@@ -57,6 +66,21 @@ _DEFAULT_TARGETS = (
 )
 
 
+def _all_exchanges() -> list[tuple[str, str]]:
+    return [(country, exchange.code) for country, pack in COUNTRY_PACKS.items() if not is_excluded(country)
+            for exchange in pack.exchanges]
+
+
+def _stored_list(registry, country: str, exchange: str) -> dict | None:
+    """Metadata of the usable stored list (one the API can serve), or None."""
+    try:
+        provider = registry.universe(country, exchange)
+        info = provider.snapshot_info(country=country, exchange=exchange)
+    except Exception:
+        return None
+    return info if isinstance(info, dict) and info.get("available") and info.get("count") else None
+
+
 def _targets() -> list[tuple[str, str]]:
     raw = (os.environ.get("BIAP_GLOBAL_UNIVERSE_SYNC_MARKETS") or "").strip()
     if raw.lower() == "all":
@@ -89,11 +113,14 @@ def _targets() -> list[tuple[str, str]]:
     return result
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    all_markets = "--all-markets" in (sys.argv[1:] if argv is None else argv)
     registry = build_registry()
     ok = 0
+    saved = 0
+    warnings = 0
     failed = 0
-    for country, exchange in _targets():
+    for country, exchange in _all_exchanges() if all_markets else _targets():
         try:
             provider = registry.universe(country, exchange)
             upstream = getattr(provider, "upstream", provider)
@@ -123,11 +150,22 @@ def main() -> int:
                 f"cached_at={info.get('fetchedAt') if isinstance(info, dict) else None}"
             )
             ok += 1
+            saved += 1
         except Exception as exc:
-            print(f"UNIVERSE_SYNC failed {country}:{exchange} error={type(exc).__name__}:{str(exc)[:220]}")
-            failed += 1
-    print(f"UNIVERSE_SYNC complete ok={ok} failed={failed}")
-    return 0 if ok else 1
+            error = f"error={type(exc).__name__}:{str(exc)[:220]}"
+            stored = _stored_list(registry, country, exchange) if all_markets else None
+            if stored:
+                print(f"UNIVERSE_SYNC warning {country}:{exchange} keeps stored list count={stored.get('count')} "
+                      f"cached_at={stored.get('fetchedAt')} age_hours={stored.get('ageHours')} {error}")
+                warnings += 1
+            else:
+                print(f"UNIVERSE_SYNC failed {country}:{exchange}{' no stored list' if all_markets else ''} {error}")
+                failed += 1
+    if not all_markets:
+        print(f"UNIVERSE_SYNC complete ok={ok} failed={failed}")
+        return 0 if ok else 1
+    print(f"UNIVERSE_SYNC complete ok={ok} saved={saved} warnings={warnings} failed_without_list={failed}")
+    return 1 if failed or not saved else 0
 
 
 if __name__ == "__main__":

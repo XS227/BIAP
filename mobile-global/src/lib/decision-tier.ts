@@ -45,7 +45,7 @@ export const TIER_LABEL: Record<string, string> = {
 
 export const AGENT_LABEL: Record<string, string> = {
   fundamental: 'Fundamentals',
-  risk: 'Risk',
+  risk: 'Market risk',
   forecast: 'Price trend',
   comparison: 'Peer comparison',
   quality: 'Earnings quality',
@@ -148,3 +148,6 @@ export function engineScoreLines(engines: EngineBlocks | null | undefined): stri
   }
   return lines;
 }
+
+/** Shown under the two engines: which one is the recommendation. */
+export const ENGINES_LINE = 'Investment engine = main recommendation; conservative rule = reference only.';

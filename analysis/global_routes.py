@@ -177,6 +177,14 @@ def _ticker_alias_key(value: str) -> str:
     return re.sub(r"[.\- /]", "", str(value or "").strip().upper())
 
 
+class _UnlistedInstrument(ValueError):
+    """The official stored list of the exchange does not contain the ticker."""
+
+
+class _UnlistedHTTPError(HTTPException):
+    """400 for an unlisted ticker; /risk answers "data not yet available" instead."""
+
+
 def _seed(req: InstrumentRequest):
     try:
         seed = instrument_seed(
@@ -235,7 +243,7 @@ def _seed(req: InstrumentRequest):
                     lei=_clean_lei(req.lei) or exact.lei,
                 )
             if authoritative:
-                membership_error = ValueError(
+                membership_error = _UnlistedInstrument(
                     f"{seed.ticker} is not listed in the official {seed.country}/{seed.exchange} universe"
                 )
         except Exception:
@@ -246,6 +254,8 @@ def _seed(req: InstrumentRequest):
         if membership_error is not None:
             raise membership_error
         return seed
+    except _UnlistedInstrument as exc:
+        raise _UnlistedHTTPError(status_code=400, detail=str(exc)) from exc
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -718,6 +728,16 @@ def global_performance(req: InstrumentRequest):
         raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc
 
 
+def _unlisted_risk(req: InstrumentRequest) -> dict:
+    """Risk answer for a ticker that is not in the stored exchange list: no level, no download, nothing guessed."""
+    seed = instrument_seed(country=req.country, exchange=req.exchange, ticker=req.ticker, name=req.name, currency=req.currency)
+    result = risk_agent.assess(seed)
+    note = (f"data not yet available: {seed.ticker} is not in the stored {seed.country}/{seed.exchange} instrument list "
+            "(the list is refreshed daily)")
+    return {"country": seed.country, "exchange": seed.exchange, "ticker": seed.ticker, "name": seed.name, **result,
+            "dataNotYetAvailable": True, "dataNote": note, "reasons": [*(result.get("reasons") or []), note]}
+
+
 @router.post("/risk")
 def global_risk(req: InstrumentRequest):
     """Risk Agent (advisory sidecar, flag ``RISK_AGENT_ENABLED``, default off -> 404). Read-only: no ledger or decision is changed."""
@@ -735,6 +755,8 @@ def global_risk(req: InstrumentRequest):
         result = risk_agent.assess(enriched, fx=risk_inputs.statement_fx(enriched), scale=risk_inputs.statement_scale(enriched, conf), config=conf)
         return {"country": enriched.country, "exchange": enriched.exchange, "ticker": enriched.ticker, "name": enriched.name,
                 **_not_yet_available(evaluated[1], result)}
+    except _UnlistedHTTPError:
+        return _unlisted_risk(req)
     except HTTPException:
         raise
     except UnsupportedInstrument as exc:      # ETF/ETN/unit/warrant/SPAC: a client error, not a server failure

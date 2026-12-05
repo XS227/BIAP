@@ -19,12 +19,13 @@ tar -C /var/lib/biap-global -czf "/var/backups/biap-global-fundamentals-$stamp.t
 # so the release leaves nothing owned by root in the tree or in /tmp and can never touch /var/lib/biap-global.
 runas="${SUDO_USER:-}"
 [[ -n "$runas" && "$runas" != "root" ]] || { echo "run this with sudo from a normal user (SUDO_USER is empty or root)" >&2; exit 1; }
-ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)"
-echo "open-files limit for the tests: $(ulimit -n)"
 testdata="$(mktemp -d /tmp/biap-release-tests.XXXXXX)"
 trap 'rm -rf "$testdata"' EXIT
 chown "$runas" "$testdata"
+# runuser opens a new session that puts the soft open-files limit back to its default (1024), and the tests need more:
+# raise it INSIDE that session.
 (cd analysis && runuser -u "$runas" -- env PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 BIAP_GLOBAL_DATA_DIR="$testdata" \
+   bash -c 'ulimit -S -n 65536 2>/dev/null || ulimit -S -n "$(ulimit -H -n)"; echo "open-files limit for the tests: $(ulimit -S -n)"; exec "$@"' _ \
    .venv-global/bin/python -m pytest tests -q -x -p no:cacheprovider)
 systemctl restart biap-global.service
 for _ in $(seq 1 30); do

@@ -57,7 +57,7 @@ st = r.get("status")
 tag = "OK" if st == "DONE" else "ERROR" if st == "ERROR" else "WARN"
 print(f"MARKET {m} {tag} status={st} analysed={r.get('analysed')} left={r.get('left')} calls={r.get('calls')} "
       f"seconds={r.get('seconds')} cov={r.get('marketCoveragePct')} eligible={r.get('rankingEligible')} recs={r.get('recs')} "
-      f"peakRssMb={r.get('peakRssMb')} attempt={attempt}" + (f" error={r.get('error')}" if r.get("error") else ""))
+      f"peakRssMb={r.get('peakRssMb')} fallback={r.get('marketFallback')} attempt={attempt}" + (f" error={r.get('error')}" if r.get("error") else ""))
 PYEOF
   st=$("$PY" -I -c 'import json,sys; print(json.loads(sys.argv[1]).get("status",""))' "$line")
   printf '%s\t%s\t%s\t%s\n' "$m" "$attempt" "$st" "$line" >>"$RESULTS"; FINAL[$m]=$st
