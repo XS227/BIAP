@@ -114,3 +114,29 @@ def test_stale_complete_da_tag_does_not_shadow_current_depreciation():
         "Depreciation": _concept(5_030_000_000, end="2025-12-31", filed="2026-01-29"),
     })
     assert c.ebitda == 9_385_000_000
+
+
+PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+
+
+def test_missing_operating_income_is_derived_from_pretax_income_plus_interest_and_marked():
+    c = _enrich({PRETAX: _concept(50_000, end="2025-12-31", filed="2026-01-29"),
+                 "InterestExpense": _concept(600, end="2025-12-31", filed="2026-01-29")})
+    assert c.operating_income == 50_600
+    d = c.raw_provider_fields["operating_income_derived"]
+    assert d["status"] == "derived" and d["pretax_income"] == 50_000 and d["interest_expense"] == 600 and d["period_end"] == "2025-12-31"
+    assert c.ebitda is None                      # EBITDA is not derived from a derived EBIT
+
+
+def test_reported_operating_income_is_never_overwritten():
+    c = _enrich({"OperatingIncomeLoss": _concept(1_000, end="2025-12-31", filed="2026-01-29"),
+                 PRETAX: _concept(50_000, end="2025-12-31", filed="2026-01-29"),
+                 "InterestExpense": _concept(600, end="2025-12-31", filed="2026-01-29")})
+    assert c.operating_income == 1_000 and "operating_income_derived" not in c.raw_provider_fields
+
+
+def test_no_derivation_when_interest_or_period_does_not_match():
+    assert _enrich({PRETAX: _concept(50_000, end="2025-12-31", filed="2026-01-29")}).operating_income is None
+    stale = _enrich({PRETAX: _concept(50_000, end="2024-12-31", filed="2025-01-29"),
+                     "InterestExpense": _concept(600, end="2025-12-31", filed="2026-01-29")})
+    assert stale.operating_income is None
