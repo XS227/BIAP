@@ -309,6 +309,23 @@ def _peer_unavailable_reason(raw: dict) -> Optional[str]:
     return f"{text}{': ' + str(detail) if detail else ''}"
 
 
+def _loss_maker_ps_signal(company: GlobalCompany) -> Optional[AgentSignal]:
+    """P/S vs a same-sector median as a labelled SUBSTITUTE for a loss-making issuer without a valid P/E.
+
+    Neutral vote (a low multiple on a loss-maker is not a buy signal) and confidence 0.0: information only, zero weight in the decision.
+    """
+    block = (company.raw_provider_fields or {}).get("peer_ps_benchmark")
+    if not isinstance(block, dict) or not block.get("value"):
+        return None
+    rel = (float(block["ps"]) / float(block["value"]) - 1.0) * 100.0
+    return AgentSignal(
+        agent="comparison", vote=0.0, confidence=0.0,
+        reasoning=(f"P/S {float(block['ps']):.2f} vs same-sector median {float(block['value']):.2f} ({rel:+.0f}%, {block['count']} peers); "
+                   "substitute for a loss-making issuer: no valid positive P/E; derived scan benchmark, not filing evidence; "
+                   "information only, zero weight in the decision"),
+    )
+
+
 def comparison_agent(company: GlobalCompany) -> AgentSignal:
     pe = company.pe
     sector_pe = company.sector_pe
@@ -316,6 +333,9 @@ def comparison_agent(company: GlobalCompany) -> AgentSignal:
     if pe is None or pe <= 0:
         if pb_signal is not None:
             return pb_signal
+        ps_signal = _loss_maker_ps_signal(company)
+        if ps_signal is not None:
+            return ps_signal
         return AgentSignal("comparison", 0.0, 0.0, "valid positive P/E unavailable")
     if sector_pe is None or sector_pe <= 0:
         if pb_signal is not None:
