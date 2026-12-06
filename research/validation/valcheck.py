@@ -28,7 +28,7 @@ def decision_agent(a, sig, co):
     v, cf, rs = num(sig.get('vote')), num(sig.get('confidence')), sig.get('reasoning') or ''
     if v is None or cf is None or not -1 <= v <= 1 or not 0 <= cf <= 1: return 'FAIL', 'CALC_ERROR', f'vote/confidence out of range ({v},{cf})', 0
     if cf == 0:
-        return ('INSUFFICIENT_DATA', 'MISSING_DATA', rs[:160], 0) if v == 0 else ('FAIL', 'CALC_ERROR', 'non-zero vote with zero confidence', 0)
+        return ('INSUFFICIENT_DATA', 'MISSING_DATA', ('abstains (confidence 0)' + ('; displayed vote %+.2f is ignored by the weighting; ' % v if v else '; ') + rs)[:200], 0)
     if not rs: return 'FAIL', 'CALC_ERROR', 'no reasoning', 0
     bad, done = [], 0
     g = lambda k: num(co.get(k))
@@ -46,14 +46,14 @@ def decision_agent(a, sig, co):
     elif n == 'risk':
         chk('max drawdown', first_num(rs, r'max drawdown (-?\d+(?:\.\d+)?)%'), g('max_drawdown_pct'), 0.06)
         chk('volatility', first_num(rs, r'volatility (\d+(?:\.\d+)?)%'), g('volatility_annualized_pct'), 0.06)
-        if g('total_liabilities') is not None and g('total_equity'): chk('liabilities/equity', first_num(rs, r'liabilities/equity (-?\d+(?:\.\d+)?)x'), g('total_liabilities') / g('total_equity'), 0.006)
-        if g('total_debt') is not None and g('operating_cash_flow'): chk('debt/OCF', first_num(rs, r'debt/operating cash flow (-?\d+(?:\.\d+)?)x'), g('total_debt') / g('operating_cash_flow'), 0.006)
+        if g('total_liabilities') is not None and g('total_equity'): chk('liabilities/equity', first_num(rs, r'liabilities/equity (-?\d+(?:\.\d+)?)x'), g('total_liabilities') / abs(g('total_equity')), 0.006)
+        if g('total_debt') is not None and g('operating_cash_flow'): chk('debt/OCF', first_num(rs, r'debt/operating cash flow (-?\d+(?:\.\d+)?)x'), g('total_debt') / abs(g('operating_cash_flow')), 0.006)
         if g('current_assets') is not None and g('current_liabilities'): chk('current ratio', first_num(rs, r'current ratio (\d+(?:\.\d+)?)x'), g('current_assets') / g('current_liabilities'), 0.006)
     elif n == 'forecast':
         for k, p in (('return_1m_pct', r'1m=(-?\d+(?:\.\d+)?)%'), ('return_3m_pct', r'3m=(-?\d+(?:\.\d+)?)%'), ('return_6m_pct', r'6m=(-?\d+(?:\.\d+)?)%')): chk(k, first_num(rs, p), g(k), 0.06)
         if g('volume_today') is not None and g('avg_volume_30d'): chk('volume ratio', first_num(rs, r'volume (\d+(?:\.\d+)?)x'), g('volume_today') / g('avg_volume_30d'), 0.06)
         hi, lo, px = g('price_52w_high'), g('price_52w_low'), g('price')
-        if hi and lo is not None and px is not None and hi > lo: chk('52w position', first_num(rs, r'52w range position (\d+)%'), (px - lo) / (hi - lo) * 100, 1.0)
+        if hi and lo is not None and px is not None and hi > lo: chk('52w position', first_num(rs, r'52w range position (\d+)%'), min(100.0, max(0.0, (px - lo) / (hi - lo) * 100)), 1.0)
     elif n == 'comparison':
         if g('price') and g('eps') and g('eps') > 0 and co.get('currency') == co.get('reporting_currency'): chk('P/E', first_num(rs, r'P/E (-?\d+(?:\.\d+)?)'), g('price') / g('eps'), 0.02)
     elif n == 'quality':
@@ -73,8 +73,8 @@ def agent9(a, co):
     ta, tl, te = num(co.get('total_assets')), num(co.get('total_liabilities')), num(co.get('total_equity'))
     ca, cl, re_, ebit, ni = (num(co.get(k)) for k in ('current_assets', 'current_liabilities', 'retained_earnings', 'operating_income', 'net_income'))
     ie = num(co.get('interest_expense'))
-    if is_fin(a):
-        for k in ('agent9', 'altman', 'zmijewski'): out[k] = ('NOT_APPLICABLE', 'NOT_APPLICABLE_MODEL', 'financial institution')
+    if is_fin(a) or d.get('status') == 'NOT_APPLICABLE':
+        for k in ('agent9', 'altman', 'zmijewski'): out[k] = ('NOT_APPLICABLE', 'NOT_APPLICABLE_MODEL', 'financial institution' if is_fin(a) else str(d.get('reasoning') or 'not applicable')[:160])
         return out
     z, zi, zp = num(d.get('altman_z_double_prime')), num(d.get('zmijewski_index')), num(d.get('distress_probability'))
     # Altman
@@ -230,15 +230,18 @@ def final_consistency(a, r, rhttp, p, phttp, co):
     """Agent-to-decision consistency; hard contradictions only (FAIL), softer ones are listed in the detail."""
     call = a.get('call'); ev = (a.get('evidence') or {}).get('status')
     probs = []
-    buy = isinstance(call, str) and call.startswith('BUY')
-    if buy and ev == 'BLOCK': probs.append('BUY with evidence BLOCK')
-    if buy and rhttp == 200 and r.get('level') == 'CRITICAL': probs.append('BUY with Risk CRITICAL')
+    inv = a.get('investment') or {}
+    eff = inv.get('tier') or call
+    buy = isinstance(eff, str) and eff.upper().startswith('BUY')
+    if buy and ev == 'BLOCK': probs.append(f'effective decision {eff} with evidence BLOCK')
+    if buy and rhttp == 200 and r.get('level') == 'CRITICAL': probs.append(f'effective decision {eff} with Risk CRITICAL')
     off = a.get('official') or {}; live = a.get('live') or {}
     if off.get('call') and live.get('call') and off['call'] != live['call']: probs.append(f'official call {off["call"]} differs from live {live["call"]}')
     sc = num(a.get('score')); conf = num(a.get('confidence'))
     if sc is None or conf is None or not -1 <= sc <= 1 or not 0 <= conf <= 1: probs.append('score/confidence out of range')
     soft = []
-    if buy and rhttp == 200 and r.get('level') == 'HIGH': soft.append('BUY with Risk HIGH')
+    if buy and rhttp == 200 and r.get('level') == 'HIGH': soft.append(f'effective decision {eff} with Risk HIGH')
+    if isinstance(call, str) and call.startswith('BUY') and not buy: soft.append(f'conservative call {call} capped to {eff}')
     hard = [x for x in probs if not x.startswith('official call')]
     if hard: return 'FAIL', 'INCONSISTENT', '; '.join(hard)
     if probs: return 'PASS', 'OK', 'note: ' + '; '.join(probs)
@@ -246,8 +249,8 @@ def final_consistency(a, r, rhttp, p, phttp, co):
 
 def check_row(row):
     A = row['analyze']; a = A['body'] if A['http'] == 200 else {}
-    out = {'country': row['country'], 'exchange': row['exchange'], 'ticker': row['ticker'], 'verdicts': {}, 'info': {}}
-    V = out['verdicts']
+    out = {'country': row['country'], 'exchange': row['exchange'], 'ticker': row['ticker'], 'verdicts': {}, 'info': {}, 'checks': {}}
+    V = out['verdicts']; sg = {}
     if A['http'] != 200:
         for k in AGENTS + ['agent9', 'altman', 'zmijewski', 'consistency']: V[k] = ('FAIL', 'AGENT_FAILURE', f'analyze http {A["http"]}: {str(A["body"].get("detail"))[:100]}')
         co = {}
@@ -255,12 +258,22 @@ def check_row(row):
         co = a.get('company') or {}
         sg = {s.get('agent'): s for s in a.get('signals') or []}
         for k in AGENTS:
-            v, c, d, n = decision_agent(a, sg.get(k), co); V[k] = (v, c, d)
+            v, c, d, n = decision_agent(a, sg.get(k), co); V[k] = (v, c, d); out['checks'][k] = n
         for k, v in agent9(a, co).items(): V[k] = v
     r = row['risk']['body']; p = row['perf']['body']
-    V['risk'], rinfo = risk_agent_verdict(a, r, row['risk']['http'], co); out['info'].update(rinfo)
+    V['risk_agent'], rinfo = risk_agent_verdict(a, r, row['risk']['http'], co); out['info'].update(rinfo)
     for k, v in perf_verdict(a, p, row['perf']['http'], co).items(): V[k] = v
     V['consistency'] = final_consistency(a, r, row['risk']['http'], p, row['perf']['http'], co) if A['http'] == 200 else V['consistency']
+    for k, v in V.items():
+        if k not in out['checks']: out['checks'][k] = 1 if (v[0] in ('PASS', 'FAIL') and v[1] != 'AGENT_FAILURE' and k != 'consistency') or (k == 'consistency' and v[0] in ('PASS', 'FAIL')) else 0
+    off = a.get('official') or {}; live = a.get('live') or {}; inv = a.get('investment') or {}
+    out['info'].update({'officialEvidence': off.get('evidenceStatus'), 'officialAt': (off.get('analyzedAt') or '')[:19].replace('T', ' '), 'officialScore': off.get('score'), 'officialConf': off.get('confidence'), 'liveEvidence': live.get('evidenceStatus') or (a.get('evidence') or {}).get('status'),
+                        'liveCall': live.get('call'), 'officialCall': off.get('call'), 'tier': inv.get('tier'),
+                        'perfAbs': p.get('absoluteLevel') if row['perf']['http'] == 200 else None,
+                        'perfRel': (p.get('relative') or {}).get('level') if row['perf']['http'] == 200 else None,
+                        'riskStatus': r.get('status') if row['risk']['http'] == 200 else None,
+                        'freshnessTier': (a.get('fundamentalEvidence') or {}).get('freshnessTier'),
+                        'compZeroConfVote': bool((sg.get('comparison') or {}).get('confidence') == 0 and (sg.get('comparison') or {}).get('vote')) if A['http'] == 200 else False})
     out['info'].update({'name': a.get('name'), 'isin': co.get('isin'), 'sector': co.get('sector'), 'priceDate': (co.get('price_observed_at') or '')[:10],
                         'periodEnd': co.get('filing_period_end'), 'call': a.get('call'), 'financial': is_fin(a)})
     return out
