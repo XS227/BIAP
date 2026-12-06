@@ -291,7 +291,8 @@ def _financial_pb_signal(company: GlobalCompany) -> Optional[AgentSignal]:
         confidence=0.0,
         reasoning=(
             f"P/B {block['pb']:.2f} vs same-sector median {block['sectorMedianPb']:.2f} "
-            f"({rel:+.0f}%, {block['peerCount']} peers; derived scan benchmark, not filing evidence)"
+            f"({rel:+.0f}%, {block['peerCount']} peers; derived scan benchmark, not filing evidence; "
+            "information only, zero weight in the decision)"
         ),
     )
 

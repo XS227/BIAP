@@ -263,3 +263,43 @@ def test_issuer_profit_column_alone_without_the_ifrs_column_is_not_used():
         fact("ifrs-full:Revenue", 5000, _duration()),
     ], date(2025, 12, 31))
     assert result["retained_earnings"] is None
+
+
+def _col(member, value, period="2025-12-31"):
+    return {"value": str(value), "dimensions": {"concept": "ifrs-full:Equity", "entity": "scheme:LEI", "period": period, "unit": "iso4217:EUR", AXIS: member}}
+
+
+def _rev():
+    return fact("ifrs-full:Revenue", 5000, _duration())
+
+
+def test_combined_retained_earnings_and_reserves_column_is_used_and_marked_approximate():
+    r = ESEFFundamentalsProvider().normalized_fields([_col("acme:RetainedEarningsAndOtherReservesMember", 900), _rev()], date(2025, 12, 31))
+    meta = r.pop("__normalization_meta__")
+    assert r["retained_earnings"] == 900 and meta["retained_earnings_method"] == "approximate_combined_retained_earnings_and_reserves_column"
+
+
+def test_excluding_profit_variant_adds_the_profit_column_only_when_it_equals_owners_profit():
+    ok = ESEFFundamentalsProvider().normalized_fields([
+        _col("acme:OtherReservesAndRetainedEarningsExcludingProfitLossForReportingPeriodMember", 800),
+        _col("ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember", 100),
+        fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 100, _duration()), _rev()], date(2025, 12, 31))
+    assert ok["retained_earnings"] == 900
+    assert ok["__normalization_meta__"]["retained_earnings_method"] == "approximate_combined_retained_earnings_and_reserves_column_plus_profit"
+    bad = ESEFFundamentalsProvider().normalized_fields([
+        _col("acme:OtherReservesAndRetainedEarningsExcludingProfitLossForReportingPeriodMember", 800),
+        _col("ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember", 90),
+        fact("ifrs-full:ProfitLossAttributableToOwnersOfParent", 100, _duration()), _rev()], date(2025, 12, 31))
+    assert bad["retained_earnings"] is None
+
+
+def test_two_candidate_columns_and_reserve_only_columns_are_never_used():
+    two = ESEFFundamentalsProvider().normalized_fields([_col("a:RetainedEarningsAndOtherReservesMember", 900), _col("a:ReservesAndRetainedEarningsMember", 700), _rev()], date(2025, 12, 31))
+    assert two["retained_earnings"] is None
+    reserves = ESEFFundamentalsProvider().normalized_fields([_col("a:ConsolidatedReservesMember", 900), _rev()], date(2025, 12, 31))
+    assert reserves["retained_earnings"] is None
+
+
+def test_standard_members_keep_their_exact_methods():
+    r = ESEFFundamentalsProvider().normalized_fields([_col("ifrs-full:RetainedEarningsMember", 500), _col("a:RetainedEarningsAndOtherReservesMember", 900), _rev()], date(2025, 12, 31))
+    assert r["retained_earnings"] == 500 and r["__normalization_meta__"]["retained_earnings_method"] == "equity_statement_retained_earnings_column"

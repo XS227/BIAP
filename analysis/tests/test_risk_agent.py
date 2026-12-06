@@ -493,3 +493,21 @@ def test_no_stored_statements_gives_no_level_even_with_a_price_flag(sector):
 def test_stored_statements_are_not_marked_as_missing():
     assert ra.assess(company(), **KW)["dataNotYetAvailable"] is False
 
+
+
+def test_d3_financial_issuer_level_from_a_price_flag_is_partial_with_its_own_reason():
+    bank = company(sector="Financials", industry="Banks", total_assets=1000 * M, total_equity=40 * M, total_liabilities=960 * M, volatility_annualized_pct=90.0)
+    r = ra.assess(bank, **KW)
+    assert r["level"] == "LOW" and r["status"] == "PARTIAL"
+    assert any("not applicable to financial issuers" in x and "price-risk flags only" in x for x in r["reasons"])
+
+
+def test_d3_non_financial_with_three_models_stays_ok():
+    r = ra.assess(company(), **KW)
+    assert r["level"] == "LOW" and r["status"] == "OK"
+
+
+def test_d3_financial_issuer_without_any_flag_still_gets_no_level():
+    bank = company(sector="Financials", industry="Banks", total_assets=1000 * M, total_equity=40 * M, total_liabilities=960 * M)
+    r = ra.assess(bank, **KW)
+    assert r["level"] is None and r["status"] == "NOT_APPLICABLE"
