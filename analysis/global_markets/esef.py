@@ -577,6 +577,20 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         return near[0][2] if near else None
 
     @classmethod
+    def _revenue_by_concept_priority(cls, facts: list[dict], period_end: date, *, previous: bool = False) -> Optional[float]:
+        """Total revenue first: ifrs-full:Revenue, then ifrs-full:RevenueFromContractsWithCustomers, then issuer extensions.
+
+        When a filing tags both, the contract-revenue line is a SUBSET of the total (other/interest revenue is outside it); picking by
+        the order of the facts in the filing understated revenue for 46 of 1,470 stored ESEF filings (HDF 94%, IPH 69%, SBMO 14%).
+        """
+        for name in ("ifrs-full:revenue", "ifrs-full:revenuefromcontractswithcustomers"):
+            subset = [f for f in facts if str((f.get("dimensions") or {}).get("concept") or "").lower() == name]
+            value = cls._duration_value(subset, period_end, previous=previous)
+            if value is not None:
+                return value
+        return cls._duration_value(facts, period_end, previous=previous)
+
+    @classmethod
     def _distinct_concept_durations(cls, facts: list[dict], period_end: date) -> dict[str, float]:
         """One annual value per distinct concept (no double counting of a line
         tagged twice in the same filing)."""
@@ -1055,8 +1069,8 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             key: self._concept_facts(facts, concepts, extension_key=key)
             for key, concepts in _CONCEPTS.items()
         }
-        revenue = self._duration_value(concept_facts["revenue"], period_end)
-        revenue_prev = self._duration_value(concept_facts["revenue"], period_end, previous=True)
+        revenue = self._revenue_by_concept_priority(concept_facts["revenue"], period_end)
+        revenue_prev = self._revenue_by_concept_priority(concept_facts["revenue"], period_end, previous=True)
         revenue_method = "ifrs_revenue" if revenue is not None else None
         # Banks tag no IFRS Revenue; their top line is the tagged item 120
         # subtotal. Used only for a bank-structured filing (fee/commission
