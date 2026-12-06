@@ -657,6 +657,17 @@ class AnalysisLedger:
             rows.append(item)
         return rows
 
+    def names(self, tickers) -> dict:
+        """{ticker: name} for the given tickers straight from the name column (no JSON decoding of any stored summary)."""
+        wanted = [str(t) for t in tickers]
+        found: dict = {}
+        for i in range(0, len(wanted), 400):
+            chunk = wanted[i:i + 400]
+            marks = ",".join("?" * len(chunk))
+            for r in self._conn().execute(f"SELECT ticker, name FROM ledger WHERE in_universe=1 AND ticker IN ({marks})", chunk):
+                found[str(r["ticker"])] = r["name"]
+        return found
+
     def market_pool(self, *, limit: int) -> list[dict]:
         """Best-ranked evidence-supported companies of ANY call (Market Top 10 pool).
 
