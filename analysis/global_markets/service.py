@@ -196,11 +196,26 @@ def _scan_peer_rows(company: GlobalCompany) -> Optional[list]:
     return _scan_peer_state(company)[0]
 
 
+def _benchmark_sector(company: GlobalCompany) -> tuple[str, Optional[str]]:
+    """(sector used to pick peers, label of its source). The official classification first; without one, the reviewed supplement
+    (current sector, not point-in-time) by market:ticker, labelled. ("", None) when neither exists."""
+    official = (company.sector or "").strip()
+    if official:
+        return official, None
+    from .performance_agent import SECTOR_SUPPLEMENT_LABEL, load_config, load_sector_supplement
+    try:
+        entry = (load_sector_supplement(load_config()).get("entries") or {}).get(f"{company.country}:{company.exchange}:{company.ticker}")
+    except Exception:
+        entry = None
+    sector = str((entry or {}).get("sector") or "").strip()
+    return (sector, SECTOR_SUPPLEMENT_LABEL) if sector else ("", None)
+
+
 def _peer_metric_values(company: GlobalCompany, rows: list, field: str, upper: float) -> tuple[list[float], list[float]]:
     """(same-sector, same-market) positive values of ``field`` for other issuers."""
     same_sector: list[float] = []
     same_market: list[float] = []
-    target_sector = (company.sector or "").strip().casefold()
+    target_sector = _benchmark_sector(company)[0].casefold()
     for row in rows:
         if not isinstance(row, dict):
             continue
@@ -509,6 +524,8 @@ def _derive_metrics(company: GlobalCompany) -> GlobalCompany:
         if peer_pe is not None and peer_scope == "same_sector_scan_median":
             sector_pe = peer_pe
             derived.append(f"sector_pe={peer_scope}")
+            if peer_scope == "same_sector_scan_median" and _benchmark_sector(company)[1]:
+                derived.append("sector_pe_sector_source=" + _benchmark_sector(company)[1])
         elif peer_pe is not None:
             # An exchange-wide median is not a sector benchmark: keep it as
             # context only so valuation agents never score against it.
@@ -639,6 +656,7 @@ def _derive_metrics(company: GlobalCompany) -> GlobalCompany:
                if decision_logic.is_v2() and _peer_freshness_factor(peer_bench) is not None else {}),
             "price_state": price_state,
             **({"peer_pb_benchmark": peer_pb} if peer_pb is not None else {}),
+            **({"sector_source": _benchmark_sector(company)[1], "benchmark_sector": _benchmark_sector(company)[0]} if _benchmark_sector(company)[1] else {}),
             **({"peer_ps_benchmark": peer_ps} if peer_ps is not None else {}),
             **({"fx_conversion": fx_info} if fx_info else {}),
         },

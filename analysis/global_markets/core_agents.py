@@ -256,7 +256,7 @@ def _cohort_note(company: GlobalCompany) -> str:
     if raw.get("peer_pe_benchmark_scope") != "same_sector_scan_median":
         return ""
     return (
-        f"; cohort: {raw.get('peer_pe_benchmark_count')} same-sector ({company.sector}) "
+        f"; cohort: {raw.get('peer_pe_benchmark_count')} same-sector ({raw.get('benchmark_sector') or company.sector}) "
         f"deep-analyzed peers, sector source {raw.get('sector_source') or 'scan cache'}, "
         "median of daily scan sample"
     )
