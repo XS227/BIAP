@@ -5,6 +5,7 @@ import json, sys, hashlib
 from pathlib import Path
 p20, p19, fr, post, out, tj, ac = map(Path, sys.argv[1:8])
 T = json.loads(tj.read_text())
+CF = json.loads((out / "cohortF_1m_2026-11-19.json").read_text())
 A, D, F, P = (json.loads(x.read_text()) for x in (p20, p19, fr, post))
 F["symbolsEmpty"] = json.loads(fr.with_name("summary.json").read_text())["symbolsEmpty"]
 pc = lambda x: None if x is None else round(x * 100, 3)
@@ -93,18 +94,33 @@ Every figure from the "post hoc" rows is NOT part of the registered analysis. Pe
 
 ## H2 (BUY excess over national benchmark > 0) and H3 (SELL excess < 0), per venue, BH at 5%
 
-Excess = venue basket mean total return minus the venue benchmark return. One-sided bootstrap p-values (10,000 resamples within venue and side, seed 20261020, share of draws on the wrong side of 0); BH family = all venue tests ("all") and the same without the too-small venues ("interp."). Both choices are mine: the protocol text does not fix them. Too small to interpret (<10 priced on a side): {', '.join(T['tooSmallVenues'])}.
+Excess = venue basket mean total return minus the venue benchmark return. One-sided bootstrap p-values (10,000 resamples within venue and side, seed 20261020, share of draws on the wrong side of 0); BH at 5% within each family of 12 venues (H2 and H3 separately; "interp." = the same without the too-small venues). The one-sided p-value is my choice, the protocol text does not fix it. Too small to interpret (<10 priced on a side): {', '.join(T['tooSmallVenues'])}.
 
-| Venue | H | n | Excess pp, as registered | 95% CI | p | BH all | BH interp. | Excess pp, post hoc all-flagged removed | BH all (post hoc) |
+| Venue | H | n | Excess pp, as registered | 95% CI | p | BH (family of 12) | BH interp. | Excess pp, post hoc all-flagged removed | BH (post hoc) |
 |---|---|---|---|---|---|---|---|---|---|
 """
 cl = {(t["market"], t["hypothesis"]): t for t in PH["rerunExcludingFlagged"]["h2h3"]}
 for t in T["registered"]["h2h3"]:
     c = cl.get((t["market"], t["hypothesis"]))
     yn = lambda z: "yes" if z else "no"
-    md += (f"| {t['market']}{' (too small)' if t['tooSmall'] else ''} | {t['hypothesis']} | {t['n']} | {t['excessPp']:+.2f} | {t['ci95Pp'][0]:+.1f} to {t['ci95Pp'][1]:+.1f} | {t['p']:.4f} | {t['pBH_all']:.4f} {yn(t['supportedBH_all'])} | "
+    md += (f"| {t['market']}{' (too small)' if t['tooSmall'] else ''} | {t['hypothesis']} | {t['n']} | {t['excessPp']:+.2f} | {t['ci95Pp'][0]:+.1f} to {t['ci95Pp'][1]:+.1f} | {t['p']:.4f} | {t['pBH_family12']:.4f} {yn(t['supportedBH_family12'])} | "
            f"{(str(t['pBH_interpretable']) + ' ' + yn(t['supportedBH_interpretable'])) if 'pBH_interpretable' in t else 'n/a'} | "
-           f"{(format(c['excessPp'], '+.2f')) if c else 'n/a'} | {(str(c['pBH_all']) + ' ' + yn(c['supportedBH_all'])) if c else 'n/a'} |\n")
+           f"{(format(c['excessPp'], '+.2f')) if c else 'n/a'} | {(str(c['pBH_family12']) + ' ' + yn(c['supportedBH_family12'])) if c else 'n/a'} |\n")
+def eq(lab, x):
+    e = x["equalVenueExcess"]
+    return (f"| {lab} | {e['BUY']['excessPp']:+.2f} | {e['BUY']['ci95Pp'][0]:+.2f} to {e['BUY']['ci95Pp'][1]:+.2f} | {e['SELL']['excessPp']:+.2f} | "
+            f"{e['SELL']['ci95Pp'][0]:+.2f} to {e['SELL']['ci95Pp'][1]:+.2f} | {len(x['h2significantVenues'])} ({', '.join(x['h2significantVenues'])}) | {len(x['h3significantVenues'])} of 12 |\n")
+P3 = PH["rerunWithoutGVMH_PDL_NUWE"]
+md += """
+## H2/H3 equal-venue means (registered bootstrap, 10,000 draws, seed 20261020) and comparison with the owner's preview
+
+| Analysis | BUY excess pp (H2) | 95% CI | SELL excess pp (H3) | 95% CI | H2 BH-significant venues | H3 BH-significant venues |
+|---|---|---|---|---|---|---|
+""" + eq("**As registered**", T["registered"]) + eq("Post hoc without GVMH, PDL, NUWE", P3) + eq("Post hoc, 6 unit/split rows removed", PH["rerunExcludingUnitAndSplitErrorsOnly"]) + eq("Post hoc, all 21 rule-flagged rows removed", PH["rerunExcludingFlagged"])
+md += ("\nPreview from the owner: registered BUY +1.44 [0.08, 2.79], SELL +10.33 [-11.2, 51.1]; post hoc SELL -9.38 [-11.8, -7.0]; H2 significant only in NASDAQ; H3 8/12 registered, 9/12 post hoc. "
+       "**Differences: none in the point estimates, the venue counts or the BH outcomes.** The intervals differ only in the first or second decimal (BUY 0.06 to 2.80 vs 0.08 to 2.79; SELL registered -11.14 to +51.25 vs -11.2 to +51.1; "
+       "post hoc -11.76 to -6.99 vs -11.8 to -7.0), as expected from a different resampling order with the same seed. H3-significant venues, registered: " + ", ".join(T["registered"]["h3significantVenues"])
+       + "; post hoc without the three rows: " + ", ".join(P3["h3significantVenues"]) + ".\n")
 md += f"""
 ## Registered sensitivities (H1 on the same bootstrap)
 
@@ -120,13 +136,26 @@ md += f"""
 
 IC (Spearman of score vs return, venue-equal mean over {T['ic']['venuesUsed']} venues, bootstrap within venue): **{T['ic']['meanSpearmanIC']:+.4f}**, 95% CI {T['ic']['ci95'][0]:+.4f} to {T['ic']['ci95'][1]:+.4f}; post hoc without flagged rows {PH['rerun_ic']['meanSpearmanIC']:+.4f} ({PH['rerun_ic']['ci95'][0]:+.4f} to {PH['rerun_ic']['ci95'][1]:+.4f}).
 
-Not computed: secondary horizons (3 m ends 2027-01-20, 6 m 2027-04-20: not yet observed) and the Cohort F one-month descriptive (no Cohort F holdings/return definition in the repository; `research/cohortF_worked_examples` holds stored decision values only).
+Not computed: secondary horizons (3 m ends 2027-01-20, 6 m 2027-04-20: not yet observed). Cohort F one-month descriptive: next section.
 
 ## Post hoc price audit (not registered)
 
 Every one of the {PH['rowsExamined']} decisions was examined (`cohortP_1m_2026-11-20_posthoc_audit.csv`: row, entry/exit close, second Yahoo read of 6 Dec with volume and split events, decision and the reason). Rules, identical for BUY and SELL: unadjusted split (second read differs from the archived close by the split factor), unit flip (x10/x100/x1000 day-to-day jump that reverses or trades with no volume on most sessions), unit disagreement with the second read, stale quote (no volume on the last 5 sessions up to the exit). Large moves with real volume and restatements of the vendor history stay in and are listed as information. Result: {PH['flaggedBySide']['BUY']} BUY and {PH['flaggedBySide']['SELL']} SELL rows flagged out of {PH['priced']} priced.
 
 Limits: the "second source" is a second read of the same vendor (Yahoo), not an independent exchange feed; rows the vendor no longer returns cannot be checked for volume (noted per row); the stale-quote rule removes illiquid but possibly genuine quotes (mostly German Frankfurt listings), which is why the unit/split-only variant is shown separately.
+"""
+
+def cfrow(lab, key):
+    x = CF[key]; return f"| {lab} | " + " | ".join(f"{x[t]['meanPct']:+.2f} / {x[t]['medianPct']:+.2f} ({x[t]['n']})" for t in ("BUY", "ACCUMULATE", "HOLD", "REDUCE", "SELL", "NO_RECOMMENDATION")) + f" | {x['BUY_minus_SELL_venue_equal_pp']:+.2f} |\n"
+md += f"""
+## Cohort F, one-month descriptive (frozen 19 Oct export, 7,188 stocks; no inference)
+
+Entry close 2026-10-19, exit last close on or before 2026-11-19, total return, same price vendor and script functions. {CF['coverage']['priced']} priced, {CF['coverage']['noEntry']} without an entry price. Cells: mean % / median % (n). Cohort F and Cohort P are different cohorts and are not merged.
+
+| Run | BUY | ACCUMULATE | HOLD | REDUCE | SELL | NO_REC | BUY-SELL venue-equal pp |
+|---|---|---|---|---|---|---|---|
+""" + cfrow("As is", "asIs") + cfrow("POST HOC without the " + str(CF["flaggedRows"]) + " rule-flagged rows", "postHocWithoutRuleFlaggedRows") + """
+The unit/split/stale-quote rules are the same for every tier (no row flagged in BUY; 30 SELL, 30 REDUCE, 65 HOLD, 49 NO_REC, 33 ACCUMULATE), but here they rest on a single vendor read, so they are weaker than the Cohort P audit. As is, the REDUCE/SELL/NO_REC means are inflated by unit errors (medians are -8.7/-12.6/-2.2%); the medians barely change. Rows: `cohortF_1m_2026-11-19_rows.csv`.
 """
 base.with_suffix(".md").write_text(md, encoding="utf-8")
 
@@ -156,11 +185,20 @@ for lab, x in (("As registered", T["registered"]), ("POST HOC unit/split errors 
 w = wb.create_sheet("H2 H3 BH"); w.append(["Market", "Hypothesis", "n", "Too small", "Excess pp", "CI low", "CI high", "p one-sided", "BH all", "Supported (all)", "BH interp.", "Supported (interp.)", "POST HOC excess pp", "POST HOC BH all", "POST HOC supported"])
 for t in T["registered"]["h2h3"]:
     c = cl.get((t["market"], t["hypothesis"]))
-    w.append([t["market"], t["hypothesis"], t["n"], t["tooSmall"], t["excessPp"], t["ci95Pp"][0], t["ci95Pp"][1], t["p"], t["pBH_all"], t["supportedBH_all"], t.get("pBH_interpretable"), t.get("supportedBH_interpretable"),
-             c and c["excessPp"], c and c["pBH_all"], c and c["supportedBH_all"]])
+    w.append([t["market"], t["hypothesis"], t["n"], t["tooSmall"], t["excessPp"], t["ci95Pp"][0], t["ci95Pp"][1], t["p"], t["pBH_family12"], t["supportedBH_family12"], t.get("pBH_interpretable"), t.get("supportedBH_interpretable"),
+             c and c["excessPp"], c and c["pBH_family12"], c and c["supportedBH_family12"]])
 import csv as _csv
 w = wb.create_sheet("POST HOC audit")
 for i, r in enumerate(_csv.reader(open(ac, encoding="utf-8"))): w.append(r)
+w = wb.create_sheet("H2 H3 equal-venue"); w.append(["Analysis", "BUY excess pp", "CI low", "CI high", "p one-sided", "SELL excess pp", "CI low", "CI high", "p one-sided", "H2 BH venues", "H3 BH venues"])
+for lab, x in (("As registered", T["registered"]), ("POST HOC without GVMH, PDL, NUWE", P3), ("POST HOC 6 unit/split rows removed", PH["rerunExcludingUnitAndSplitErrorsOnly"]), ("POST HOC 21 flagged removed", PH["rerunExcludingFlagged"])):
+    e = x["equalVenueExcess"]; w.append([lab, e["BUY"]["excessPp"], *e["BUY"]["ci95Pp"], e["BUY"]["pOneSided"], e["SELL"]["excessPp"], *e["SELL"]["ci95Pp"], e["SELL"]["pOneSided"], ", ".join(x["h2significantVenues"]), ", ".join(x["h3significantVenues"])])
+w = wb.create_sheet("Cohort F 1m"); w.append(["Run", "Tier", "n", "mean %", "median %", "venue-equal mean %", "venues"])
+for lab, key in (("As is", "asIs"), ("POST HOC without rule-flagged rows", "postHocWithoutRuleFlaggedRows")):
+    for t in ("BUY", "ACCUMULATE", "HOLD", "REDUCE", "SELL", "NO_RECOMMENDATION"): v = CF[key][t]; w.append([lab, t, v["n"], v["meanPct"], v["medianPct"], v["venueEqualMeanPct"], v["venues"]])
+    w.append([lab, "BUY-SELL venue-equal pp", None, CF[key]["BUY_minus_SELL_venue_equal_pp"]])
+w = wb.create_sheet("Cohort F rows")
+for r in _csv.reader(open(out / "cohortF_1m_2026-11-19_rows.csv", encoding="utf-8")): w.append(r)
 for s in wb: 
     for c in s[1]: c.font = Font(bold=True)
     s.freeze_panes = "A2"

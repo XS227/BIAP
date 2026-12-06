@@ -711,9 +711,9 @@
       7.181
      ],
      "p": 0.0003,
-     "pBH_all": 0.0024,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0018,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
      "supportedBH_interpretable": true
     },
     {
@@ -728,9 +728,9 @@
       -2.155
      ],
      "p": 0.0076,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0274,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
      "supportedBH_interpretable": true
     },
     {
@@ -745,9 +745,9 @@
       3.722
      ],
      "p": 0.0629,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -762,9 +762,9 @@
       -5.835
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -779,8 +779,8 @@
       0.971
      ],
      "p": 0.9274,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -796,9 +796,9 @@
       702.105
      ],
      "p": 0.6426,
-     "pBH_all": 0.7344,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7712,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
      "supportedBH_interpretable": false
     },
     {
@@ -813,8 +813,8 @@
       0.943
      ],
      "p": 0.9459,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -830,9 +830,9 @@
       -6.495
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -847,9 +847,9 @@
       6.563
      ],
      "p": 0.2525,
-     "pBH_all": 0.3189,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3246,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
      "supportedBH_interpretable": false
     },
     {
@@ -864,9 +864,9 @@
       -4.92
      ],
      "p": 0.0006,
-     "pBH_all": 0.0036,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0027,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
      "supportedBH_interpretable": true
     },
     {
@@ -881,9 +881,9 @@
       6.7
      ],
      "p": 0.0568,
-     "pBH_all": 0.1136,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -898,9 +898,9 @@
       1.688
      ],
      "p": 0.0433,
-     "pBH_all": 0.0945,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1113,
+     "pBH_family12": 0.0577,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0649,
      "supportedBH_interpretable": false
     },
     {
@@ -915,9 +915,9 @@
       7.41
      ],
      "p": 0.0809,
-     "pBH_all": 0.1294,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1324,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -932,9 +932,9 @@
       1.77
      ],
      "p": 0.0665,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
      "supportedBH_interpretable": false
     },
     {
@@ -949,9 +949,9 @@
       1.881
      ],
      "p": 0.7998,
-     "pBH_all": 0.8725,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.8998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
     {
@@ -966,9 +966,9 @@
       -0.769
      ],
      "p": 0.0165,
-     "pBH_all": 0.0495,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0495,
+     "pBH_family12": 0.0283,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0297,
      "supportedBH_interpretable": true
     },
     {
@@ -983,9 +983,9 @@
       5.942
      ],
      "p": 0.1416,
-     "pBH_all": 0.2124,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2124,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
      "supportedBH_interpretable": false
     },
     {
@@ -1000,9 +1000,9 @@
       7.499
      ],
      "p": 0.1948,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2697,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
      "supportedBH_interpretable": false
     },
     {
@@ -1017,8 +1017,8 @@
       10.763
      ],
      "p": 0.185,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -1032,8 +1032,8 @@
       0.379
      ],
      "p": 0.0297,
-     "pBH_all": 0.0713,
-     "supportedBH_all": false
+     "pBH_family12": 0.0445,
+     "supportedBH_family12": true
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1047,8 +1047,8 @@
       11.559
      ],
      "p": 0.0196,
-     "pBH_all": 0.0523,
-     "supportedBH_all": false
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1062,8 +1062,8 @@
       -1.867
      ],
      "p": 0.0072,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     },
     {
      "market": "ES:BME_MADRID",
@@ -1077,8 +1077,8 @@
       6.221
      ],
      "p": 0.3186,
-     "pBH_all": 0.3823,
-     "supportedBH_all": false
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -1092,9 +1092,42 @@
       -0.715
      ],
      "p": 0.0061,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.438,
+     "ci95Pp": [
+      0.063,
+      2.8
+     ],
+     "pOneSided": 0.0207
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.33,
+     "ci95Pp": [
+      -11.141,
+      51.245
+     ],
+     "pOneSided": 0.6387
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
    ]
   },
   "sens_a_without_german_venues": {
@@ -1134,9 +1167,9 @@
       7.181
      ],
      "p": 0.0003,
-     "pBH_all": 0.002,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0014,
+     "pBH_family12": 0.003,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0021,
      "supportedBH_interpretable": true
     },
     {
@@ -1151,9 +1184,9 @@
       -2.155
      ],
      "p": 0.0076,
-     "pBH_all": 0.0217,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0213,
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0133,
      "supportedBH_interpretable": true
     },
     {
@@ -1168,9 +1201,9 @@
       3.722
      ],
      "p": 0.0629,
-     "pBH_all": 0.1048,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1101,
+     "pBH_family12": 0.1572,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1468,
      "supportedBH_interpretable": false
     },
     {
@@ -1185,9 +1218,9 @@
       -5.835
      ],
      "p": 0.0001,
-     "pBH_all": 0.001,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0007,
+     "pBH_family12": 0.0005,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0003,
      "supportedBH_interpretable": true
     },
     {
@@ -1202,8 +1235,8 @@
       0.971
      ],
      "p": 0.9274,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -1219,9 +1252,9 @@
       702.105
      ],
      "p": 0.6426,
-     "pBH_all": 0.714,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7497,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
      "supportedBH_interpretable": false
     },
     {
@@ -1236,8 +1269,8 @@
       0.943
      ],
      "p": 0.9459,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -1253,9 +1286,9 @@
       -6.495
      ],
      "p": 0.0001,
-     "pBH_all": 0.001,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0007,
+     "pBH_family12": 0.0005,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0003,
      "supportedBH_interpretable": true
     },
     {
@@ -1270,9 +1303,9 @@
       6.563
      ],
      "p": 0.2525,
-     "pBH_all": 0.3156,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3213,
+     "pBH_family12": 0.3607,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3535,
      "supportedBH_interpretable": false
     },
     {
@@ -1287,9 +1320,9 @@
       -4.92
      ],
      "p": 0.0006,
-     "pBH_all": 0.003,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0021,
+     "pBH_family12": 0.002,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0014,
      "supportedBH_interpretable": true
     },
     {
@@ -1304,9 +1337,9 @@
       6.7
      ],
      "p": 0.0568,
-     "pBH_all": 0.1033,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1101,
+     "pBH_family12": 0.1572,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1468,
      "supportedBH_interpretable": false
     },
     {
@@ -1321,9 +1354,9 @@
       1.688
      ],
      "p": 0.0433,
-     "pBH_all": 0.0866,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.101,
+     "pBH_family12": 0.0541,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0606,
      "supportedBH_interpretable": false
     },
     {
@@ -1338,9 +1371,9 @@
       5.942
      ],
      "p": 0.1416,
-     "pBH_all": 0.2178,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2202,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2478,
      "supportedBH_interpretable": false
     },
     {
@@ -1355,9 +1388,9 @@
       7.499
      ],
      "p": 0.1948,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2727,
+     "pBH_family12": 0.2164,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2272,
      "supportedBH_interpretable": false
     },
     {
@@ -1372,8 +1405,8 @@
       10.763
      ],
      "p": 0.185,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false
+     "pBH_family12": 0.3083,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -1387,8 +1420,8 @@
       0.379
      ],
      "p": 0.0297,
-     "pBH_all": 0.066,
-     "supportedBH_all": false
+     "pBH_family12": 0.0424,
+     "supportedBH_family12": true
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1402,8 +1435,8 @@
       11.559
      ],
      "p": 0.0196,
-     "pBH_all": 0.049,
-     "supportedBH_all": true
+     "pBH_family12": 0.098,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1417,8 +1450,8 @@
       -1.867
      ],
      "p": 0.0072,
-     "pBH_all": 0.0217,
-     "supportedBH_all": true
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true
     },
     {
      "market": "ES:BME_MADRID",
@@ -1432,8 +1465,8 @@
       6.221
      ],
      "p": 0.3186,
-     "pBH_all": 0.3748,
-     "supportedBH_all": false
+     "pBH_family12": 0.3982,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -1447,9 +1480,41 @@
       -0.715
      ],
      "p": 0.0061,
-     "pBH_all": 0.0217,
-     "supportedBH_all": true
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 10,
+     "excessPp": 1.714,
+     "ci95Pp": [
+      0.302,
+      3.154
+     ],
+     "pOneSided": 0.0096
+    },
+    "SELL": {
+     "venues": 10,
+     "excessPp": 13.883,
+     "ci95Pp": [
+      -11.789,
+      62.856
+     ],
+     "pOneSided": 0.6362
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
    ]
   },
   "sens_a_german_venues_only": {
@@ -1512,9 +1577,9 @@
       7.181
      ],
      "p": 0.0003,
-     "pBH_all": 0.0024,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0018,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
      "supportedBH_interpretable": true
     },
     {
@@ -1529,9 +1594,9 @@
       -2.155
      ],
      "p": 0.0076,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0274,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
      "supportedBH_interpretable": true
     },
     {
@@ -1546,9 +1611,9 @@
       3.722
      ],
      "p": 0.0629,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -1563,9 +1628,9 @@
       -5.835
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -1580,8 +1645,8 @@
       0.971
      ],
      "p": 0.9274,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -1597,9 +1662,9 @@
       702.105
      ],
      "p": 0.6426,
-     "pBH_all": 0.7344,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7712,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
      "supportedBH_interpretable": false
     },
     {
@@ -1614,8 +1679,8 @@
       0.943
      ],
      "p": 0.9459,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -1631,9 +1696,9 @@
       -6.495
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -1648,9 +1713,9 @@
       6.563
      ],
      "p": 0.2525,
-     "pBH_all": 0.3189,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3246,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
      "supportedBH_interpretable": false
     },
     {
@@ -1665,9 +1730,9 @@
       -4.92
      ],
      "p": 0.0006,
-     "pBH_all": 0.0036,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0027,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
      "supportedBH_interpretable": true
     },
     {
@@ -1682,9 +1747,9 @@
       6.7
      ],
      "p": 0.0568,
-     "pBH_all": 0.1136,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -1699,9 +1764,9 @@
       1.688
      ],
      "p": 0.0433,
-     "pBH_all": 0.1039,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0648,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0729,
      "supportedBH_interpretable": false
     },
     {
@@ -1716,9 +1781,9 @@
       7.41
      ],
      "p": 0.0809,
-     "pBH_all": 0.1294,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1324,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -1733,9 +1798,9 @@
       1.77
      ],
      "p": 0.0665,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
      "supportedBH_interpretable": false
     },
     {
@@ -1750,9 +1815,9 @@
       1.881
      ],
      "p": 0.7998,
-     "pBH_all": 0.8725,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.8998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
     {
@@ -1767,9 +1832,9 @@
       1.483
      ],
      "p": 0.0486,
-     "pBH_all": 0.106,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0648,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0729,
      "supportedBH_interpretable": false
     },
     {
@@ -1784,9 +1849,9 @@
       5.942
      ],
      "p": 0.1416,
-     "pBH_all": 0.2124,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2124,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
      "supportedBH_interpretable": false
     },
     {
@@ -1801,9 +1866,9 @@
       7.499
      ],
      "p": 0.1948,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2697,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
      "supportedBH_interpretable": false
     },
     {
@@ -1818,8 +1883,8 @@
       10.763
      ],
      "p": 0.185,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -1833,8 +1898,8 @@
       0.379
      ],
      "p": 0.0297,
-     "pBH_all": 0.0792,
-     "supportedBH_all": false
+     "pBH_family12": 0.0509,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1848,8 +1913,8 @@
       11.559
      ],
      "p": 0.0196,
-     "pBH_all": 0.0588,
-     "supportedBH_all": false
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -1863,8 +1928,8 @@
       -1.867
      ],
      "p": 0.0072,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     },
     {
      "market": "ES:BME_MADRID",
@@ -1878,8 +1943,8 @@
       6.221
      ],
      "p": 0.3186,
-     "pBH_all": 0.3823,
-     "supportedBH_all": false
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -1893,9 +1958,40 @@
       -0.715
      ],
      "p": 0.0061,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.438,
+     "ci95Pp": [
+      0.063,
+      2.8
+     ],
+     "pOneSided": 0.0207
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.434,
+     "ci95Pp": [
+      -11.044,
+      51.275
+     ],
+     "pOneSided": 0.6426
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
    ]
   },
   "sens_c_without_entry_drift_over_2pct": {
@@ -1938,9 +2034,9 @@
       7.31
      ],
      "p": 0.0001,
-     "pBH_all": 0.0008,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0006,
+     "pBH_family12": 0.0012,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0009,
      "supportedBH_interpretable": true
     },
     {
@@ -1955,9 +2051,9 @@
       1.451
      ],
      "p": 0.0498,
-     "pBH_all": 0.1195,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1258,
+     "pBH_family12": 0.0747,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0747,
      "supportedBH_interpretable": false
     },
     {
@@ -1972,9 +2068,9 @@
       3.722
      ],
      "p": 0.0629,
-     "pBH_all": 0.1258,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1258,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -1989,9 +2085,9 @@
       -5.53
      ],
      "p": 0.0001,
-     "pBH_all": 0.0008,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0006,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -2006,8 +2102,8 @@
       0.971
      ],
      "p": 0.9274,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -2023,9 +2119,9 @@
       702.105
      ],
      "p": 0.6426,
-     "pBH_all": 0.7344,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7712,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
      "supportedBH_interpretable": false
     },
     {
@@ -2040,8 +2136,8 @@
       0.943
      ],
      "p": 0.9459,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -2057,9 +2153,9 @@
       -6.495
      ],
      "p": 0.0001,
-     "pBH_all": 0.0008,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0006,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -2074,9 +2170,9 @@
       6.563
      ],
      "p": 0.2525,
-     "pBH_all": 0.3189,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3246,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
      "supportedBH_interpretable": false
     },
     {
@@ -2091,9 +2187,9 @@
       -4.926
      ],
      "p": 0.0006,
-     "pBH_all": 0.0036,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0027,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
      "supportedBH_interpretable": true
     },
     {
@@ -2108,9 +2204,9 @@
       6.7
      ],
      "p": 0.0568,
-     "pBH_all": 0.1239,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1258,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -2125,9 +2221,9 @@
       1.688
      ],
      "p": 0.0433,
-     "pBH_all": 0.1155,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1258,
+     "pBH_family12": 0.0742,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0747,
      "supportedBH_interpretable": false
     },
     {
@@ -2142,9 +2238,9 @@
       7.41
      ],
      "p": 0.0809,
-     "pBH_all": 0.1417,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1397,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -2159,9 +2255,9 @@
       2.549
      ],
      "p": 0.0854,
-     "pBH_all": 0.1417,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1397,
+     "pBH_family12": 0.1063,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1098,
      "supportedBH_interpretable": false
     },
     {
@@ -2176,9 +2272,9 @@
       1.881
      ],
      "p": 0.7998,
-     "pBH_all": 0.8725,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.8998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
     {
@@ -2193,10 +2289,10 @@
       -0.769
      ],
      "p": 0.0165,
-     "pBH_all": 0.0566,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.0594,
-     "supportedBH_interpretable": false
+     "pBH_family12": 0.033,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0371,
+     "supportedBH_interpretable": true
     },
     {
      "market": "FR:EURONEXT_PARIS",
@@ -2210,9 +2306,9 @@
       5.942
      ],
      "p": 0.1416,
-     "pBH_all": 0.2124,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2124,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
      "supportedBH_interpretable": false
     },
     {
@@ -2227,9 +2323,9 @@
       7.499
      ],
      "p": 0.1948,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2697,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
      "supportedBH_interpretable": false
     },
     {
@@ -2244,8 +2340,8 @@
       10.763
      ],
      "p": 0.185,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -2259,8 +2355,8 @@
       3.252
      ],
      "p": 0.0886,
-     "pBH_all": 0.1417,
-     "supportedBH_all": false
+     "pBH_family12": 0.1063,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -2274,8 +2370,8 @@
       11.559
      ],
      "p": 0.0196,
-     "pBH_all": 0.0588,
-     "supportedBH_all": false
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -2289,8 +2385,8 @@
       -1.867
      ],
      "p": 0.0072,
-     "pBH_all": 0.0288,
-     "supportedBH_all": true
+     "pBH_family12": 0.0173,
+     "supportedBH_family12": true
     },
     {
      "market": "ES:BME_MADRID",
@@ -2304,8 +2400,8 @@
       6.221
      ],
      "p": 0.3186,
-     "pBH_all": 0.3823,
-     "supportedBH_all": false
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -2319,9 +2415,40 @@
       -0.715
      ],
      "p": 0.0061,
-     "pBH_all": 0.0288,
-     "supportedBH_all": true
+     "pBH_family12": 0.0173,
+     "supportedBH_family12": true
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.453,
+     "ci95Pp": [
+      0.072,
+      2.807
+     ],
+     "pOneSided": 0.0186
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.975,
+     "ci95Pp": [
+      -10.523,
+      51.831
+     ],
+     "pOneSided": 0.638
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
    ]
   },
   "sens_d_liquidity_weighted": {
@@ -2364,8 +2491,8 @@
       2.635
      ],
      "p": 0.9439,
-     "pBH_all": 0.9763,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
@@ -2381,9 +2508,9 @@
       2.866
      ],
      "p": 0.0932,
-     "pBH_all": 0.2896,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3258,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
      "supportedBH_interpretable": false
     },
     {
@@ -2398,8 +2525,8 @@
       2.371
      ],
      "p": 0.8272,
-     "pBH_all": 0.9454,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
@@ -2415,9 +2542,9 @@
       5.794
      ],
      "p": 0.1086,
-     "pBH_all": 0.2896,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3258,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
      "supportedBH_interpretable": false
     },
     {
@@ -2432,8 +2559,8 @@
       0.574
      ],
      "p": 0.9611,
-     "pBH_all": 0.9763,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
@@ -2449,9 +2576,9 @@
       4.237
      ],
      "p": 0.3875,
-     "pBH_all": 0.6642,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7749,
+     "pBH_family12": 0.4227,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.4359,
      "supportedBH_interpretable": false
     },
     {
@@ -2466,8 +2593,8 @@
       -0.177
      ],
      "p": 0.9763,
-     "pBH_all": 0.9763,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
@@ -2483,9 +2610,9 @@
       -13.342
      ],
      "p": 0.0008,
-     "pBH_all": 0.0096,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0072,
+     "pBH_family12": 0.0048,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0036,
      "supportedBH_interpretable": true
     },
     {
@@ -2500,9 +2627,9 @@
       3.795
      ],
      "p": 0.6757,
-     "pBH_all": 0.8536,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.9356,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
     {
@@ -2517,9 +2644,9 @@
       -8.092
      ],
      "p": 0.0001,
-     "pBH_all": 0.0024,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0018,
+     "pBH_family12": 0.0012,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0009,
      "supportedBH_interpretable": true
     },
     {
@@ -2534,9 +2661,9 @@
       5.085
      ],
      "p": 0.5388,
-     "pBH_all": 0.8455,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.9223,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
     {
@@ -2551,9 +2678,9 @@
       8.491
      ],
      "p": 0.2071,
-     "pBH_all": 0.4518,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.5325,
+     "pBH_family12": 0.2761,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3096,
      "supportedBH_interpretable": false
     },
     {
@@ -2568,9 +2695,9 @@
       7.601
      ],
      "p": 0.5636,
-     "pBH_all": 0.8455,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.9223,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
     {
@@ -2585,9 +2712,9 @@
       9.017
      ],
      "p": 0.0904,
-     "pBH_all": 0.2896,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3258,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
      "supportedBH_interpretable": false
     },
     {
@@ -2602,9 +2729,9 @@
       1.297
      ],
      "p": 0.7552,
-     "pBH_all": 0.9063,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.971,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
      "supportedBH_interpretable": false
     },
     {
@@ -2619,9 +2746,9 @@
       3.573
      ],
      "p": 0.2408,
-     "pBH_all": 0.4816,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.5417,
+     "pBH_family12": 0.2889,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3096,
      "supportedBH_interpretable": false
     },
     {
@@ -2636,9 +2763,9 @@
       13.723
      ],
      "p": 0.1016,
-     "pBH_all": 0.2896,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3258,
+     "pBH_family12": 0.6095,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9143,
      "supportedBH_interpretable": false
     },
     {
@@ -2653,9 +2780,9 @@
       5.076
      ],
      "p": 0.6292,
-     "pBH_all": 0.8536,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.9356,
+     "pBH_family12": 0.6292,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6292,
      "supportedBH_interpretable": false
     },
     {
@@ -2670,8 +2797,8 @@
       13.113
      ],
      "p": 0.6625,
-     "pBH_all": 0.8536,
-     "supportedBH_all": false
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -2685,8 +2812,8 @@
       -6.957
      ],
      "p": 0.014,
-     "pBH_all": 0.084,
-     "supportedBH_all": false
+     "pBH_family12": 0.0543,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -2700,8 +2827,8 @@
       19.147
      ],
      "p": 0.0044,
-     "pBH_all": 0.0352,
-     "supportedBH_all": true
+     "pBH_family12": 0.0528,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -2715,8 +2842,8 @@
       -2.492
      ],
      "p": 0.0181,
-     "pBH_all": 0.0869,
-     "supportedBH_all": false
+     "pBH_family12": 0.0543,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -2730,8 +2857,8 @@
       8.566
      ],
      "p": 0.3186,
-     "pBH_all": 0.5881,
-     "supportedBH_all": false
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -2745,9 +2872,34 @@
       1.418
      ],
      "p": 0.1889,
-     "pBH_all": 0.4518,
-     "supportedBH_all": false
+     "pBH_family12": 0.2761,
+     "supportedBH_family12": false
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.354,
+     "ci95Pp": [
+      -0.016,
+      2.693
+     ],
+     "pOneSided": 0.0269
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 11.764,
+     "ci95Pp": [
+      -11.304,
+      55.397
+     ],
+     "pOneSided": 0.6379
+    }
+   },
+   "h2significantVenues": [],
+   "h3significantVenues": [
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM"
    ]
   },
   "ic": {
@@ -2811,9 +2963,9 @@
       7.349
      ],
      "p": 0.0003,
-     "pBH_all": 0.0024,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0018,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
      "supportedBH_interpretable": true
     },
     {
@@ -2828,9 +2980,9 @@
       -2.209
      ],
      "p": 0.0076,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0274,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
      "supportedBH_interpretable": true
     },
     {
@@ -2845,9 +2997,9 @@
       3.81
      ],
      "p": 0.0629,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -2862,9 +3014,9 @@
       -5.972
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -2879,8 +3031,8 @@
       0.973
      ],
      "p": 0.9274,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -2896,9 +3048,9 @@
       703.344
      ],
      "p": 0.6426,
-     "pBH_all": 0.7344,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.7712,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
      "supportedBH_interpretable": false
     },
     {
@@ -2913,8 +3065,8 @@
       0.943
      ],
      "p": 0.9459,
-     "pBH_all": 0.9459,
-     "supportedBH_all": false,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
      "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
@@ -2930,9 +3082,9 @@
       -6.495
      ],
      "p": 0.0001,
-     "pBH_all": 0.0012,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0009,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
      "supportedBH_interpretable": true
     },
     {
@@ -2947,9 +3099,9 @@
       6.528
      ],
      "p": 0.2525,
-     "pBH_all": 0.3189,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.3246,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
      "supportedBH_interpretable": false
     },
     {
@@ -2964,9 +3116,9 @@
       -4.894
      ],
      "p": 0.0006,
-     "pBH_all": 0.0036,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0027,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
      "supportedBH_interpretable": true
     },
     {
@@ -2981,9 +3133,9 @@
       6.6
      ],
      "p": 0.0568,
-     "pBH_all": 0.1136,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -2998,9 +3150,9 @@
       2.22
      ],
      "p": 0.0509,
-     "pBH_all": 0.111,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0679,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0763,
      "supportedBH_interpretable": false
     },
     {
@@ -3015,9 +3167,9 @@
       7.41
      ],
      "p": 0.0809,
-     "pBH_all": 0.1294,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1324,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
      "supportedBH_interpretable": false
     },
     {
@@ -3032,9 +3184,9 @@
       1.77
      ],
      "p": 0.0665,
-     "pBH_all": 0.114,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.1197,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
      "supportedBH_interpretable": false
     },
     {
@@ -3049,9 +3201,9 @@
       1.881
      ],
      "p": 0.7998,
-     "pBH_all": 0.8725,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.8998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
      "supportedBH_interpretable": false
     },
     {
@@ -3066,9 +3218,9 @@
       -0.769
      ],
      "p": 0.0165,
-     "pBH_all": 0.0495,
-     "supportedBH_all": true,
-     "pBH_interpretable": 0.0495,
+     "pBH_family12": 0.0283,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0297,
      "supportedBH_interpretable": true
     },
     {
@@ -3083,9 +3235,9 @@
       5.942
      ],
      "p": 0.1416,
-     "pBH_all": 0.2124,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2124,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
      "supportedBH_interpretable": false
     },
     {
@@ -3100,9 +3252,9 @@
       7.499
      ],
      "p": 0.1948,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false,
-     "pBH_interpretable": 0.2697,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
      "supportedBH_interpretable": false
     },
     {
@@ -3117,8 +3269,8 @@
       10.763
      ],
      "p": 0.185,
-     "pBH_all": 0.2597,
-     "supportedBH_all": false
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
     },
     {
      "market": "NL:EURONEXT_AMSTERDAM",
@@ -3132,8 +3284,8 @@
       0.379
      ],
      "p": 0.0297,
-     "pBH_all": 0.0713,
-     "supportedBH_all": false
+     "pBH_family12": 0.0445,
+     "supportedBH_family12": true
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -3147,8 +3299,8 @@
       11.559
      ],
      "p": 0.0196,
-     "pBH_all": 0.0523,
-     "supportedBH_all": false
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
     },
     {
      "market": "FI:NASDAQ_HELSINKI",
@@ -3162,8 +3314,8 @@
       -1.867
      ],
      "p": 0.0072,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     },
     {
      "market": "ES:BME_MADRID",
@@ -3177,8 +3329,8 @@
       6.221
      ],
      "p": 0.3186,
-     "pBH_all": 0.3823,
-     "supportedBH_all": false
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
     },
     {
      "market": "ES:BME_MADRID",
@@ -3192,9 +3344,42 @@
       -0.715
      ],
      "p": 0.0061,
-     "pBH_all": 0.0261,
-     "supportedBH_all": true
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
     }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.446,
+     "ci95Pp": [
+      0.07,
+      2.808
+     ],
+     "pOneSided": 0.0202
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.374,
+     "ci95Pp": [
+      -11.131,
+      51.378
+     ],
+     "pOneSided": 0.6387
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
    ]
   },
   "posthoc": {
@@ -3268,9 +3453,9 @@
        7.181
       ],
       "p": 0.0003,
-      "pBH_all": 0.0018,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0012,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0024,
       "supportedBH_interpretable": true
      },
      {
@@ -3285,9 +3470,9 @@
        -6.953
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0005,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3302,9 +3487,9 @@
        3.722
       ],
       "p": 0.0629,
-      "pBH_all": 0.1078,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1006,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
       "supportedBH_interpretable": false
      },
      {
@@ -3319,9 +3504,9 @@
        -5.835
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0005,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3336,8 +3521,8 @@
        0.971
       ],
       "p": 0.9274,
-      "pBH_all": 0.9459,
-      "supportedBH_all": false,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
       "pBH_interpretable": 0.9459,
       "supportedBH_interpretable": false
      },
@@ -3353,9 +3538,9 @@
        -2.811
       ],
       "p": 0.0012,
-      "pBH_all": 0.0048,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0032,
+      "pBH_family12": 0.0029,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0019,
       "supportedBH_interpretable": true
      },
      {
@@ -3370,8 +3555,8 @@
        0.943
       ],
       "p": 0.9459,
-      "pBH_all": 0.9459,
-      "supportedBH_all": false,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
       "pBH_interpretable": 0.9459,
       "supportedBH_interpretable": false
      },
@@ -3387,9 +3572,9 @@
        -5.256
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0005,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3404,9 +3589,9 @@
        6.563
       ],
       "p": 0.2525,
-      "pBH_all": 0.303,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.2885,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3366,
       "supportedBH_interpretable": false
      },
      {
@@ -3421,9 +3606,9 @@
        -4.92
       ],
       "p": 0.0006,
-      "pBH_all": 0.0029,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0019,
+      "pBH_family12": 0.0018,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0012,
       "supportedBH_interpretable": true
      },
      {
@@ -3438,9 +3623,9 @@
        6.7
       ],
       "p": 0.0568,
-      "pBH_all": 0.1078,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1006,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
       "supportedBH_interpretable": false
      },
      {
@@ -3455,9 +3640,9 @@
        1.482
       ],
       "p": 0.0399,
-      "pBH_all": 0.087,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.0912,
+      "pBH_family12": 0.0532,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0532,
       "supportedBH_interpretable": false
      },
      {
@@ -3472,9 +3657,9 @@
        7.41
       ],
       "p": 0.0809,
-      "pBH_all": 0.126,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1177,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
       "supportedBH_interpretable": false
      },
      {
@@ -3489,9 +3674,9 @@
        1.428
       ],
       "p": 0.0602,
-      "pBH_all": 0.1078,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1006,
+      "pBH_family12": 0.0722,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0688,
       "supportedBH_interpretable": false
      },
      {
@@ -3506,8 +3691,8 @@
        1.906
       ],
       "p": 0.454,
-      "pBH_all": 0.4952,
-      "supportedBH_all": false
+      "pBH_family12": 0.5447,
+      "supportedBH_family12": false
      },
      {
       "market": "DE:FRANKFURT",
@@ -3521,8 +3706,8 @@
        1.529
       ],
       "p": 0.084,
-      "pBH_all": 0.126,
-      "supportedBH_all": false
+      "pBH_family12": 0.0916,
+      "supportedBH_family12": false
      },
      {
       "market": "FR:EURONEXT_PARIS",
@@ -3536,9 +3721,9 @@
        5.942
       ],
       "p": 0.1416,
-      "pBH_all": 0.1999,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1888,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2265,
       "supportedBH_interpretable": false
      },
      {
@@ -3553,9 +3738,9 @@
        7.499
       ],
       "p": 0.1948,
-      "pBH_all": 0.246,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.2397,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
       "supportedBH_interpretable": false
      },
      {
@@ -3570,8 +3755,8 @@
        10.763
       ],
       "p": 0.185,
-      "pBH_all": 0.246,
-      "supportedBH_all": false
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
      },
      {
       "market": "NL:EURONEXT_AMSTERDAM",
@@ -3585,8 +3770,8 @@
        0.379
       ],
       "p": 0.0297,
-      "pBH_all": 0.0713,
-      "supportedBH_all": false
+      "pBH_family12": 0.0445,
+      "supportedBH_family12": true
      },
      {
       "market": "FI:NASDAQ_HELSINKI",
@@ -3600,8 +3785,8 @@
        11.559
       ],
       "p": 0.0196,
-      "pBH_all": 0.0523,
-      "supportedBH_all": false
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
      },
      {
       "market": "FI:NASDAQ_HELSINKI",
@@ -3615,8 +3800,8 @@
        -1.867
       ],
       "p": 0.0072,
-      "pBH_all": 0.0216,
-      "supportedBH_all": true
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
      },
      {
       "market": "ES:BME_MADRID",
@@ -3630,8 +3815,8 @@
        6.221
       ],
       "p": 0.3186,
-      "pBH_all": 0.3641,
-      "supportedBH_all": false
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
      },
      {
       "market": "ES:BME_MADRID",
@@ -3645,9 +3830,501 @@
        -0.715
       ],
       "p": 0.0061,
-      "pBH_all": 0.0209,
-      "supportedBH_all": true
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
      }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.682,
+      "ci95Pp": [
+       0.412,
+       2.936
+      ],
+      "pOneSided": 0.0039
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -8.866,
+      "ci95Pp": [
+       -11.148,
+       -6.547
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
+    ]
+   },
+   "rerunWithoutGVMH_PDL_NUWE": {
+    "h1": {
+     "spreadPp": 10.817,
+     "ci95Pp": [
+      8.062,
+      13.52
+     ],
+     "supportedH1": true,
+     "venuesUsed": 12,
+     "nBuy": 427,
+     "nSell": 484,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.526,
+      "US:NYSE": 12.484,
+      "GB:LSE": 5.305,
+      "IT:EURONEXT_MILAN": 8.805,
+      "SE:NASDAQ_STOCKHOLM": 13.92,
+      "NO:EURONEXT_OSLO": 12.839,
+      "DE:XETRA": 7.761,
+      "DE:FRANKFURT": 7.234,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    },
+    "h2h3": [
+     {
+      "market": "US:NASDAQ",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 151,
+      "tooSmall": false,
+      "excessPp": 4.801,
+      "ci95Pp": [
+       2.363,
+       7.181
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0027,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NASDAQ",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 209,
+      "tooSmall": false,
+      "excessPp": -12.725,
+      "ci95Pp": [
+       -17.754,
+       -7.036
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NYSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 117,
+      "tooSmall": false,
+      "excessPp": 1.626,
+      "ci95Pp": [
+       -0.466,
+       3.722
+      ],
+      "p": 0.0629,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "US:NYSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 66,
+      "tooSmall": false,
+      "excessPp": -10.858,
+      "ci95Pp": [
+       -15.842,
+       -5.835
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "GB:LSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 27,
+      "tooSmall": false,
+      "excessPp": -2.633,
+      "ci95Pp": [
+       -6.177,
+       0.971
+      ],
+      "p": 0.9274,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "GB:LSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 40,
+      "tooSmall": false,
+      "excessPp": -7.938,
+      "ci95Pp": [
+       -13.63,
+       -2.936
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0009,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0007,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -4.389,
+      "ci95Pp": [
+       -9.655,
+       0.943
+      ],
+      "p": 0.9459,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -13.194,
+      "ci95Pp": [
+       -20.325,
+       -6.495
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 25,
+      "tooSmall": false,
+      "excessPp": 1.635,
+      "ci95Pp": [
+       -3.058,
+       6.563
+      ],
+      "p": 0.2525,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3787,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -12.285,
+      "ci95Pp": [
+       -19.795,
+       -4.92
+      ],
+      "p": 0.0006,
+      "pBH_family12": 0.0014,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0011,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": 2.943,
+      "ci95Pp": [
+       -0.652,
+       6.7
+      ],
+      "p": 0.0568,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": -9.895,
+      "ci95Pp": [
+       -20.661,
+       1.688
+      ],
+      "p": 0.0433,
+      "pBH_family12": 0.052,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0557,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.99,
+      "ci95Pp": [
+       -1.117,
+       7.41
+      ],
+      "p": 0.0809,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -4.771,
+      "ci95Pp": [
+       -9.629,
+       1.77
+      ],
+      "p": 0.0665,
+      "pBH_family12": 0.0725,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0748,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 14,
+      "tooSmall": false,
+      "excessPp": -2.871,
+      "ci95Pp": [
+       -10.057,
+       1.881
+      ],
+      "p": 0.7998,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 17,
+      "tooSmall": false,
+      "excessPp": -10.105,
+      "ci95Pp": [
+       -20.165,
+       -0.769
+      ],
+      "p": 0.0165,
+      "pBH_family12": 0.0247,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0247,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.057,
+      "ci95Pp": [
+       -1.542,
+       5.942
+      ],
+      "p": 0.1416,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2549,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 26,
+      "tooSmall": false,
+      "excessPp": -4.787,
+      "ci95Pp": [
+       -14.473,
+       7.499
+      ],
+      "p": 0.1948,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 7,
+      "tooSmall": true,
+      "excessPp": 3.492,
+      "ci95Pp": [
+       -4.438,
+       10.763
+      ],
+      "p": 0.185,
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 8,
+      "tooSmall": true,
+      "excessPp": -12.959,
+      "ci95Pp": [
+       -27.368,
+       0.379
+      ],
+      "p": 0.0297,
+      "pBH_family12": 0.0396,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": 5.998,
+      "ci95Pp": [
+       0.383,
+       11.559
+      ],
+      "p": 0.0196,
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": true,
+      "excessPp": -9.518,
+      "ci95Pp": [
+       -16.558,
+       -1.867
+      ],
+      "p": 0.0072,
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 4,
+      "tooSmall": true,
+      "excessPp": 1.605,
+      "ci95Pp": [
+       -1.237,
+       6.221
+      ],
+      "p": 0.3186,
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": -3.511,
+      "ci95Pp": [
+       -6.493,
+       -0.715
+      ],
+      "p": 0.0061,
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
+     }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.438,
+      "ci95Pp": [
+       0.063,
+       2.8
+      ],
+      "pOneSided": 0.0207
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -9.379,
+      "ci95Pp": [
+       -11.764,
+       -6.987
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "DE:FRANKFURT",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
     ]
    },
    "unitErrorRowsOnly": [
@@ -3697,9 +4374,9 @@
        7.181
       ],
       "p": 0.0003,
-      "pBH_all": 0.0018,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0013,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0027,
       "supportedBH_interpretable": true
      },
      {
@@ -3714,9 +4391,9 @@
        -7.05
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0006,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3731,9 +4408,9 @@
        3.722
       ],
       "p": 0.0629,
-      "pBH_all": 0.1064,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1088,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
       "supportedBH_interpretable": false
      },
      {
@@ -3748,9 +4425,9 @@
        -5.835
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0006,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3765,8 +4442,8 @@
        0.971
       ],
       "p": 0.9274,
-      "pBH_all": 0.9459,
-      "supportedBH_all": false,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
       "pBH_interpretable": 0.9459,
       "supportedBH_interpretable": false
      },
@@ -3782,9 +4459,9 @@
        -2.6
       ],
       "p": 0.0012,
-      "pBH_all": 0.0048,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0036,
+      "pBH_family12": 0.0029,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0022,
       "supportedBH_interpretable": true
      },
      {
@@ -3799,8 +4476,8 @@
        0.943
       ],
       "p": 0.9459,
-      "pBH_all": 0.9459,
-      "supportedBH_all": false,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
       "pBH_interpretable": 0.9459,
       "supportedBH_interpretable": false
      },
@@ -3816,9 +4493,9 @@
        -6.495
       ],
       "p": 0.0001,
-      "pBH_all": 0.0008,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0006,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
       "supportedBH_interpretable": true
      },
      {
@@ -3833,9 +4510,9 @@
        6.563
       ],
       "p": 0.2525,
-      "pBH_all": 0.303,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.303,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3787,
       "supportedBH_interpretable": false
      },
      {
@@ -3850,9 +4527,9 @@
        -4.92
       ],
       "p": 0.0006,
-      "pBH_all": 0.0029,
-      "supportedBH_all": true,
-      "pBH_interpretable": 0.0022,
+      "pBH_family12": 0.0018,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0013,
       "supportedBH_interpretable": true
      },
      {
@@ -3867,9 +4544,9 @@
        6.7
       ],
       "p": 0.0568,
-      "pBH_all": 0.1049,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1088,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
       "supportedBH_interpretable": false
      },
      {
@@ -3884,9 +4561,9 @@
        1.688
       ],
       "p": 0.0433,
-      "pBH_all": 0.0866,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.0974,
+      "pBH_family12": 0.052,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0557,
       "supportedBH_interpretable": false
      },
      {
@@ -3901,9 +4578,9 @@
        7.41
       ],
       "p": 0.0809,
-      "pBH_all": 0.1213,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1213,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
       "supportedBH_interpretable": false
      },
      {
@@ -3918,9 +4595,9 @@
        1.77
       ],
       "p": 0.0665,
-      "pBH_all": 0.1064,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.1088,
+      "pBH_family12": 0.0725,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0748,
       "supportedBH_interpretable": false
      },
      {
@@ -3935,9 +4612,9 @@
        1.881
       ],
       "p": 0.7998,
-      "pBH_all": 0.8725,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.8998,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
       "supportedBH_interpretable": false
      },
      {
@@ -3952,9 +4629,9 @@
        0.645
       ],
       "p": 0.0348,
-      "pBH_all": 0.0759,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.0895,
+      "pBH_family12": 0.0464,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0522,
       "supportedBH_interpretable": false
      },
      {
@@ -3969,9 +4646,9 @@
        5.942
       ],
       "p": 0.1416,
-      "pBH_all": 0.1999,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.196,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2549,
       "supportedBH_interpretable": false
      },
      {
@@ -3986,9 +4663,9 @@
        7.499
       ],
       "p": 0.1948,
-      "pBH_all": 0.246,
-      "supportedBH_all": false,
-      "pBH_interpretable": 0.2504,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
       "supportedBH_interpretable": false
      },
      {
@@ -4003,8 +4680,8 @@
        10.763
       ],
       "p": 0.185,
-      "pBH_all": 0.246,
-      "supportedBH_all": false
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
      },
      {
       "market": "NL:EURONEXT_AMSTERDAM",
@@ -4018,8 +4695,8 @@
        0.379
       ],
       "p": 0.0297,
-      "pBH_all": 0.0713,
-      "supportedBH_all": false
+      "pBH_family12": 0.0445,
+      "supportedBH_family12": true
      },
      {
       "market": "FI:NASDAQ_HELSINKI",
@@ -4033,8 +4710,8 @@
        11.559
       ],
       "p": 0.0196,
-      "pBH_all": 0.0523,
-      "supportedBH_all": false
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
      },
      {
       "market": "FI:NASDAQ_HELSINKI",
@@ -4048,8 +4725,8 @@
        -1.867
       ],
       "p": 0.0072,
-      "pBH_all": 0.0216,
-      "supportedBH_all": true
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
      },
      {
       "market": "ES:BME_MADRID",
@@ -4063,8 +4740,8 @@
        6.221
       ],
       "p": 0.3186,
-      "pBH_all": 0.3641,
-      "supportedBH_all": false
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
      },
      {
       "market": "ES:BME_MADRID",
@@ -4078,9 +4755,43 @@
        -0.715
       ],
       "p": 0.0061,
-      "pBH_all": 0.0209,
-      "supportedBH_all": true
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
      }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.438,
+      "ci95Pp": [
+       0.063,
+       2.8
+      ],
+      "pOneSided": 0.0207
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -9.252,
+      "ci95Pp": [
+       -11.594,
+       -6.861
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "DE:FRANKFURT",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
     ]
    },
    "rerun_sens_a_without_german": {

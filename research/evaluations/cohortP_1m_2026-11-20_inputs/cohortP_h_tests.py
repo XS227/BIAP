@@ -78,15 +78,31 @@ def h23(rs, weight=None, bench=None, ret="ret"):
             wrong = sum(1 for z in d if (z <= 0 if sign > 0 else z >= 0))
             tests.append({"market": k, "side": side, "hypothesis": "H2" if side == "BUY" else "H3", "n": len(xs), "tooSmall": min(len(b), len(s)) < m.MIN_PER_SIDE,
                           "excessPp": pc(e0), "ci95Pp": [pc(d[int(.025 * N)]), pc(d[int(.975 * N) - 1])], "p": (wrong + 1) / (N + 1)})
-    for fam, sel in (("all", lambda t: True), ("interpretable", lambda t: not t["tooSmall"])):
-        sub = [t for t in tests if sel(t)]; adj = bh([t["p"] for t in sub])
-        for t, a in zip(sub, adj): t[f"pBH_{fam}"] = round(a, 4); t[f"supportedBH_{fam}"] = a <= .05
+    for fam, sel in (("family12", lambda t: True), ("interpretable", lambda t: not t["tooSmall"])):
+        for hyp in ("H2", "H3"):                       # BH within each family of 12 venues (H2 and H3 separately)
+            sub = [t for t in tests if t["hypothesis"] == hyp and sel(t)]; adj = bh([t["p"] for t in sub])
+            for t, a in zip(sub, adj): t[f"pBH_{fam}"] = round(a, 4); t[f"supportedBH_{fam}"] = a <= .05
     for t in tests: t["p"] = round(t["p"], 4)
     return tests
 
+def eqv(rs, bench=None, ret="ret"):
+    """Equal-venue mean excess return over the benchmark, BUY (H2) and SELL (H3): bootstrap within venue and side, one RNG stream, seed 20261020."""
+    g = groups_of(rs); out = {}
+    for side, idx in (("BUY", 0), ("SELL", 1)):
+        us = {k: v[idx] for k, v in g.items() if v[idx]}; bn = lambda k: (bench or {}).get(k, BM[k]["benchmarkReturn"])
+        rng = random.Random(SEED)
+        pt = mean([mean([x[ret] for x in xs]) - bn(k) for k, xs in us.items()])
+        d = sorted(mean([mean([rng.choice(xs)[ret] for _ in xs]) - bn(k) for k, xs in us.items()]) for _ in range(N))
+        wrong = sum(1 for z in d if (z <= 0 if side == "BUY" else z >= 0))
+        out[side] = {"venues": len(us), "excessPp": pc(pt), "ci95Pp": [pc(d[int(.025 * N)]), pc(d[int(.975 * N) - 1])], "pOneSided": round((wrong + 1) / (N + 1), 4)}
+    return out
+
 def evaluate(rs, weight=None, bench=None, ret="ret", tests=True):
     o = {"h1": h1(rs, weight, ret)}
-    if tests: o["h2h3"] = h23(rs, weight, bench, ret)
+    if tests:
+        o["h2h3"] = h23(rs, weight, bench, ret); o["equalVenueExcess"] = eqv(rs, bench, ret)
+        o["h2significantVenues"] = [t["market"] for t in o["h2h3"] if t["hypothesis"] == "H2" and t.get("supportedBH_family12")]
+        o["h3significantVenues"] = [t["market"] for t in o["h2h3"] if t["hypothesis"] == "H3" and t.get("supportedBH_family12")]
     return o
 
 # ---- liquidity weights and FX ----
@@ -189,10 +205,13 @@ for r in rows:
 flagged = {(a["market"], a["ticker"], a["side"]) for a in audit if a["decision"].startswith("FLAGGED")}
 clean = [r for r in priced if (r["market"], r["ticker"], r["side"]) not in flagged]
 unitkeys = {(a["market"], a["ticker"], a["side"]) for a in audit if any(f.startswith(("UNADJUSTED_SPLIT", "UNIT_")) for f in a["flags"])}
+three = {("GB:LSE", "GVMH", "SELL"), ("GB:LSE", "PDL", "SELL"), ("US:NASDAQ", "NUWE", "SELL")}
+without3 = [r for r in priced if (r["market"], r["ticker"], r["side"]) not in three]
 unit_only = [r for r in priced if (r["market"], r["ticker"], r["side"]) not in unitkeys]
 res["posthoc"] = {"label": "POST HOC, not registered", "rule": "UNADJUSTED_SPLIT, UNIT_FLIP (x10/x100/x1000 jump with reversal or no volume), UNIT_DISAGREES_WITH_2ND_READ, STALE_QUOTE_EXIT; same rules for BUY and SELL; everything else kept",
                   "rowsExamined": len(audit), "priced": len(priced), "flagged": sorted(f"{k[0]} {k[1]} {k[2]}" for k in flagged),
                   "flaggedBySide": {s: sum(1 for k in flagged if k[2] == s) for s in ("BUY", "SELL")}, "rerunExcludingFlagged": evaluate(clean),
+                  "rerunWithoutGVMH_PDL_NUWE": evaluate(without3),
                   "unitErrorRowsOnly": sorted(f"{k[0]} {k[1]} {k[2]}" for k in unitkeys), "rerunExcludingUnitAndSplitErrorsOnly": evaluate(unit_only),
                   "rerun_sens_a_without_german": evaluate([r for r in clean if not r["market"].startswith("DE:")], tests=False),
                   "rerun_eur": evaluate(clean, bench=bench_eur, ret="ret_eur", tests=False), "rerun_ic": ic(clean)}
