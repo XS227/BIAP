@@ -25,7 +25,7 @@ def patch(s):
     result = s.replace('</head>', FONT_LINK + '<style>' + CSS + '</style></head>', 1)
     HTMLParser().feed(result)
     assert re.findall(r'<h[123]>.*?</h[123]>',s,re.S) == re.findall(r'<h[123]>.*?</h[123]>',result,re.S)
-    assert re.findall(r'href="([^"]+)"',s) == re.findall(r'href="([^"]+)"',result)
+    assert re.findall(r'href="([^"]+)"',s) == re.findall(r'href="([^"]+)"',result.replace(FONT_LINK, '', 1))
     assert 'nasrin-profile-hd-v7.avif' in result
     return result
 
