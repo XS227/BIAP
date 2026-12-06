@@ -95,7 +95,8 @@ def _ordinary_equity_row(*, country: str, spec: ExchangeSpec, row: dict, symbol:
         " PFANDBRIEF ", " DEBENTURE ", " OBLIGATION ", " FIXED RATE ",
         " TREASURY ", " MATURITY ", " SPAC ",
     )
-    if any(token in name for token in rejected_name_tokens):
+    # A company whose whole name is one of these words (NOTE AB, Nasdaq Stockholm: ticker NOTE) is not a debt note.
+    if any(token in name for token in rejected_name_tokens if token.strip() != name.strip()):
         return False
     if "%" in name and re.search(r"\b20[2-9][0-9]\b", name):
         return False
