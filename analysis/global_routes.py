@@ -581,8 +581,8 @@ def global_recommendations(country: str, exchange: str, tier: Optional[str] = No
     if ranked[start:start + size]:
         ledger = AnalysisLedger(country, exchange)
         try:
-            for row in ledger.summaries(limit=100000):
-                names[str(row.get("ticker"))] = row.get("name")
+            # only the names of the page being returned; decoding every stored summary of the market per request raised the service memory peak
+            names = ledger.names(ranked[start:start + size])
         finally:
             ledger.close()
     rows = [{"ticker": t, "name": names.get(t), "investment": view[t]} for t in ranked[start:start + size]]
