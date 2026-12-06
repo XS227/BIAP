@@ -536,6 +536,20 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             (None, None),
         )
         operating_income_value = self._value(operating_income)
+        # No EPS fact tagged for the latest fiscal period (Airbnb, ADT: companyfacts carries no current EPS): EPS is derived as
+        # net income / weighted-average basic shares of the SAME period, marked "derived". A tagged EPS is never replaced.
+        eps_derivation = None
+        eps_value = self._value(current_period_row(eps))
+        if eps_value is None:
+            ni_row = current_period_row(net_income[0] if net_income else None)
+            shares_row = current_period_row(self._latest(gaap, (
+                "WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                "WeightedAverageNumberOfDilutedSharesOutstanding")))
+            ni_v, sh_v = self._value(ni_row), self._value(shares_row)
+            if ni_v is not None and sh_v and sh_v > 0:
+                eps_value = ni_v / sh_v
+                eps_derivation = {"status": "derived", "formula": "net income / weighted-average shares, same fiscal period",
+                                  "net_income": ni_v, "weighted_average_shares": sh_v, "period_end": period_end}
         # Filers such as Exxon Mobil do not tag OperatingIncomeLoss. EBIT is then derived as pre-tax income + interest
         # expense, both from the SAME filing period; a reported OperatingIncomeLoss is never replaced. Marked "derived"
         # in raw_provider_fields so it can be audited; EBITDA is not derived from it.
@@ -646,7 +660,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             total_debt=total_debt,
             interest_expense=self._value(interest),
             ebitda=company.ebitda if company.ebitda is not None else ebitda,
-            eps=self._value(eps),
+            eps=eps_value,
             dividend_per_share=self._value(dividend_per_share),
             shares_outstanding=company.shares_outstanding or self._value(shares),
             filing_period_end=period_end,
@@ -664,6 +678,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                     "lower_bound": dna_tag in DNA_TAGS_PARTIAL,
                 }} if ebitda is not None else {}),
                 **({"operating_income_derived": operating_income_derivation} if operating_income_derived is not None else {}),
+                **({"eps_derived": eps_derivation} if eps_derivation is not None else {}),
                 **({"sec_predecessor_cik": predecessor_cik} if predecessor_cik else {}),
                 **({"sec_interim": interim} if interim else {}),
             },
