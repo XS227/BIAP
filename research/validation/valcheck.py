@@ -18,15 +18,28 @@ def close(a, b, tol_abs, tol_rel=0.0):
 def first_num(text, pat):
     m = re.search(pat, text or '')
     return float(m.group(1)) if m else None
+FIN_TOKENS = ('bank', 'banking', 'insurance', 'financial', 'capital markets', 'broker', 'asset management', 'credit services', 'mortgage')
 def is_fin(a):
+    """Financial issuer by the documented rule: authoritative financial classification (sector/industry text), or, without any sector text,
+    assets/equity >= 15 (deposit-taker/insurer); also when the issuer's own distress block says the corporate models are suppressed."""
     fe = a.get('fundamentalEvidence') or {}
-    return bool(fe.get('financialSector'))
+    if fe.get('financialSector'): return True
+    if (a.get('distress') or {}).get('status') == 'NOT_APPLICABLE': return True
+    co = a.get('company') or {}
+    text = ' '.join(x for x in (co.get('sector'), co.get('industry')) if x).lower()
+    if text.strip(): return any(t in text for t in FIN_TOKENS)
+    ta, te = num(co.get('total_assets')), num(co.get('total_equity'))
+    return bool(ta and te and te > 0 and ta / te >= 15.0)
 
 def decision_agent(a, sig, co):
     """-> (verdict, class, detail, checks_done)"""
     if sig is None: return 'FAIL', 'AGENT_FAILURE', 'signal absent from the analysis', 0
     v, cf, rs = num(sig.get('vote')), num(sig.get('confidence')), sig.get('reasoning') or ''
     if v is None or cf is None or not -1 <= v <= 1 or not 0 <= cf <= 1: return 'FAIL', 'CALC_ERROR', f'vote/confidence out of range ({v},{cf})', 0
+    if cf == 0 and sig['agent'] == 'comparison' and 'valid positive P/E unavailable' in rs:
+        eps_, ni_ = num(co.get('eps')), num(co.get('net_income'))
+        if (eps_ is not None and eps_ <= 0) or (eps_ is None and ni_ is not None and ni_ <= 0):
+            return 'NOT_APPLICABLE', 'NOT_APPLICABLE_MODEL', 'loss-making issuer: no valid positive P/E exists', 0
     if cf == 0:
         return ('INSUFFICIENT_DATA', 'MISSING_DATA', ('abstains (confidence 0)' + ('; displayed vote %+.2f is ignored by the weighting; ' % v if v else '; ') + rs)[:200], 0)
     if not rs: return 'FAIL', 'CALC_ERROR', 'no reasoning', 0
@@ -92,14 +105,12 @@ def agent9(a, co):
     # Zmijewski
     need = [ta, tl, ca, cl, ni]
     if all(v is not None for v in need) and ta and cl:
-        # two published parameterisations: A = rounded textbook form (-4.3, -4.5, 5.7, -0.004; Zmijewski 1984 as quoted in the literature),
-        # B = Table-3 estimates (-4.336, -4.513, 5.679, +0.004). The agent must match one of them; the other is reported as the spread.
+        # published (rounded) probit specification, see docs/agents/zmijewski_spec_20261206.md
         ia = -4.3 - 4.5 * ni / ta + 5.7 * tl / ta - 0.004 * ca / cl
-        ib = -4.336 - 4.513 * ni / ta + 5.679 * tl / ta + 0.004 * ca / cl
         if zi is None: out['zmijewski'] = ('FAIL', 'MISSING_RESULT_WITH_INPUTS', f'inputs present, no index (reference {ia:.3f})')
-        elif not (close(zi, ia, 1e-3, 1e-4) or close(zi, ib, 1e-3, 1e-4)): out['zmijewski'] = ('FAIL', 'CALC_ERROR', f'index {zi:.4f} vs references {ia:.4f} / {ib:.4f}')
-        elif zp is not None and not (close(zp, phi(zi), 1e-3)): out['zmijewski'] = ('FAIL', 'CALC_ERROR', f'probability {zp:.4f} vs Phi(index) {phi(zi):.4f}')
-        else: out['zmijewski'] = ('PASS', 'OK', f'index={zi:.3f} P={zp if zp is None else round(zp,3)} variant={"A" if close(zi, ia, 1e-3, 1e-4) else "B"}; spread A-B {ia-ib:+.3f}')
+        elif not close(zi, ia, 1e-3, 1e-4): out['zmijewski'] = ('FAIL', 'CALC_ERROR', f'index {zi:.4f} vs reference {ia:.4f}')
+        elif zp is not None and not close(zp, phi(zi), 1e-3): out['zmijewski'] = ('FAIL', 'CALC_ERROR', f'probability {zp:.4f} vs Phi(index) {phi(zi):.4f}')
+        else: out['zmijewski'] = ('PASS', 'OK', f'index={zi:.3f} P={zp if zp is None else round(zp,3)}')
     else:
         miss = [n for n, v in zip(('total_assets', 'total_liabilities', 'current_assets', 'current_liabilities', 'net_income'), need) if v is None]
         out['zmijewski'] = ('INSUFFICIENT_DATA', 'MISSING_DATA', 'missing ' + ','.join(miss)) if zi is None else ('FAIL', 'CALC_ERROR', 'index shown although inputs are missing')
@@ -177,7 +188,7 @@ def risk_agent_verdict(a, r, rhttp, co):
     if lv != exp: return ('FAIL', 'INCONSISTENT', f'level {lv} vs re-derived {exp} (severe {severe}, elevated {elevated}, models {models})'), info
     if r.get('calibration') != exp_cal: return ('FAIL', 'CALC_ERROR', f'calibration {r.get("calibration")} vs {exp_cal}'), info
     if not r.get('reasons'): return ('FAIL', 'CALC_ERROR', 'level without reasons'), info
-    if models < 2 and st != 'PARTIAL' and not gc and not r.get('hardReasons'): return ('FAIL', 'INCONSISTENT', 'level on fewer than 2 solvency models without PARTIAL'), info
+    if models < 2 and st != 'PARTIAL' and not gc and not r.get('hardReasons') and not is_fin(a): return ('FAIL', 'INCONSISTENT', 'level on fewer than 2 solvency models without PARTIAL'), info
     return ('PASS', 'OK', f'{lv}: severe {severe}, elevated {elevated}, models {models}'), info
 
 PEERS = {}
@@ -247,12 +258,30 @@ def final_consistency(a, r, rhttp, p, phttp, co):
     if probs: return 'PASS', 'OK', 'note: ' + '; '.join(probs)
     return 'PASS', 'OK', ('note: ' + '; '.join(soft)) if soft else 'consistent'
 
+
+def excluded_by_equity_filter(row):
+    """HTTP 400 'not listed': True exclusion when the universe row fails the reader's ordinary-equity filter (bond, fund, SPAC shell, structured product)."""
+    try:
+        sys.path.insert(0, '/home/ubuntu/wt-stage2/analysis')
+        from global_markets.country_packs import get_exchange
+        from global_markets.universe import _ordinary_equity_row
+        d = json.load(open(f"/var/lib/biap-global/universe/{row['country']}/{row['exchange']}.json"))
+        i = next(x for x in d['instruments'] if x['ticker'] == row['ticker'])
+        ok = _ordinary_equity_row(country=row['country'], spec=get_exchange(row['country'], row['exchange']),
+                                  row={'name': i.get('name'), 'type': i.get('instrument_type'), 'cfi_code': (i.get('raw_provider_fields') or {}).get('cfi')},
+                                  symbol=i['ticker'], currency=i.get('currency') or '')
+    except Exception:
+        return None
+    return None if ok else f"not an ordinary operating-company equity (excluded by the ordinary-equity filter): {str(i.get('name'))[:70]}"
+
 def check_row(row):
     A = row['analyze']; a = A['body'] if A['http'] == 200 else {}
     out = {'country': row['country'], 'exchange': row['exchange'], 'ticker': row['ticker'], 'verdicts': {}, 'info': {}, 'checks': {}}
     V = out['verdicts']; sg = {}
     if A['http'] != 200:
-        for k in AGENTS + ['agent9', 'altman', 'zmijewski', 'consistency']: V[k] = ('FAIL', 'AGENT_FAILURE', f'analyze http {A["http"]}: {str(A["body"].get("detail"))[:100]}')
+        na_reason = excluded_by_equity_filter(row) if A['http'] == 400 else None
+        for k in AGENTS + ['agent9', 'altman', 'zmijewski', 'consistency', 'risk_agent', 'perf_abs', 'perf_rel']:
+            V[k] = ('NOT_APPLICABLE', 'NOT_APPLICABLE_MODEL', na_reason) if na_reason else ('FAIL', 'AGENT_FAILURE', f'analyze http {A["http"]}: {str(A["body"].get("detail"))[:100]}')
         co = {}
     else:
         co = a.get('company') or {}
@@ -263,6 +292,8 @@ def check_row(row):
     r = row['risk']['body']; p = row['perf']['body']
     V['risk_agent'], rinfo = risk_agent_verdict(a, r, row['risk']['http'], co); out['info'].update(rinfo)
     for k, v in perf_verdict(a, p, row['perf']['http'], co).items(): V[k] = v
+    if A['http'] == 400 and excluded_by_equity_filter(row):
+        for k in ('perf_abs', 'perf_rel', 'risk_agent'): V[k] = ('NOT_APPLICABLE', 'NOT_APPLICABLE_MODEL', excluded_by_equity_filter(row))
     V['consistency'] = final_consistency(a, r, row['risk']['http'], p, row['perf']['http'], co) if A['http'] == 200 else V['consistency']
     for k, v in V.items():
         if k not in out['checks']: out['checks'][k] = 1 if (v[0] in ('PASS', 'FAIL') and v[1] != 'AGENT_FAILURE' and k != 'consistency') or (k == 'consistency' and v[0] in ('PASS', 'FAIL')) else 0
