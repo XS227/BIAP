@@ -53,3 +53,18 @@ def test_v1_is_unchanged_without_pe(monkeypatch):
     cands = [dataclasses.replace(c, pe=None) for c in ladder()]
     d = decide_market(cands)
     assert any(x.call == "BUY" for x in d.values()) and not any("valuation_unverified" in x.flags for x in d.values())
+
+
+def test_zmijewski_specification_is_the_published_rounded_probit_form(monkeypatch):
+    monkeypatch.setenv("DECISION_LOGIC_VERSION", "v2")
+    """D5: -4.3 - 4.5 NI/TA + 5.7 TL/TA - 0.004 CA/CL, probit link (docs/agents/zmijewski_spec_20261206.md)."""
+    import math
+    from global_markets.distress import zmijewski_probability
+    from global_markets.risk_agent import zmijewski_signal
+    from global_markets.models import GlobalCompany
+    c = GlobalCompany(country="DE", exchange="XETRA", mic_code="XETR", currency="EUR", ticker="T", name="T",
+                      net_income=50.0, total_assets=1000.0, total_liabilities=600.0, current_assets=300.0, current_liabilities=200.0)
+    index = -4.3 - 4.5 * 0.05 + 5.7 * 0.6 - 0.004 * 1.5
+    sig = zmijewski_signal(c)
+    assert abs(sig["inputs"]["index"] - index) < 1e-12
+    assert abs(zmijewski_probability(index) - 0.5 * (1 + math.erf(index / math.sqrt(2)))) < 1e-12

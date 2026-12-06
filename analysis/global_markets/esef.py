@@ -577,6 +577,20 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         return near[0][2] if near else None
 
     @classmethod
+    def _revenue_by_concept_priority(cls, facts: list[dict], period_end: date, *, previous: bool = False) -> Optional[float]:
+        """Total revenue first: ifrs-full:Revenue, then ifrs-full:RevenueFromContractsWithCustomers, then issuer extensions.
+
+        When a filing tags both, the contract-revenue line is a SUBSET of the total (other/interest revenue is outside it); picking by
+        the order of the facts in the filing understated revenue for 46 of 1,470 stored ESEF filings (HDF 94%, IPH 69%, SBMO 14%).
+        """
+        for name in ("ifrs-full:revenue", "ifrs-full:revenuefromcontractswithcustomers"):
+            subset = [f for f in facts if str((f.get("dimensions") or {}).get("concept") or "").lower() == name]
+            value = cls._duration_value(subset, period_end, previous=previous)
+            if value is not None:
+                return value
+        return cls._duration_value(facts, period_end, previous=previous)
+
+    @classmethod
     def _distinct_concept_durations(cls, facts: list[dict], period_end: date) -> dict[str, float]:
         """One annual value per distinct concept (no double counting of a line
         tagged twice in the same filing)."""
@@ -649,6 +663,49 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             if (plain and not extra) or extra == {axis: member}:
                 result.append(fact)
         return result
+
+    _RE_STANDARD_MEMBERS = {"retainedearningsmember", "retainedearningsexcludingprofitlossforreportingperiodmember",
+                            "retainedearningsprofitlossforreportingperiodmember"}
+
+    def _retained_earnings_combined_column(self, facts: list[dict], concept_facts: dict, period_end: date) -> Optional[tuple]:
+        """Issuer equity column whose name says retained earnings but is not the standard member (ESEF extension members).
+
+        APPROXIMATE, labelled as such: a combined column ("retained earnings and other reserves") also holds other reserves, so it is
+        not retained earnings in the strict sense. One candidate column only (two candidates are ambiguous: none is used). A name that
+        says "excluding profit/loss for the reporting period" gets the standard profit column added, but only when that profit column
+        equals the tagged profit attributable to owners (same equality check as the ENI rule). Reserve-only columns (no "retained
+        earnings" in the name) are never used.
+        """
+        axis = _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0][0]
+        cols: dict[str, list] = {}
+        for fact in facts:
+            dims = fact.get("dimensions") if isinstance(fact.get("dimensions"), dict) else {}
+            if str(dims.get("concept") or "").lower() != "ifrs-full:equity":
+                continue
+            if {k for k in dims if k not in _ALLOWED_DIMENSIONS} != {axis}:
+                continue
+            member = str(dims.get(axis) or "")
+            cols.setdefault(member, []).append(fact)
+        candidates = {}
+        for member, rows in cols.items():
+            local = member.split(":", 1)[-1].lower()
+            if "retainedearnings" not in local or local in self._RE_STANDARD_MEMBERS:
+                continue
+            value = self._instant_value(rows, period_end)
+            if value is not None:
+                candidates[member] = value
+        if len(candidates) != 1:
+            return None
+        member, value = next(iter(candidates.items()))
+        local = member.split(":", 1)[-1].lower()
+        if "excluding" in local and "profit" in local:
+            profit_rows = cols.get("ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember")
+            profit = self._instant_value(profit_rows, period_end) if profit_rows else None
+            owners = self._duration_value(concept_facts["net_income_owners"], period_end)
+            if profit is None or owners is None or abs(profit - owners) > max(1.0, abs(owners) * 1e-6):
+                return None
+            return value + profit, "approximate_combined_retained_earnings_and_reserves_column_plus_profit"
+        return value, "approximate_combined_retained_earnings_and_reserves_column"
 
     def _retained_earnings_with_issuer_profit_column(self, facts: list[dict], concept_facts: dict, period_end: date) -> Optional[float]:
         """Retained earnings before profit (IFRS column) + the issuer's own "profit for the period" equity column (ENI).
@@ -1012,8 +1069,8 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             key: self._concept_facts(facts, concepts, extension_key=key)
             for key, concepts in _CONCEPTS.items()
         }
-        revenue = self._duration_value(concept_facts["revenue"], period_end)
-        revenue_prev = self._duration_value(concept_facts["revenue"], period_end, previous=True)
+        revenue = self._revenue_by_concept_priority(concept_facts["revenue"], period_end)
+        revenue_prev = self._revenue_by_concept_priority(concept_facts["revenue"], period_end, previous=True)
         revenue_method = "ifrs_revenue" if revenue is not None else None
         # Banks tag no IFRS Revenue; their top line is the tagged item 120
         # subtotal. Used only for a bank-structured filing (fee/commission
@@ -1103,6 +1160,10 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             retained_earnings = self._retained_earnings_with_issuer_profit_column(facts, concept_facts, period_end)
             if retained_earnings is not None:
                 retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum_issuer_column"
+        if retained_earnings is None:
+            combined = self._retained_earnings_combined_column(facts, concept_facts, period_end)
+            if combined is not None:
+                retained_earnings, retained_earnings_method = combined
         net_income = self._duration_value(concept_facts["net_income"], period_end)
         net_income_prev = self._duration_value(concept_facts["net_income"], period_end, previous=True)
         net_income_method = "direct_profit_loss_tag" if net_income is not None else None

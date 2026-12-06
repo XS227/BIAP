@@ -94,6 +94,8 @@ def altman_signal(company: GlobalCompany, c: Optional[dict] = None) -> dict:
         severity = 1                                  # same guard as distress_agent (P1.8): structurally high liabilities
         reason += "; capital-intensive sector, so the distress zone is treated as elevated, not severe"
     approx = (company.raw_provider_fields or {}).get("retained_earnings_approximate")
+    if not approx and "approximate" in str(((company.raw_provider_fields or {}).get("oam_credit_extraction") or {}).get("retained_earnings_method") or ""):
+        approx = "approximate: issuer column combining retained earnings and other reserves"
     if approx:
         reason += f"; retained earnings is {approx}"
     return _signal("altman", name, available=True, severity=severity, value=z, band=zone,
@@ -398,7 +400,7 @@ def assess(company: GlobalCompany, *, history: Optional[Mapping] = None, fx: Opt
             watch = [s["reason"] for s in elevated_signs] + (["negative total equity"] if neg_equity else [])
     else:
         level = None
-    partial = not financial and len(solvency) < min_models
+    partial = len(solvency) < min_models          # D3: also for financial issuers, whose level then rests on price/other flags only
     if level is None:
         status = "NOT_APPLICABLE" if financial else "INSUFFICIENT_DATA"
         if defects:
@@ -411,7 +413,10 @@ def assess(company: GlobalCompany, *, history: Optional[Mapping] = None, fx: Opt
         status = "PARTIAL" if partial else "OK"
         if level == "LOW":
             reasons.append("no model flags the company" if not watch else "watch: a single elevated sign does not raise the level")
-        if partial:
+        if partial and financial:
+            reasons.append(f"solvency models are not applicable to financial issuers ({len(solvency)} of 3 have inputs): this level rests on price-risk flags only"
+                           + ("; LOW is not a clean result" if level == "LOW" else ""))
+        elif partial:
             reasons.append(f"statements are partial ({len(solvency)} of 3 solvency models have their inputs): this level rests on incomplete data"
                            + ("; LOW is not a clean result" if level == "LOW" else ""))
     prelim = {str(x).upper() for x in (rules.get("calibration") or {}).get("preliminary", ["US"])}
