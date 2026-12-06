@@ -303,3 +303,17 @@ def test_two_candidate_columns_and_reserve_only_columns_are_never_used():
 def test_standard_members_keep_their_exact_methods():
     r = ESEFFundamentalsProvider().normalized_fields([_col("ifrs-full:RetainedEarningsMember", 500), _col("a:RetainedEarningsAndOtherReservesMember", 900), _rev()], date(2025, 12, 31))
     assert r["retained_earnings"] == 500 and r["__normalization_meta__"]["retained_earnings_method"] == "equity_statement_retained_earnings_column"
+
+
+def test_total_revenue_wins_over_contract_revenue_whatever_the_fact_order():
+    for order in (("ifrs-full:RevenueFromContractsWithCustomers", "ifrs-full:Revenue"), ("ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers")):
+        values = {"ifrs-full:Revenue": 582, "ifrs-full:RevenueFromContractsWithCustomers": 504}
+        facts = [fact(c, values[c], _duration()) for c in order]
+        facts += [fact(c, values[c] - 100, "2024-01-01T00:00:00/2025-01-01T00:00:00") for c in order]
+        r = ESEFFundamentalsProvider().normalized_fields(facts, date(2025, 12, 31))
+        assert r["revenue"] == 582 and r["revenue_prev"] == 482
+
+
+def test_contract_revenue_is_used_when_no_total_revenue_is_tagged():
+    r = ESEFFundamentalsProvider().normalized_fields([fact("ifrs-full:RevenueFromContractsWithCustomers", 504, _duration())], date(2025, 12, 31))
+    assert r["revenue"] == 504
