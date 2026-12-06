@@ -398,7 +398,7 @@ def assess(company: GlobalCompany, *, history: Optional[Mapping] = None, fx: Opt
             watch = [s["reason"] for s in elevated_signs] + (["negative total equity"] if neg_equity else [])
     else:
         level = None
-    partial = not financial and len(solvency) < min_models
+    partial = len(solvency) < min_models          # D3: also for financial issuers, whose level then rests on price/other flags only
     if level is None:
         status = "NOT_APPLICABLE" if financial else "INSUFFICIENT_DATA"
         if defects:
@@ -411,7 +411,10 @@ def assess(company: GlobalCompany, *, history: Optional[Mapping] = None, fx: Opt
         status = "PARTIAL" if partial else "OK"
         if level == "LOW":
             reasons.append("no model flags the company" if not watch else "watch: a single elevated sign does not raise the level")
-        if partial:
+        if partial and financial:
+            reasons.append(f"solvency models are not applicable to financial issuers ({len(solvency)} of 3 have inputs): this level rests on price-risk flags only"
+                           + ("; LOW is not a clean result" if level == "LOW" else ""))
+        elif partial:
             reasons.append(f"statements are partial ({len(solvency)} of 3 solvency models have their inputs): this level rests on incomplete data"
                            + ("; LOW is not a clean result" if level == "LOW" else ""))
     prelim = {str(x).upper() for x in (rules.get("calibration") or {}).get("preliminary", ["US"])}
