@@ -265,6 +265,41 @@ def _peer_pb_benchmark(company: GlobalCompany) -> Optional[dict]:
     }
 
 
+def _peer_ps_benchmark(company: GlobalCompany, market_cap: Optional[float]) -> Optional[dict]:
+    """Same-sector P/S (market cap / revenue) median for LOSS-MAKING issuers that have no valid P/E (>=3 peers, no exchange fallback).
+
+    A labelled substitute shown with zero weight; derived comparison metric, never filing evidence. Peers' P/S is computed from their own
+    market cap and revenue in the persisted scan sample (excluding the same issuer).
+    """
+    eps, ni = company.eps, company.net_income
+    loss = (eps is not None and float(eps) <= 0) or (eps is None and ni is not None and float(ni) <= 0)
+    if not loss or not market_cap or float(market_cap) <= 0 or not company.revenue or float(company.revenue) <= 0:
+        return None
+    rows = _scan_peer_rows(company)
+    if rows is None:
+        return None
+    target = (company.sector or "").strip().casefold()
+    if not target:
+        return None
+    values = []
+    for row in rows:
+        peer = row.get("company") if isinstance(row, dict) else None
+        if not isinstance(peer, dict) or str(peer.get("ticker") or "").strip().upper() == company.ticker.strip().upper():
+            continue
+        if issuer_key_of(peer) == issuer_key_of(company) or str(peer.get("sector") or "").strip().casefold() != target:
+            continue
+        try:
+            cap, rev = float(peer.get("market_cap")), float(peer.get("revenue"))
+        except (TypeError, ValueError):
+            continue
+        if cap > 0 and rev > 0 and peer.get("currency") == peer.get("reporting_currency") and 0 < cap / rev < 500:
+            values.append(cap / rev)
+    if len(values) < 3:
+        return None
+    return {"ps": float(market_cap) / float(company.revenue), "value": float(median(values)), "scope": "same_sector_scan_median",
+            "count": len(values), "cohort": "deep_analyzed_scan_sample_excluding_same_issuer"}
+
+
 _CLASS_SUFFIX = re.compile(r"[.\-/ ](?:[A-Z]|[A-Z]{1,2}\d?|SDB|PREF|PR)$")
 
 
@@ -495,6 +530,12 @@ def _derive_metrics(company: GlobalCompany) -> GlobalCompany:
         pb = float(market_cap) / float(equity)
         derived.append("pb=market_cap/total_equity")
 
+    peer_ps = None
+    if company.currency == company.reporting_currency and not (company.raw_provider_fields or {}).get("peer_ps_benchmark"):
+        peer_ps = _peer_ps_benchmark(company, market_cap)
+        if peer_ps is not None:
+            derived.append("peer_ps_benchmark=same_sector_scan_median")
+
     peer_pb = None
     if pb is not None and float(pb) > 0 and not (company.raw_provider_fields or {}).get("peer_pb_benchmark"):
         peer_pb = _peer_pb_benchmark(company)
@@ -598,6 +639,7 @@ def _derive_metrics(company: GlobalCompany) -> GlobalCompany:
                if decision_logic.is_v2() and _peer_freshness_factor(peer_bench) is not None else {}),
             "price_state": price_state,
             **({"peer_pb_benchmark": peer_pb} if peer_pb is not None else {}),
+            **({"peer_ps_benchmark": peer_ps} if peer_ps is not None else {}),
             **({"fx_conversion": fx_info} if fx_info else {}),
         },
         sources=[
