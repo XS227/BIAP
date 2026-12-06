@@ -1,0 +1,668 @@
+{
+ "title": "BIAP Global Cohort P, one-month evaluation (exit 2026-11-20 close)",
+ "status": "Registered script output. H1/H2/H3 with Benjamini-Hochberg: NOT COMPUTED, the OSF protocol text (osf.io/6p8y7) is embargoed and not in the repository.",
+ "provenance": {
+  "script": "research/paper_portfolio_returns.py @ 5f60385, sha256 83140851d05f4dbfd71ac0bc33518f0336a90f24b8eeb811f5bbb9bccdde4668 (unchanged)",
+  "snapshotSha256": "0bd9066eb980d9293566c2cb682dce579f6d6fbf15e102eeb341e2e7e52621a1",
+  "bootstrap": {
+   "resamples": 10000,
+   "seed": 20261020
+  },
+  "primaryPriceData": "Yahoo v8 chart pull of 2026-11-27T16:37Z (inputs/vendor_pull.json.gz), replayed offline; reproduces the 27 Nov run byte for byte",
+  "driftCheck": "fresh Yahoo pull of 2026-12-06 with the same script (outcome below); not used as primary"
+ },
+ "primary_exit_2026-11-20": {
+  "end": "2026-11-20",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 957,
+   "unpriced": 7
+  },
+  "primary": {
+   "buyPct": -2.281,
+   "sellPct": 6.611,
+   "benchmarkPct": -3.719,
+   "buyExcessPp": 1.438,
+   "sellExcessPp": 10.33,
+   "spreadPp": -8.892,
+   "ci95Pp": [
+    -49.694,
+    12.855
+   ],
+   "nBuy": 427,
+   "nSell": 487,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -2.281,
+   "sellPct": 6.806,
+   "spreadPp": -9.087,
+   "ci95Pp": [
+    -50.929,
+    13.248
+   ],
+   "nBuy": 427,
+   "nSell": 482
+  },
+  "delistedFlagged": 5,
+  "unpriced": 7,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -14.407,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 151,
+    "nSell": 210,
+    "buyPct": -9.607,
+    "sellPct": -24.527,
+    "spreadPp": 14.92,
+    "buyExcessPp": 4.801,
+    "sellExcessPp": -10.12
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -6.336,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 117,
+    "nSell": 66,
+    "buyPct": -4.71,
+    "sellPct": -17.195,
+    "spreadPp": 12.484,
+    "buyExcessPp": 1.626,
+    "sellExcessPp": -10.858
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -3.533,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -6.166,
+    "sellPct": 222.427,
+    "spreadPp": -228.593,
+    "buyExcessPp": -2.633,
+    "sellExcessPp": 225.96
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": -0.748,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -5.137,
+    "sellPct": -13.942,
+    "spreadPp": 8.805,
+    "buyExcessPp": -4.389,
+    "sellExcessPp": -13.194
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": -1.642,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": -0.007,
+    "sellPct": -13.927,
+    "spreadPp": 13.92,
+    "buyExcessPp": 1.635,
+    "sellExcessPp": -12.285
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -2.498,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 12,
+    "nSell": 12,
+    "buyPct": 0.445,
+    "sellPct": -12.394,
+    "spreadPp": 12.839,
+    "buyExcessPp": 2.943,
+    "sellExcessPp": -9.895
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 35,
+    "buyPct": 1.007,
+    "sellPct": -6.753,
+    "spreadPp": 7.761,
+    "buyExcessPp": 2.99,
+    "sellExcessPp": -4.771
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 14,
+    "nSell": 17,
+    "buyPct": -4.853,
+    "sellPct": -12.087,
+    "spreadPp": 7.234,
+    "buyExcessPp": -2.871,
+    "sellExcessPp": -10.105
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 1.139,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.196,
+    "sellPct": -3.649,
+    "spreadPp": 6.845,
+    "buyExcessPp": 2.057,
+    "sellExcessPp": -4.787
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -5.949,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": -2.457,
+    "sellPct": -18.909,
+    "spreadPp": 16.452,
+    "buyExcessPp": 3.492,
+    "sellExcessPp": -12.959
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -5.54,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 0.457,
+    "sellPct": -15.058,
+    "spreadPp": 15.516,
+    "buyExcessPp": 5.998,
+    "sellExcessPp": -9.518
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": -1.149,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 0.457,
+    "sellPct": -4.66,
+    "spreadPp": 5.116,
+    "buyExcessPp": 1.605,
+    "sellExcessPp": -3.511
+   }
+  }
+ },
+ "labelled_deviation_exit_2026-11-19": {
+  "end": "2026-11-19",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 957,
+   "unpriced": 7
+  },
+  "primary": {
+   "buyPct": -0.405,
+   "sellPct": 8.759,
+   "benchmarkPct": -1.355,
+   "buyExcessPp": 0.95,
+   "sellExcessPp": 10.115,
+   "spreadPp": -9.164,
+   "ci95Pp": [
+    -49.995,
+    12.682
+   ],
+   "nBuy": 427,
+   "nSell": 487,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -0.405,
+   "sellPct": 8.564,
+   "spreadPp": -8.97,
+   "ci95Pp": [
+    -49.922,
+    12.937
+   ],
+   "nBuy": 427,
+   "nSell": 483
+  },
+  "delistedFlagged": 4,
+  "unpriced": 7,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -9.633,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 151,
+    "nSell": 210,
+    "buyPct": -7.005,
+    "sellPct": -20.753,
+    "spreadPp": 13.748,
+    "buyExcessPp": 2.628,
+    "sellExcessPp": -11.12
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -4.344,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 117,
+    "nSell": 66,
+    "buyPct": -3.086,
+    "sellPct": -14.176,
+    "spreadPp": 11.09,
+    "buyExcessPp": 1.258,
+    "sellExcessPp": -9.832
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -2.404,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -3.899,
+    "sellPct": 224.115,
+    "spreadPp": -228.015,
+    "buyExcessPp": -1.495,
+    "sellExcessPp": 226.52
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": 1.773,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -2.642,
+    "sellPct": -12.342,
+    "spreadPp": 9.7,
+    "buyExcessPp": -4.415,
+    "sellExcessPp": -14.115
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": 0.769,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": 1.679,
+    "sellPct": -11.048,
+    "spreadPp": 12.727,
+    "buyExcessPp": 0.91,
+    "sellExcessPp": -11.817
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -1.012,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 12,
+    "nSell": 12,
+    "buyPct": 1.773,
+    "sellPct": -10.466,
+    "spreadPp": 12.239,
+    "buyExcessPp": 2.785,
+    "sellExcessPp": -9.454
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": 0.63,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 23,
+    "nSell": 35,
+    "buyPct": 2.444,
+    "sellPct": -4.546,
+    "spreadPp": 6.99,
+    "buyExcessPp": 1.814,
+    "sellExcessPp": -5.176
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": 0.63,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 14,
+    "nSell": 17,
+    "buyPct": -3.498,
+    "sellPct": -14.01,
+    "spreadPp": 10.512,
+    "buyExcessPp": -4.128,
+    "sellExcessPp": -14.64
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 3.091,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.616,
+    "sellPct": 1.001,
+    "spreadPp": 2.615,
+    "buyExcessPp": 0.526,
+    "sellExcessPp": -2.089
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -3.674,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": 0.174,
+    "sellPct": -17.163,
+    "spreadPp": 17.337,
+    "buyExcessPp": 3.848,
+    "sellExcessPp": -13.489
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -2.582,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 2.103,
+    "sellPct": -12.551,
+    "spreadPp": 14.653,
+    "buyExcessPp": 4.684,
+    "sellExcessPp": -9.969
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": 0.491,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 3.48,
+    "sellPct": -2.951,
+    "spreadPp": 6.431,
+    "buyExcessPp": 2.988,
+    "sellExcessPp": -3.442
+   }
+  },
+  "label": "DEVIATION from the registered exit date; same price pull, same script"
+ },
+ "driftCheck_fresh_pull_2026-12-06_exit_2026-11-20": {
+  "end": "2026-11-20",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 955,
+   "unpriced": 9
+  },
+  "primary": {
+   "buyPct": -2.232,
+   "sellPct": 6.371,
+   "benchmarkPct": -3.719,
+   "buyExcessPp": 1.487,
+   "sellExcessPp": 10.09,
+   "spreadPp": -8.603,
+   "ci95Pp": [
+    -49.339,
+    13.153
+   ],
+   "nBuy": 428,
+   "nSell": 484,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -2.232,
+   "sellPct": 6.659,
+   "spreadPp": -8.891,
+   "ci95Pp": [
+    -50.74,
+    13.345
+   ],
+   "nBuy": 428,
+   "nSell": 480
+  },
+  "delistedFlagged": 4,
+  "unpriced": 9,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -14.407,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 151,
+    "nSell": 209,
+    "buyPct": -9.607,
+    "sellPct": -26.926,
+    "spreadPp": 17.32,
+    "buyExcessPp": 4.801,
+    "sellExcessPp": -12.519
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -6.336,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 117,
+    "nSell": 64,
+    "buyPct": -4.71,
+    "sellPct": -16.682,
+    "spreadPp": 11.971,
+    "buyExcessPp": 1.626,
+    "sellExcessPp": -10.345
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -3.533,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -6.166,
+    "sellPct": 222.427,
+    "spreadPp": -228.593,
+    "buyExcessPp": -2.633,
+    "sellExcessPp": 225.96
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": -0.748,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -5.137,
+    "sellPct": -13.942,
+    "spreadPp": 8.805,
+    "buyExcessPp": -4.389,
+    "sellExcessPp": -13.194
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": -1.642,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": -0.007,
+    "sellPct": -13.927,
+    "spreadPp": 13.92,
+    "buyExcessPp": 1.634,
+    "sellExcessPp": -12.285
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -2.498,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 12,
+    "nSell": 11,
+    "buyPct": 0.445,
+    "sellPct": -13.52,
+    "spreadPp": 13.965,
+    "buyExcessPp": 2.943,
+    "sellExcessPp": -11.022
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 36,
+    "buyPct": 1.007,
+    "sellPct": -6.621,
+    "spreadPp": 7.628,
+    "buyExcessPp": 2.99,
+    "sellExcessPp": -4.639
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 17,
+    "buyPct": -4.267,
+    "sellPct": -12.087,
+    "spreadPp": 7.82,
+    "buyExcessPp": -2.285,
+    "sellExcessPp": -10.105
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 1.139,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.196,
+    "sellPct": -3.649,
+    "spreadPp": 6.845,
+    "buyExcessPp": 2.057,
+    "sellExcessPp": -4.787
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -5.949,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": -2.457,
+    "sellPct": -18.909,
+    "spreadPp": 16.452,
+    "buyExcessPp": 3.492,
+    "sellExcessPp": -12.959
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -5.54,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 0.457,
+    "sellPct": -15.058,
+    "spreadPp": 15.516,
+    "buyExcessPp": 5.998,
+    "sellExcessPp": -9.518
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": -1.149,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 0.457,
+    "sellPct": -4.66,
+    "spreadPp": 5.116,
+    "buyExcessPp": 1.605,
+    "sellExcessPp": -3.511
+   }
+  },
+  "symbolsEmptyNow": [
+   "BNT",
+   "FNGR",
+   "LNAI",
+   "NEXT.OL",
+   "RAMP",
+   "SST",
+   "YMAT"
+  ]
+ },
+ "postHocNotRegistered": {
+  "label": "POST HOC sensitivity, not part of the registered analysis",
+  "suspectRows": {
+   "GB:LSE GVMH": "price alternates 0.006 / 0.6 GBp (x100) on at most 254 shares of volume a day",
+   "GB:LSE PDL": "price steps from 2.3 to 0.023 GBp (x100) on 2026-11-02, zero volume after",
+   "US:NASDAQ NUWE": "vendor reports a 1:9 reverse split on 2026-10-27 but the entry close is not adjusted"
+  },
+  "runs": [
+   {
+    "end": "2026-11-20",
+    "rows": "as registered",
+    "nBuy": 427,
+    "nSell": 487,
+    "buyPct": -2.2812568809910503,
+    "sellPct": 6.6105639570244445,
+    "spreadPp": -8.891820838015494,
+    "ci95Pp": [
+     -49.69408919243127,
+     12.854543980979201
+    ],
+    "venuesPositive": 11
+   },
+   {
+    "end": "2026-11-20",
+    "rows": "without GVMH",
+    "nBuy": 427,
+    "nSell": 486,
+    "buyPct": -2.2812568809910503,
+    "sellPct": -13.05930119596381,
+    "spreadPp": 10.778044314972758,
+    "ci95Pp": [
+     7.950056096831585,
+     13.51103166450567
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-20",
+    "rows": "without GVMH, PDL, NUWE",
+    "nBuy": 427,
+    "nSell": 484,
+    "buyPct": -2.2812568809910503,
+    "sellPct": -13.098038828129141,
+    "spreadPp": 10.81678194713809,
+    "ci95Pp": [
+     8.061572278755852,
+     13.52006530515414
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "as registered",
+    "nBuy": 427,
+    "nSell": 487,
+    "buyPct": -0.4051803818125992,
+    "sellPct": 8.759237918379952,
+    "spreadPp": -9.164418300192551,
+    "ci95Pp": [
+     -49.99516279671546,
+     12.68223882011344
+    ],
+    "venuesPositive": 11
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "without GVMH",
+    "nBuy": 427,
+    "nSell": 486,
+    "buyPct": -0.4051803818125992,
+    "sellPct": -10.90719462577604,
+    "spreadPp": 10.50201424396344,
+    "ci95Pp": [
+     7.491709677781901,
+     13.403793310566456
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "without GVMH, PDL, NUWE",
+    "nBuy": 427,
+    "nSell": 484,
+    "buyPct": -0.4051803818125992,
+    "sellPct": -10.969821542146573,
+    "spreadPp": 10.564641160333972,
+    "ci95Pp": [
+     7.646234206478085,
+     13.45794963666307
+    ],
+    "venuesPositive": 12
+   }
+  ]
+ },
+ "knownDataErrors": "GVMH (GB:LSE SELL, x100 unit flips), PDL (GB:LSE SELL), NUWE (US:NASDAQ SELL, unadjusted 1:9 reverse split) are inside the registered figure; see postHocNotRegistered. Nothing was removed from the primary result."
+}
