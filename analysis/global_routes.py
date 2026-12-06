@@ -181,6 +181,18 @@ class _UnlistedInstrument(ValueError):
     """The official stored list of the exchange does not contain the ticker."""
 
 
+def _on_stored_list_but_excluded(provider, seed) -> bool:
+    """True when the stored list file holds the ticker although the reader's ordinary-equity filter drops it (clearer 400 text, same status)."""
+    reader = getattr(provider, "_read_payload", None)
+    try:
+        payload = reader(seed.country, seed.exchange) if callable(reader) else None
+    except Exception:
+        return False
+    rows = payload.get("instruments") if isinstance(payload, dict) else None
+    key = _ticker_alias_key(seed.ticker)
+    return any(isinstance(r, dict) and _ticker_alias_key(str(r.get("ticker") or "")) == key for r in rows or [])
+
+
 class _UnlistedHTTPError(HTTPException):
     """400 for an unlisted ticker; /risk answers "data not yet available" instead."""
 
@@ -243,9 +255,15 @@ def _seed(req: InstrumentRequest):
                     lei=_clean_lei(req.lei) or exact.lei,
                 )
             if authoritative:
-                membership_error = _UnlistedInstrument(
-                    f"{seed.ticker} is not listed in the official {seed.country}/{seed.exchange} universe"
-                )
+                if _on_stored_list_but_excluded(provider, seed):
+                    membership_error = _UnlistedInstrument(
+                        f"{seed.ticker} is on the stored {seed.country}/{seed.exchange} list but is not an ordinary operating-company equity "
+                        "(bond, fund, SPAC shell or structured product), so it is not in the official universe the agents analyse"
+                    )
+                else:
+                    membership_error = _UnlistedInstrument(
+                        f"{seed.ticker} is not listed in the official {seed.country}/{seed.exchange} universe"
+                    )
         except Exception:
             # A genuine provider outage may still use the sanitized legacy seed,
             # but a successful authoritative lookup that proves the ticker is
@@ -563,8 +581,8 @@ def global_recommendations(country: str, exchange: str, tier: Optional[str] = No
     if ranked[start:start + size]:
         ledger = AnalysisLedger(country, exchange)
         try:
-            for row in ledger.summaries(limit=100000):
-                names[str(row.get("ticker"))] = row.get("name")
+            # only the names of the page being returned; decoding every stored summary of the market per request raised the service memory peak
+            names = ledger.names(ranked[start:start + size])
         finally:
             ledger.close()
     rows = [{"ticker": t, "name": names.get(t), "investment": view[t]} for t in ranked[start:start + size]]

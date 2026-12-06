@@ -173,12 +173,13 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                 row = {**row, "_unit": str(unit_name)}
                 form = str(row.get("form") or "").upper()
                 fp = row.get("fp")
-                if form in {"10-K", "10-K/A", "20-F", "20-F/A"}:
+                if form in {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}:
                     # Foreign private issuers can file Form 20-F while still
                     # preparing the financial statements under US GAAP (for
                     # example PC, PASW and ODD on Nasdaq). Companyfacts already
                     # separates the US-GAAP namespace, so annual 20-F facts are
-                    # safe to consume here alongside domestic 10-K facts.
+                    # safe to consume here alongside domestic 10-K facts. Canadian issuers
+                    # filing Form 40-F with US-GAAP statements (CIGI, DSGX, EPRX, FSV) are read the same way.
                     if fp not in {None, "FY"}:
                         continue
                 elif form in {"10-12B", "10-12B/A", "10-12G", "10-12G/A"}:
