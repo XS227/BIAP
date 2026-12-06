@@ -94,6 +94,8 @@ def altman_signal(company: GlobalCompany, c: Optional[dict] = None) -> dict:
         severity = 1                                  # same guard as distress_agent (P1.8): structurally high liabilities
         reason += "; capital-intensive sector, so the distress zone is treated as elevated, not severe"
     approx = (company.raw_provider_fields or {}).get("retained_earnings_approximate")
+    if not approx and "approximate" in str(((company.raw_provider_fields or {}).get("oam_credit_extraction") or {}).get("retained_earnings_method") or ""):
+        approx = "approximate: issuer column combining retained earnings and other reserves"
     if approx:
         reason += f"; retained earnings is {approx}"
     return _signal("altman", name, available=True, severity=severity, value=z, band=zone,
