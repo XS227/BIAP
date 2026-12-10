@@ -66,3 +66,30 @@ test('Track record help uses the screen\'s exact labels and explains the spread,
   assert.match(text, /a SELL that did worse/);
   assert.match(text, /price indices/);
 });
+
+test('all generic module cards have individual English guides with explicit limitations', async () => {
+  const { MODULE_GUIDES, guideForModule } = await import('../src/lib/help-guides.ts');
+  const src = fs.readFileSync(new URL('../src/app/modules.tsx', import.meta.url), 'utf8');
+  const detail = fs.readFileSync(new URL('../src/app/module.tsx', import.meta.url), 'utf8');
+  const cards = [...src.matchAll(/\{ key: '([^']+)', title: '([^']+)'[^\n]*?\}/g)];
+  const generic = cards.filter(m => !m[0].includes('href:'));
+  assert.equal(cards.length, 28);
+  assert.equal(generic.length, 23);
+  assert.deepEqual(Object.keys(MODULE_GUIDES).sort(), generic.map(m => m[1]).sort());
+  for (const [, key, title] of generic) {
+    const g = guideForModule(key);
+    assert.equal(g.title, title);
+    assert.ok(g.does && g.sources.length && g.items.length >= 2);
+    assert.doesNotMatch(JSON.stringify(g), PERSIAN);
+    for (const it of g.items) assert.ok(it.label && it.meaning && it.read);
+    assert.ok(detail.includes(title), title);
+  }
+  assert.match(guideForModule('forecast').does, /not generated/);
+  assert.match(guideForModule('crm').does, /descriptive dataset summaries/);
+  assert.equal(guideForPath('/how-to').title, 'How to use BIAP Global');
+  const overlay = fs.readFileSync(new URL('../src/components/module-help-overlay.tsx', import.meta.url), 'utf8');
+  assert.match(overlay, /guideForModule\(params\.key\)/);
+  const more = fs.readFileSync(new URL('../src/app/more.tsx', import.meta.url), 'utf8');
+  assert.match(more, /About BIAP Global/);
+  assert.match(more, /How to use BIAP Global/);
+});
