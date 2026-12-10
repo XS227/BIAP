@@ -42,7 +42,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     does: 'Browse the companies listed on the selected exchange and see the latest ranked results of the market scan.',
     sources: [LISTS, PRICES, FILINGS],
     items: [
-      I('Global Top 10', 'The best-ranked companies across the covered markets.', 'Ranked by the stored scan score × confidence; the scan time is shown with each score.'),
+      I('Global Top 10', 'The best-ranked companies across the covered markets.', 'Ranked by the stored scan score × confidence; inspect scan time, evidence and market context. Cross-market rankings are exploratory, not proof of comparability.'),
       I('Kiasha stock selection', 'The ranked picks of the market you are in.', 'Open a stock to see why it is ranked there.'),
       I('Sorted by the stored scan score × confidence', 'How every ranked list is ordered.', 'The sort key is the scan result, not live prices.'),
       I('BUY / ACCUMULATE / HOLD / REDUCE / SELL', 'The investment tier from the official scan.', 'A research summary. ACCUMULATE is below the BUY threshold; it is a ranking, not a forecast.'),
@@ -52,7 +52,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   },
   '/kiasha': {
     title: 'Kiasha', advice: true,
-    does: 'Kiasha combines the independent scoring agents and the evidence check into a ranked list for the selected market.',
+    does: 'Kiasha combines six scoring agents with the evidence check. Fundamental assesses growth, profit and cash flow; Risk assesses leverage and historical market risk; Forecast assesses observed momentum and volume, not future prices; Comparison assesses relative valuation; Quality assesses profitability and cash conversion; Liquidity assesses tradability. Evidence checks source quality, dates, coverage and conflicts. The final score is a research ranking, not a probability of success.',
     sources: [LISTS, PRICES, FILINGS, 'The stored result of the last full market scan'],
     items: [
       I('ACTIVE MARKET', 'The market this scan belongs to.', 'Ranks are relative to the other companies in this market.'),
@@ -84,7 +84,7 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
   },
   '/stock/': {
     title: 'Stock page', advice: true,
-    does: 'Everything BIAP knows about one listed company: the decision, the evidence behind it, and two extra research cards, Risk and Performance.',
+    does: 'Shows the company decision, six scoring signals, source evidence, financial distress models and the separate Risk and Performance research cards when enabled. The six agents assess fundamentals, risk, observed momentum, relative valuation, earnings quality and liquidity. Votes are directional scores, not calibrated probabilities.',
     sources: [PRICES, FILINGS, LISTS, 'The stored scan snapshot for the official tier', 'Peer reference built from stored statements (sector and market)'],
     items: [
       I('official scan / Live analysis', '"official scan" with a time is the stored result of the last full market scan. "live" is computed now from current inputs.', 'The tier and score shown first are the official ones. A live number can differ until the next scan; neither changes the other.'),
@@ -160,14 +160,14 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       I('BUY mean', 'The average return of the BUY calls over the horizon.', 'A few extreme stocks can move an average; read it with the spread and the number of calls.'),
       I('SELL mean', 'The average return of the SELL calls over the same horizon.', 'In a falling market both means can be negative.'),
       I('BUY-SELL spread', 'BUY mean minus SELL mean. This is the main result.', 'Positive = BUY calls did better than SELL calls. Negative = the opposite. It can be positive while both means are negative.'),
-      I('95% interval', 'The range the spread most likely lies in.', 'If it includes zero, the data cannot tell the calls apart from chance.'),
+      I('95% interval', 'An uncertainty interval for the estimated spread under the reported statistical procedure.', 'If it includes zero, the estimated spread is not distinguishable from zero at the stated confidence level under that procedure.'),
       I('Venue-equal', 'Each of the 12 venues counts once.', 'No big exchange dominates; a small venue counts as much as a large one.'),
       I('Stock-weighted', 'All holdings pooled, dominated by the largest venues.', 'Closer to one big portfolio; mostly reflects the largest exchanges.'),
       I('Excess', "A stock's return minus the benchmark return over the same period.", 'Positive = it beat the benchmark.'),
       I('Benchmark', 'The market index used for comparison.', 'See Return basis: it is a price index, so it leaves out dividends.'),
       I('Hit', 'A BUY that beat the benchmark, or a SELL that did worse than it.', 'A hit means the call pointed the right way, not that money was made.'),
       I('Miss', 'The opposite of a hit.', 'Every call is counted, good or bad.'),
-      I('Hit rate', 'The share of calls that are hits.', 'About half is what chance gives. A high rate on few calls proves little.'),
+      I('Hit rate', 'The share of calls that are hits.', 'Compare with an appropriate baseline; a 50% chance baseline is not universal. A high rate on few calls proves little.'),
       I('frozen v1 cohort', 'The calls made under rule set v1, frozen on the day they were made.', 'They are never edited afterwards, and later rule versions are not mixed in.'),
       I('Stock returns include dividends; benchmarks are price indices', 'The return basis.', 'Stock returns look slightly better than the index because of dividends.'),
       I('Not matured yet', 'The horizon of these calls has not ended; results appear after the due date.', '1M, 3M, 6M and 12M fill in as time passes.'),
@@ -238,9 +238,19 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       I('Global API', 'The server address the app uses.', 'Normally nothing to change.'),
     ],
   },
+  '/how-to': {
+    title: 'How to use BIAP Global', advice: true,
+    does: 'A nine-step introduction to the research workflow, from selecting a market to using modules and a paper portfolio.',
+    sources: [LISTS, PRICES, FILINGS],
+    items: [
+      I('Choose a country and exchange', 'Sets the analysis context.', 'Check the exchange before comparing companies.'),
+      I('Run Kiasha with six scoring agents', 'Screens and ranks companies using the evidence gate.', 'No recommendation is a valid outcome.'),
+      I('Paper first; live execution remains off', 'Research portfolios do not execute trades.', 'No real funds or orders are sent.'),
+    ],
+  },
   '/more': {
     title: 'More', advice: true,
-    does: 'Everything else in the app: modules, audit, broker, track record, favorites, profile and the app version.',
+    does: 'Explains the purpose and boundaries of BIAP Global and opens the research tools, modules, audit, broker, track record and settings.',
     sources: ['The app and the server it connects to'],
     items: [
       I('BIAP Modules', 'Analysis tools such as KPI or SWOT.', 'Some need private company data.'),
@@ -264,6 +274,84 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
     ],
   },
 };
+
+
+// Dedicated help for all 23 generic module detail routes. The five other
+// module cards open Market, Kiasha, Portfolio or Credit Lab directly.
+const commonItems = [
+  I('Market price', 'Observed share price in its quoted currency.', 'Check the date, currency and evidence status.'),
+  I('Revenue growth', 'Change in reported revenue relative to the prior comparable period.', 'A missing value is not zero; check period comparability.'),
+  I('Net margin', 'Net income divided by revenue.', 'Negative means a loss; undefined when the denominator is unavailable.'),
+  I('Analysis evidence', 'Decision, coverage, provenance and missing fields.', 'A data-quality PASS is not proof of investment performance.'),
+];
+const privateItems = [
+  I('Rows / Columns', 'Dimensions of the connected dataset.', 'Check that the dataset covers the intended entities and periods.'),
+  I('Completeness', 'Share of cells populated in the dataset.', 'Completeness is not correctness; validate units and definitions.'),
+  I('Numeric summaries', 'Observed averages and ranges for numeric columns.', 'These are descriptive statistics, not a validated domain-specific model.'),
+];
+function publicGuide(title: string, does: string, items: HelpItem[] = commonItems): HelpGuide {
+  return { title, does, sources: [FILINGS, PRICES], items, advice: true };
+}
+function privateGuide(title: string, does: string, needs: string): HelpGuide {
+  return { title, does: does + ' The current connected-data workflow returns descriptive dataset summaries, not a finished specialized model.', sources: [needs, 'User-supplied dataset; public issuer baseline is separate'], items: privateItems, advice: false };
+}
+function hybridGuide(title: string, does: string, needs: string): HelpGuide {
+  return { title, does: does + ' The current implementation shows a public baseline and, if connected, descriptive private-data summaries.', sources: [FILINGS, PRICES, needs], items: [...commonItems, ...privateItems], advice: true };
+}
+const historyItems = [
+  I('1M / 3M / 6M return', 'Observed historical price returns over the named horizons.', 'Past performance is not a forecast.'),
+  I('Annualized volatility', 'Annualized variability of historical returns.', 'Higher variability is not a predicted loss.'),
+  I('Max drawdown', 'Largest observed peak-to-trough price decline.', 'Historical downside only.'),
+  I('30d avg volume', 'Mean daily trading volume over the recent 30-day window.', 'Check liquidity and units.'),
+];
+const reportItems = [...commonItems,
+  I('Market cap', 'Market value of outstanding shares.', 'Check currency and date.'),
+  I('P/E', 'Price relative to positive earnings per share.', 'Unavailable or non-comparable earnings should not be treated as cheap.'),
+  I('6M return', 'Observed six-month price return.', 'Not a future return.'),
+];
+export const MODULE_GUIDES: Record<string, HelpGuide> = {
+  eda: publicGuide('EDA Explorer', 'Explores observed historical market metrics and available issuer facts; descriptive exploration, not an unrestricted statistics environment.', historyItems),
+  sql: publicGuide('SQL / Data Query', 'Shows a query-ready issuer schema and available fields; arbitrary SQL execution is not provided on this screen.', [
+    I('Available public fields', 'Number of populated issuer fields.', 'Count does not certify accuracy.'),
+    I('Evidence sources', 'Number of attached source records.', 'Inspect provenance before reuse.'),
+    I('Agent signals', 'Number of agent signals returned.', 'Count does not imply a positive result.'),
+  ]),
+  anomaly: publicGuide('Anomaly Detection', 'Shows observed volatility, drawdown and momentum as exploratory warning inputs; not a trained anomaly classifier.', historyItems),
+  forecast: publicGuide('Statistical Forecast', 'Shows historical momentum and time-series readiness. A validated forward numerical forecast is not generated.', historyItems),
+  journey: privateGuide('Journey Map', 'Supports exploration of customer journey and friction inputs.', 'Customer events, journey stages, timestamps and identifiers'),
+  voc: privateGuide('VOC + Friction', 'Supports exploration of feedback and customer friction inputs.', 'Feedback, complaints, survey results and relevant dates'),
+  behavior: privateGuide('User Behavior', 'Supports exploration of usage, conversion and retention inputs.', 'Event logs, cohorts, funnel steps and timestamps'),
+  'kpi-extract': publicGuide('KPI Extraction', 'Extracts available financial and market indicators from the selected issuer.', reportItems),
+  dashboard: publicGuide('BI Dashboard', 'Displays an issuer-level overview of financial and market indicators.', reportItems),
+  governance: hybridGuide('KPI Governance', 'Provides a baseline for governance of indicators; owners and targets are not inferred.', 'Internal KPI definitions, owners, targets and thresholds'),
+  report: publicGuide('Analytical Report', 'Summarizes financial and market metrics with evidence and agent context.', reportItems),
+  'business-kpi': hybridGuide('Business KPI', 'Provides an issuer baseline and optional operating-data context.', 'Operating measures, targets and reporting periods'),
+  swot: publicGuide('SWOT + Competitors', 'Summarizes financial, risk and valuation signals as possible strengths and weaknesses; it does not automatically produce a complete competitor or market study.', [...commonItems,
+    I('Financial / Risk / Valuation signal', 'Agent reasoning from the shared issuer analysis.', 'Treat as research clues, not a complete SWOT.'),
+  ]),
+  'market-entry': hybridGuide('Market Entry', 'Provides a company baseline for market-entry research; does not determine market size or entry feasibility.', 'Target geography, demand, competitors and costs'),
+  crm: privateGuide('CRM + Pipeline', 'Supports review of lead and sales-pipeline inputs; no validated lead-scoring model is claimed.', 'CRM exports, lead stages, deal values and dates'),
+  campaign: hybridGuide('Campaign Analysis', 'Provides public context plus descriptive campaign data when supplied; no attribution model is claimed.', 'Spend, impressions, clicks, conversions and revenue'),
+  pricing: privateGuide('Smart Pricing', 'Supports examination of product price, cost and volume data; does not automatically optimize prices.', 'Product identifiers, selling prices, unit costs and volume'),
+  plan: hybridGuide('Business Plan', 'Provides financial context for a plan; does not generate a validated forecast or full business plan.', 'Explicit assumptions, market inputs and costs'),
+  'executive-report': publicGuide('Executive Report', 'Summarizes public financial and market KPIs with source and decision context.', reportItems),
+  'financial-model': publicGuide('Financial Model', 'Shows normalized financial statements as a historical baseline, not a completed DCF.', [
+    I('Revenue / Net income', 'Reported top-line income and profit or loss.', 'Check currency and financial period.'),
+    I('Free cash flow', 'Cash flow after capital expenditure, when inputs exist.', 'Negative may reflect investment or operating weakness.'),
+    I('Equity / Debt', 'Reported equity and available debt measure.', 'Debt is not total liabilities; inspect scope.'),
+    I('Net margin', 'Net income divided by revenue.', 'Missing inputs stay unavailable.'),
+  ]),
+  scenario: publicGuide('Scenario Analysis', 'Shows observed sensitivity inputs; no future downside/base/upside values are generated without explicit assumptions.', [
+    I('Observed volatility / Observed max drawdown', 'Historical variability and downside.', 'Neither is a forward scenario.'),
+    I('Current net margin / Revenue growth', 'Reported profitability and growth.', 'Check statement period and assumptions.'),
+  ]),
+  unit: privateGuide('Unit Economics', 'Supports exploration of unit-level costs and revenues; CAC and LTV are not computed by the generic summary.', 'Customer acquisition cost, cohort revenue, retention and variable costs'),
+  mbr: hybridGuide('Monthly Business Review', 'Provides a public baseline and private descriptive data for a monthly review, not a full monthly variance model.', 'Monthly actuals, targets, costs and operational measures'),
+};
+
+export function guideForModule(key: string): HelpGuide {
+  return MODULE_GUIDES[key] ?? HELP_GUIDES['/module'];
+}
 
 export const MODULE_FALLBACK: HelpGuide = {
   title: 'BIAP Global guide', advice: true,

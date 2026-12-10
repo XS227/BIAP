@@ -31,6 +31,7 @@ const PRIVATE_REQUIRED = new Set(['journey', 'voc', 'behavior', 'crm', 'pricing'
 const PRIVATE_PREFERRED = new Set(['campaign', 'business-kpi', 'governance', 'market-entry', 'plan', 'mbr']);
 
 function number(value: unknown): number | null {
+  if (value == null || typeof value === 'boolean' || (typeof value === 'string' && !value.trim())) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -77,7 +78,7 @@ function evidenceBullets(analysis: GlobalAnalysis): string[] {
     `Market: ${analysis.country || c?.country || '—'} • ${analysis.exchange || c?.exchange || '—'} • ${analysis.currency || c?.currency || '—'}`,
   ];
   const p = providers(c);
-  if (p.length) items.push(`Verified providers: ${p.join(', ')}`);
+  if (p.length) items.push(`Reported providers: ${p.join(', ')}`);
   if (analysis.evidence?.missing_critical?.length) items.push(`Missing critical evidence: ${analysis.evidence.missing_critical.join(', ')}`);
   return items;
 }

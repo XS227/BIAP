@@ -2,22 +2,8 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 
-import { NOT_ADVICE, NO_INVENTED_NUMBERS, guideForPath } from '@/lib/help-guides';
+import { NOT_ADVICE, NO_INVENTED_NUMBERS, guideForPath, guideForModule } from '@/lib/help-guides';
 import { BottomTabInset, Brand, Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-
-const MODULE_NAMES: Record<string, string> = {
-  financial: 'Financial Model',
-  kpi: 'KPI Analysis',
-  swot: 'SWOT',
-  pricing: 'Pricing',
-  unitEconomics: 'Unit Economics',
-  forecasting: 'Forecasting',
-  anomalies: 'Anomaly Detection',
-  query: 'Data Query',
-  journey: 'Customer Journey',
-  crm: 'CRM',
-  bizdev: 'Business Development',
-};
 
 export function ModuleHelpOverlay() {
   const pathname = usePathname();
@@ -26,9 +12,7 @@ export function ModuleHelpOverlay() {
   const colors = Colors[scheme];
   const [visible, setVisible] = useState(false);
   const guide = useMemo(() => {
-    const g = guideForPath(pathname);
-    const name = pathname === '/module' && typeof params.key === 'string' ? MODULE_NAMES[params.key] : undefined;
-    return name ? { ...g, title: name } : g;
+    return pathname === '/module' && typeof params.key === 'string' ? guideForModule(params.key) : guideForPath(pathname);
   }, [pathname, params.key]);
 
   return (
