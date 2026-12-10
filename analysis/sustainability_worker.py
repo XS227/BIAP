@@ -64,10 +64,10 @@ def jobs_for(out,companies,screens):
         r=json.loads(f.read_text()) if f.exists() else base(c,s)
         if r.get("approved"):continue
         fields=retrieve(s,out,top=3)
-        missing=[k for k in DEFS if (get_field(r,k) or {}).get("state") not in ("PRESENT","ABSENT") and fields.get(k)]
+        missing=sorted(k for k in DEFS if (get_field(r,k) or {}).get("state") not in ("PRESENT","ABSENT") and fields.get(k))
         if not r["eca"]["claims"][0].get("topic"):
             missing=[k for k in missing if k.startswith("mia.") or k in ("eca.assurance_scope","eca.assurance_level")]
-        fp=hashlib.sha256(json.dumps({"missing":missing,"docs":[d["sha256"] for d in s["docs"]]},sort_keys=True).encode()).hexdigest()
+        fp=hashlib.sha256(json.dumps({"missing":missing,"docs":sorted({d["sha256"] for d in s["docs"]})},sort_keys=True).encode()).hexdigest()
         dest=out/"worker-proposals"/slug(c["id"])/(fp+".json")
         if not missing or dest.exists():continue
         priority=(int(r["pta"].get("comparability",{}).get("value") is True),max(d["pages"] for d in s["docs"]),len(missing))
