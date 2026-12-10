@@ -1,11 +1,11 @@
 {
-  "version": "0.3.27",
-  "versionCode": 30,
-  "releasedAt": "2026-12-05",
+  "version": "0.3.28",
+  "versionCode": 31,
+  "releasedAt": "2026-12-10",
   "changes": [
-    "Each screen has a \"?\" guide in English and Persian, including the Risk and Performance cards and the live / official scan labels",
-    "Lists and the stock screen show one language only, the one you selected",
-    "The stock screen says which numbers are live and which come from the official scan",
-    "AI Company Analysis is hidden until the server supports it"
+    "Dedicated English help for all 28 module cards, including specialist screens",
+    "About BIAP Global and a nine-step guide in More",
+    "Clearer explanations of the six scoring agents, evidence and research limitations",
+    "Missing financial inputs are displayed as unavailable rather than zero"
   ]
 }
