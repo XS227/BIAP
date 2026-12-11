@@ -89,14 +89,18 @@ def propose(job,out):
     with tempfile.TemporaryDirectory(prefix="biap-extract-") as cwd:
         cmd=["/home/ubuntu/.local/bin/claude","-p","--model","sonnet","--tools","","--strict-mcp-config",
              "--mcp-config",'{"mcpServers":{}}',"--setting-sources","","--disable-slash-commands",
-             "--no-session-persistence","--output-format","json","--system-prompt",SYSTEM,"--max-budget-usd","0.30"]
+             "--no-session-persistence","--output-format","json","--system-prompt",SYSTEM,"--max-budget-usd","0.30","--json-schema","{\"type\":\"object\",\"properties\":{\"proposals\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"field\":{\"type\":\"string\"},\"value\":{\"anyOf\":[{\"type\":\"boolean\"},{\"type\":\"number\"},{\"type\":\"string\"}]},\"state\":{\"type\":\"string\",\"enum\":[\"PRESENT\",\"ABSENT\"]},\"evidence_id\":{\"type\":\"string\"},\"quote\":{\"type\":\"string\"},\"note\":{\"type\":\"string\"}},\"required\":[\"field\",\"value\",\"state\",\"evidence_id\",\"quote\",\"note\"],\"additionalProperties\":false}}},\"required\":[\"proposals\"],\"additionalProperties\":false}"]
         result=subprocess.run(cmd,input=json.dumps(context,ensure_ascii=False),text=True,capture_output=True,timeout=240,cwd=cwd,env=env)
     if result.returncode:raise RuntimeError("Claude CLI exited "+str(result.returncode))
     wrapper=json.loads(result.stdout)
     if wrapper.get("is_error"):raise RuntimeError("Claude reported error or usage limit")
-    raw=wrapper.get("result","").strip()
-    if raw.startswith(chr(96)*3):raw=re.sub(r"^"+chr(96)*3+r"(?:json)?\s*|\s*"+chr(96)*3+r"$","",raw)
-    obj=json.loads(raw)
+    obj=wrapper.get("structured_output")
+    if isinstance(obj,str):obj=json.loads(obj)
+    if obj is None:
+        raw=wrapper.get("result","").strip()
+        if raw.startswith(chr(96)*3):raw=re.sub(r"^"+chr(96)*3+r"(?:json)?\s*|\s*"+chr(96)*3+r"$","",raw)
+        obj=json.loads(raw)
+    if not isinstance(obj,dict):raise ValueError("invalid structured object")
     if not isinstance(obj.get("proposals"),list):raise ValueError("invalid proposals")
     accepted=[];rejected=0;seen=set();docs={d["sha256"] for d in s["docs"]}
     for item in obj["proposals"]:
