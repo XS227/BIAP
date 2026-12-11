@@ -27,6 +27,7 @@ os.environ.setdefault("DECISION_MODE", "investment")
 from global_markets import decision_overlay as ov                       # noqa: E402
 from global_markets.analysis_ledger import AnalysisLedger, ledger_path   # noqa: E402
 from global_markets.source_cache import data_root                        # noqa: E402
+import decision_components as dc                                         # noqa: E402
 
 MARKETS = [
     ("US", "NASDAQ", "^IXIC"), ("US", "NYSE", "^NYA"), ("GB", "LSE", "^FTSE"), ("IT", "EURONEXT_MILAN", "FTSEMIB.MI"),
@@ -99,6 +100,7 @@ def build(snapshot_date: str, refresh_log: str | None = None) -> dict:
             stage1 = ledger.get_meta("stage1_synced_at")
             names = {r.get("ticker"): r.get("name") for r in ledger.summaries(limit=100000)}
             quotes = ledger.quotes()
+            comps = dc.components_from_results(ledger.full_results())
         finally:
             ledger.close()
         counts = {t: 0 for t in ov.TIERS}
@@ -119,7 +121,8 @@ def build(snapshot_date: str, refresh_log: str | None = None) -> dict:
                 rows.append({
                     "ticker": ticker, "name": names.get(ticker), "country": country, "exchange": exchange,
                     "mic": quote.get("mic"), "market": f"{country}:{exchange}", "side": side, "tier": item["tier"],
-                    "score": item["score"], "confidence": item["confidence"], "rank": item["rank"],
+                    "score": item["score"], "confidence": item["confidence"], "rank": item["rank"], "label": item.get("label"),
+                    "components": comps.get(f"{country}:{exchange}:{ticker}"),
                     "evidenceStatus": eff, "evidenceStatusStored": status,
                     "ledgerPrice": quote.get("price"), "ledgerPriceDate": qdate or (stage1 or "")[:10] or None,
                     "ledgerPriceProvider": quote.get("provider"), "currency": meta.get("currency"),
