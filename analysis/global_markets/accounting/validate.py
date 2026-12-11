@@ -1,0 +1,108 @@
+"""Validation of one extracted invoice. Returns issues; never repairs or invents a value. status: ok | needs_review | blocked."""
+from __future__ import annotations
+
+import re
+from decimal import Decimal
+from typing import Any, Mapping, Optional
+
+from .money import D, q, s
+
+# Standard VAT rates (percent) by supplier country. Sample reference data: the tenant's own VAT-code table is authoritative.
+VAT_RATES = {"NO": {25, 15, 12, 0}, "SE": {25, 12, 6, 0}, "DK": {25, 0}, "DE": {19, 7, 0}, "FI": {25.5, 14, 10, 0}, "GB": {20, 5, 0}}
+REQUIRED = ("invoiceId", "issueDate", "currency", "supplier.name", "totals.gross")
+TOL = Decimal("0.02")
+
+
+def _get(d, path):
+    for p in path.split("."):
+        d = d.get(p) if isinstance(d, dict) else None
+        if d is None:
+            return None
+    return d
+
+
+def issue(severity: str, code: str, message: str, field: Optional[str] = None) -> dict:
+    return {"severity": severity, "code": code, "field": field, "message": message}
+
+
+def no_org_valid(org: str) -> bool:
+    """Norwegian organisation number: 9 digits, modulus-11 check digit (weights 3,2,7,6,5,4,3,2)."""
+    if not re.fullmatch(r"\d{9}", org or ""):
+        return False
+    total = sum(int(c) * w for c, w in zip(org[:8], (3, 2, 7, 6, 5, 4, 3, 2)))
+    rem = 11 - total % 11
+    check = 0 if rem == 11 else rem
+    return check != 10 and check == int(org[8])
+
+
+def validate(inv: Mapping[str, Any], *, differences: list, known: Optional[Mapping[str, Any]] = None, periods: Optional[Mapping[str, str]] = None,
+             accounts: Optional[Mapping[str, Any]] = None, vat_codes: Optional[Mapping[str, Any]] = None) -> dict:
+    """known: {'duplicates': [doc ids], 'supplierNames': [names seen for this org]}; periods: {'2026-11': 'closed'}; accounts/vat_codes: the tenant chart."""
+    known, periods = known or {}, periods or {}
+    out: list[dict] = []
+    for f in REQUIRED:
+        if _get(inv, f) in (None, ""):
+            out.append(issue("error", "missing_field", f"{f} is missing in the document; it was not guessed", f))
+    for d in differences:
+        out.append(issue("warn", "source_mismatch", f"{d['field']}: {d['kept']['source']} says {d['kept']['value']}, {d['other']['source']} says "
+                         f"{d['other']['value']} (the {d['kept']['source']} value is used)", d["field"]))
+    net, vat, gross = (D(_get(inv, "totals.net")), D(_get(inv, "totals.vat")), D(_get(inv, "totals.gross")))
+    lines = inv.get("lines") or []
+    if lines:
+        nets = [D(ln.get("net")) for ln in lines]
+        if any(n is None for n in nets):
+            out.append(issue("warn", "line_without_amount", "a line has no net amount", "lines"))
+        elif net is not None and abs(sum(nets) - net) > TOL:
+            out.append(issue("error", "lines_vs_net", f"lines sum to {s(sum(nets))} but the document net is {s(net)}", "totals.net"))
+    elif net is not None:
+        out.append(issue("warn", "no_lines", "no line items were read (text/QR sources carry totals only); account choice needs the user", "lines"))
+    if None not in (net, vat, gross) and abs(net + vat - gross) > TOL:
+        out.append(issue("error", "net_plus_vat_vs_gross", f"net {s(net)} + VAT {s(vat)} = {s(net + vat)} but gross is {s(gross)}", "totals.gross"))
+    for b in inv.get("vatBreakdown") or []:
+        t, v, r = D(b.get("taxable")), D(b.get("vat")), D(b.get("rate"))
+        if None not in (t, v, r) and abs(q(t * r / 100) - v) > TOL:
+            out.append(issue("error", "vat_vs_rate", f"VAT {s(v)} on {s(t)} is not {r}% (expected {s(t * r / 100)})", "vatBreakdown"))
+    if inv.get("vatBreakdown") and vat is not None:
+        tot = sum((D(b.get("vat")) or Decimal(0)) for b in inv["vatBreakdown"])
+        if abs(tot - vat) > TOL:
+            out.append(issue("error", "vat_breakdown_vs_total", f"VAT breakdown sums to {s(tot)} but the total VAT is {s(vat)}", "totals.vat"))
+    country = (_get(inv, "supplier.country") or "").upper() or None
+    rates = VAT_RATES.get(country or "")
+    for b in inv.get("vatBreakdown") or []:
+        r = D(b.get("rate"))
+        if r is None:
+            continue
+        if rates is None:
+            out.append(issue("info", "vat_rules_unknown_country", f"no standard-rate table for supplier country {country or 'unknown'}; VAT rate {r}% not checked", "vatBreakdown"))
+        elif float(r) not in rates:
+            out.append(issue("warn", "vat_rate_unusual", f"{r}% is not a standard {country} VAT rate ({sorted(rates)})", "vatBreakdown"))
+        if vat_codes is not None and str(int(r) if r == int(r) else r) not in {str(c.get("rate")) for c in vat_codes.values()}:
+            out.append(issue("warn", "vat_code_missing", f"the tenant has no VAT code for {r}%", "vatBreakdown"))
+    org = _get(inv, "supplier.orgNumber")
+    if org is None:
+        out.append(issue("warn", "supplier_unverified", "no organisation number: supplier identity cannot be verified", "supplier.orgNumber"))
+    elif country in (None, "NO") and not no_org_valid(org):
+        out.append(issue("error" if country == "NO" else "warn", "org_number_invalid", f"{org} fails the Norwegian modulus-11 check", "supplier.orgNumber"))
+    vat_no = _get(inv, "supplier.vatNumber")
+    if org and vat_no and re.fullmatch(r"NO\d{9}MVA", vat_no.replace(" ", "")) and org not in vat_no:
+        out.append(issue("error", "vat_number_mismatch", f"VAT number {vat_no} does not contain organisation number {org}", "supplier.vatNumber"))
+    names = {re.sub(r"[^a-z0-9]", "", n.lower()) for n in known.get("supplierNames", [])}
+    nm = _get(inv, "supplier.name")
+    if nm and names and re.sub(r"[^a-z0-9]", "", nm.lower()) not in names:
+        out.append(issue("warn", "supplier_name_changed", f"this organisation number was earlier booked under a different name ({sorted(known['supplierNames'])})", "supplier.name"))
+    if known.get("duplicates"):
+        out.append(issue("error", "duplicate", f"same supplier and invoice number (or identical content) already registered: {known['duplicates']}", "invoiceId"))
+    if known.get("possibleDuplicates"):
+        out.append(issue("warn", "possible_duplicate", f"same supplier, date and gross amount as {known['possibleDuplicates']}", "invoiceId"))
+    date = _get(inv, "issueDate")
+    if date and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        st = periods.get(date[:7])
+        if st == "closed":
+            out.append(issue("error", "period_closed", f"accounting period {date[:7]} is closed", "issueDate"))
+    elif date:
+        out.append(issue("error", "date_format", f"issue date '{date}' is not YYYY-MM-DD", "issueDate"))
+    due, issued = _get(inv, "dueDate"), date
+    if due and issued and re.fullmatch(r"\d{4}-\d{2}-\d{2}", due) and due < issued:
+        out.append(issue("warn", "due_before_issue", "due date is before the issue date", "dueDate"))
+    status = "blocked" if any(i["severity"] == "error" for i in out) else "needs_review" if any(i["severity"] == "warn" for i in out) else "ok"
+    return {"status": status, "issues": out}

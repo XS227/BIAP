@@ -1,0 +1,142 @@
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import AccountingScanner from '@/components/accounting-scanner';
+import { accountingStatus, approveEntry, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
+import { approveBlockers, entryStatusLabel, sortIssues, STATUS_LABEL, totals } from '@/lib/accounting-format';
+
+type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
+const TONE: Record<string, string> = { ok: Brand.positive, needs_review: Brand.warning, blocked: Brand.negative, error: Brand.negative, warn: Brand.warning, info: '#64748b' };
+
+/** Accounting & ERP agent (More). Phase 1: scan/upload -> extraction and validation -> journal proposal -> YOUR approval -> BIAP ledger. Nothing is posted or paid. */
+export default function AccountingScreen() {
+  const colors = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
+  const [view, setView] = useState<View_>('home');
+  const [rows, setRows] = useState<DocRow[]>([]);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [chart, setChart] = useState<Record<string, { name: string }>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [payloads, setPayloads] = useState<string[]>([]);
+  const [manual, setManual] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [chat, setChat] = useState<{ q: string; a: Advice }[]>([]);
+  const [audit, setAudit] = useState<{ verified: boolean; log: any[] } | null>(null);
+  const [status, setStatus] = useState<any>(null);
+
+  const refresh = useCallback(async () => {
+    try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setMsg(''); }
+    catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load the accounting module.'); }
+  }, []);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed.'); } finally { setBusy(false); } };
+  const open = (d: Doc) => { setDoc(d); setView('review'); };
+
+  const pick = () => run(async () => {
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'text/xml', 'application/xml', 'image/*'], copyToCacheDirectory: true });
+    if (r.canceled || !r.assets?.[0]) return;
+    const a = r.assets[0];
+    const b64 = await FileSystem.readAsStringAsync(a.uri, { encoding: FileSystem.EncodingType.Base64 });
+    open(await uploadDocument(a.name || 'document', b64, payloads));
+    setPayloads([]); void refresh();
+  });
+  const sendScanned = () => run(async () => { open(await uploadDocument('scan', null, payloads)); setPayloads([]); void refresh(); });
+  const reload = async (id: string) => setDoc(await getDocument(id));
+
+  const entry: Entry | undefined = doc?.entries.find((e) => e.status !== 'rejected');
+  const setLineAccount = (i: number, account: string) => entry && run(async () => { const lines = entry.lines.map((l, k) => k === i ? { ...l, account, reasoning: `${l.reasoning} | account ${account} chosen by you` } : l); await editEntry(entry.id, lines); await reload(doc!.id); });
+
+  const Btn = ({ label, onPress, tone = Brand.primary, disabled = false }: { label: string; onPress: () => void; tone?: string; disabled?: boolean }) =>
+    <Pressable disabled={disabled || busy} onPress={onPress} style={[styles.btn, { backgroundColor: disabled ? '#94a3b8' : tone }]}><Text style={styles.btnText}>{label}</Text></Pressable>;
+  const Card = ({ children }: { children: React.ReactNode }) => <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{children}</View>;
+  const T = ({ s, children, c }: { s?: object; children: React.ReactNode; c?: string }) => <Text style={[{ color: c || colors.text, fontFamily: Fonts.sans, fontSize: 12 }, s]}>{children}</Text>;
+
+  return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView contentContainerStyle={styles.content}><View style={styles.max}>
+    <View style={styles.header}>
+      <Pressable onPress={() => (view === 'home' ? router.back() : setView('home'))} style={[styles.back, { backgroundColor: colors.backgroundElement }]}><T>← {view === 'home' ? 'Back' : 'Accounting'}</T></Pressable>
+      <T s={styles.title}>Accounting & ERP Agent</T>
+      <T c={colors.textSecondary} s={{ fontSize: 10.5 }}>Phase 1 · drafts only. BIAP never posts, pays or sends anything without your approval. Your documents are processed in memory and only extracted data is kept.</T>
+    </View>
+    {msg ? <View style={[styles.note, { borderColor: Brand.warning }]}><T>{msg}</T></View> : null}
+    {busy ? <ActivityIndicator style={{ marginVertical: 8 }} /> : null}
+
+    {view === 'home' && <>
+      <Card><T s={styles.h}>Add a document</T>
+        <Btn label="Upload invoice (PDF, image, EHF/Peppol XML)" onPress={pick} />
+        <Btn label="Scan QR code / barcode" tone="#7c3aed" onPress={() => { setScanning(true); setView('scan'); }} />
+        <T c={colors.textSecondary} s={{ fontSize: 10 }}>Structured e-invoices (XML) are read first; QR codes and printed text are compared with them and differences are flagged. {status && !status.ocrAvailable ? 'Image text recognition (OCR) is not available on this server yet.' : ''}</T></Card>
+      <T s={styles.h}>Documents</T>
+      {rows.length === 0 ? <Card><T c={colors.textSecondary}>No documents yet.</T></Card> : rows.map((r) =>
+        <Pressable key={r.id} onPress={() => run(async () => open(await getDocument(r.id)))}><Card>
+          <View style={styles.rowBetween}><T s={styles.bold}>{r.supplier || 'Unknown supplier'}</T><T c={TONE[r.status]} s={styles.bold}>{STATUS_LABEL[r.status] || r.status}</T></View>
+          <T c={colors.textSecondary}>{r.invoiceId || 'no invoice number'} · {r.issueDate || 'no date'} · {r.gross ? `${r.gross} ${r.currency || ''}` : 'no amount'}</T></Card></Pressable>)}
+      <View style={styles.rowGap}><Btn label="Ask the advisor" tone="#0ea5e9" onPress={() => setView('advisor')} /><Btn label="Audit trail" tone="#64748b" onPress={() => run(async () => { setAudit(await getAudit()); setView('audit'); })} /></View>
+      <Card><T s={styles.h}>Connected accounting systems</T>
+        {(status?.providers || []).map((p: any) => <T key={p.provider} c={colors.textSecondary} s={{ fontSize: 10.5 }}>{p.provider}: {p.status}</T>)}
+        <T c={colors.textSecondary} s={{ fontSize: 10 }}>Only the sandbox (mock) provider exists in this release; no live provider is connected.</T></Card>
+    </>}
+
+    {view === 'scan' && <Card><T s={styles.h}>Scan or enter a code</T>
+      {scanning && Platform.OS !== 'web' ? <AccountingScanner onPayload={(p) => setPayloads((x) => (x.includes(p) ? x : [...x, p]))} onClose={() => setScanning(false)} /> : <Btn label="Open camera" onPress={() => setScanning(true)} disabled={Platform.OS === 'web'} />}
+      <T c={colors.textSecondary} s={{ fontSize: 10 }}>{Platform.OS === 'web' ? 'The camera scanner works in the app. On the web, paste the code text below.' : 'Or paste the code text:'}</T>
+      <TextInput value={manual} onChangeText={setManual} multiline placeholder="Paste QR / barcode text" placeholderTextColor="#94a3b8" style={[styles.input, { color: colors.text, borderColor: colors.backgroundSelected }]} />
+      <Btn label="Add pasted code" onPress={() => { if (manual.trim()) { setPayloads((x) => [...x, manual.trim()]); setManual(''); } }} tone="#64748b" />
+      {payloads.map((p, i) => <T key={i} c={colors.textSecondary} s={{ fontSize: 10 }}>Code {i + 1}: {p.slice(0, 60).replace(/\n/g, ' ')}…</T>)}
+      <Btn label={`Read ${payloads.length} code(s) only`} onPress={sendScanned} disabled={!payloads.length} />
+      <Btn label="Attach an invoice file as well…" onPress={pick} tone="#7c3aed" disabled={!payloads.length} /></Card>}
+
+    {view === 'review' && doc && <>
+      <Card><View style={styles.rowBetween}><T s={styles.h}>{doc.invoice.supplier?.name || 'Supplier unknown'}</T><T c={TONE[doc.status]} s={styles.bold}>{STATUS_LABEL[doc.status]}</T></View>
+        {doc.duplicateOfExisting ? <T c={Brand.warning}>This exact document was uploaded before; the existing record is shown.</T> : null}
+        {([['Invoice no', doc.invoice.invoiceId], ['Issue date', doc.invoice.issueDate], ['Due date', doc.invoice.dueDate], ['Currency', doc.invoice.currency], ['Org. number', doc.invoice.supplier?.orgNumber], ['Net', doc.invoice.totals?.net], ['VAT', doc.invoice.totals?.vat], ['Gross', doc.invoice.totals?.gross]] as [string, string | undefined][]).map(([k, v]) =>
+          <View key={k} style={styles.rowBetween}><T c={colors.textSecondary}>{k}</T><T s={styles.bold}>{v || '— (not found)'}</T></View>)}
+        <T c={colors.textSecondary} s={{ fontSize: 10 }}>Read from: {doc.sources.join(', ')}. Missing fields are shown as not found, never filled in.</T></Card>
+      {doc.differences.length ? <Card><T s={styles.h} c={Brand.warning}>Sources disagree</T>{doc.differences.map((d, i) => <T key={i}>{d.field}: {d.kept.source} “{d.kept.value}” vs {d.other.source} “{d.other.value}” (using {d.kept.source})</T>)}</Card> : null}
+      <Card><T s={styles.h}>Validation</T>{doc.validation.issues.length === 0 ? <T c={Brand.positive}>No problems found.</T> : sortIssues(doc.validation.issues).map((i, k) => <T key={k} c={TONE[i.severity]}>{i.severity.toUpperCase()}: {i.message}</T>)}</Card>
+      {entry ? <Card><View style={styles.rowBetween}><T s={styles.h}>Proposed journal entry</T><T c={colors.textSecondary}>{entry.period || 'no period'}</T></View>
+        <T c={entry.status === 'draft' ? Brand.warning : Brand.positive} s={styles.bold}>{entryStatusLabel(entry.status)}</T>
+        {entry.lines.map((l, i) => <View key={i} style={[styles.line, { borderColor: colors.backgroundSelected }]}>
+          <View style={styles.rowBetween}><T s={styles.bold}>{l.side === 'debit' ? 'Debit' : 'Credit'} · {l.account ? `${l.account} ${chart[l.account]?.name || ''}` : 'choose account'}</T><T s={styles.bold}>{l.amount}</T></View>
+          <T c={colors.textSecondary} s={{ fontSize: 10 }}>{l.vatCode ? `VAT code ${l.vatCode} · ` : ''}{l.reasoning}</T>
+          {!l.account && entry.status === 'draft' ? <ScrollView horizontal>{Object.entries(chart).filter(([, a]: any) => a.type === 'expense' || a.type === 'asset').map(([code, a]) => <Pressable key={code} onPress={() => setLineAccount(i, code)} style={styles.chip}><Text style={styles.chipText}>{code} {a.name}</Text></Pressable>)}</ScrollView> : null}
+        </View>)}
+        <View style={styles.rowBetween}><T s={styles.bold}>Debit {entry.debitTotal}</T><T s={styles.bold}>Credit {entry.creditTotal}</T></View>
+        {(() => { const t = totals(entry.lines); return <T c={t.balanced ? Brand.positive : Brand.negative}>{t.balanced ? 'Balanced' : 'Not balanced'}</T>; })()}
+        {entry.status === 'draft' ? (() => { const why = approveBlockers(entry, doc.status); return <>
+          {why.map((w, i) => <T key={i} c={Brand.warning}>• {w}</T>)}
+          <Btn label="Approve and save in BIAP ledger" tone={Brand.positive} disabled={why.length > 0} onPress={() => run(async () => { await approveEntry(entry.id, entry.version); await reload(doc.id); void refresh(); })} />
+          <Btn label="Reject draft" tone={Brand.negative} onPress={() => run(async () => { await rejectEntry(entry.id); await reload(doc.id); })} />
+          <T c={colors.textSecondary} s={{ fontSize: 10 }}>Approving saves the entry in BIAP’s own ledger only. Nothing is sent to an accounting system.</T></>; })() : null}
+        {entry.status === 'approved' ? <><Btn label="Send as DRAFT to sandbox provider" tone="#7c3aed" onPress={() => run(async () => { await submitDraft(entry.id, `${entry.id}-${Date.now()}`); await reload(doc.id); })} /><T c={colors.textSecondary} s={{ fontSize: 10 }}>Second approval: creates a draft in the mock provider only. No live provider is connected; nothing is posted or paid.</T></> : null}
+        {entry.external ? <T c={Brand.positive}>Draft {entry.external.draftId} created at {entry.external.provider}.</T> : null}
+      </Card> : <Card><T>{doc.status === 'blocked' ? 'No journal entry is proposed while the document has blocking errors.' : 'No entry.'}</T></Card>}
+    </>}
+
+    {view === 'advisor' && <>
+      <Card><T s={styles.h}>Accounting advisor</T><T c={colors.textSecondary} s={{ fontSize: 10 }}>Answers about your own documents and entries, with the rule it used. It says when it is unsure and never posts anything. Not professional advice.</T>
+        <TextInput value={question} onChangeText={setQuestion} placeholder="e.g. Can I deduct VAT on a client dinner?" placeholderTextColor="#94a3b8" style={[styles.input, { color: colors.text, borderColor: colors.backgroundSelected }]} />
+        <Btn label="Ask" disabled={question.trim().length < 2} onPress={() => run(async () => { const q = question.trim(); const a = await askAdvisor(q); setChat((c) => [{ q, a }, ...c]); setQuestion(''); })} /></Card>
+      {chat.map((c, i) => <Card key={i}><T s={styles.bold}>{c.q}</T><T>{c.a.answer}</T>
+        {c.a.citations.map((x, k) => <T key={k} c={Brand.primary} s={{ fontSize: 10.5 }}>{x.standard} — {x.ref}</T>)}
+        <T c={c.a.confidence === 'high' ? Brand.positive : Brand.warning} s={{ fontSize: 10.5 }}>Confidence: {c.a.confidence}</T></Card>)}
+    </>}
+
+    {view === 'audit' && audit && <Card><T s={styles.h}>Audit trail</T><T c={audit.verified ? Brand.positive : Brand.negative}>{audit.verified ? 'Hash chain verified' : 'Hash chain BROKEN'}</T>
+      {audit.log.slice().reverse().slice(0, 60).map((l) => <T key={l.seq} c={colors.textSecondary} s={{ fontSize: 10 }}>{l.ts.slice(0, 19)} · {l.action} · {l.subject}</T>)}</Card>}
+  </View></ScrollView></SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 }, content: { paddingHorizontal: Spacing.three, paddingBottom: BottomTabInset + Spacing.four }, max: { maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center', gap: 10 },
+  header: { paddingTop: Spacing.three, gap: 6 }, back: { alignSelf: 'flex-start', borderRadius: Radius.sm, paddingVertical: 6, paddingHorizontal: 12 }, title: { fontSize: 22, fontWeight: '900' },
+  card: { borderRadius: Radius.md, padding: Spacing.three, gap: 6 }, h: { fontSize: 14, fontWeight: '900' }, bold: { fontWeight: '800' }, note: { borderWidth: 1, borderRadius: Radius.md, padding: 10 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, rowGap: { flexDirection: 'row', gap: 8 }, line: { borderTopWidth: 1, paddingTop: 6, gap: 3 },
+  btn: { borderRadius: Radius.sm, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center', flexGrow: 1 }, btnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  input: { borderWidth: 1, borderRadius: Radius.sm, padding: 10, minHeight: 44, fontSize: 12 }, chip: { backgroundColor: '#e2e8f0', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 10, marginRight: 6 }, chipText: { fontSize: 10.5, color: '#0f172a', fontWeight: '700' },
+});

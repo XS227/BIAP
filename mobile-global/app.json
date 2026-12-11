@@ -35,6 +35,7 @@
         }
       ],
       "expo-font",
+      ["expo-camera", { "cameraPermission": "BIAP uses the camera only to scan invoice QR codes and barcodes. Images are not stored." }],
       "expo-image",
       "expo-sharing",
       "expo-status-bar",
