@@ -1,0 +1,208 @@
+{
+  "schema": "biap-offline-evidence-supplement/1",
+  "company": "BASF SE",
+  "id": "ISIN:DE000BASF111",
+  "fiscal_year": 2024,
+  "created": "2026-12-10",
+  "status": "PRELIMINARY_SOURCE_REVIEW_NOT_APPROVED",
+  "source_urls": {
+    "dma": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/double-materiality-assessment.html",
+    "governance": "https://report.basf.com/2024/en/combined-managements-report/corporate-governance/corporate-governance-report/handling-of-sustainability-topics.html",
+    "comp": "https://report.basf.com/2024/en/combined-managements-report/corporate-governance/corporate-governance-report/compensation-of-board-members.html",
+    "lti": "https://report.basf.com/2024/en/financial-statements/notes/share-price-based-compensation-program.html",
+    "targets": "https://report.basf.com/2024/en/combined-managements-report/fundamentals-of-the-group/strategy/our-targets.html",
+    "E1": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/environment/e1-climate-change.html",
+    "E2": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/environment/e2-pollution-prevention.html",
+    "E3": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/environment/e3-water.html",
+    "E4": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/environment/e4-biodiversity-and-ecosystems.html",
+    "E5": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/environment/e5-resource-use-and-circular-economy.html",
+    "S1": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/social/s1-own-workforce.html",
+    "S2": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/social/s2-workers-in-the-value-chain.html",
+    "S3": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/social/s3-affected-communities.html",
+    "G1": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/governance/g1-business-conduct.html",
+    "index": "https://report.basf.com/2024/en/combined-managements-report/consolidated-sustainability-statement/esrs-index.html"
+  },
+  "merge_policy": "Do not overwrite existing verified sources. Fetch/hash official HTML and reconcile page/section before importing into VPS review gate. No scoring.",
+  "mia_supplement": {
+    "material_topics_total": {
+      "value": 9,
+      "state": "PRESENT",
+      "source": [
+        "dma",
+        "index"
+      ],
+      "locator": "FY2024 DMA results by topical standard; S4 explicitly immaterial; no entity-specific topics",
+      "unit": "ESRS topical standard, not individual IRO or subtopic",
+      "review": "Check common study coding unit before final acceptance"
+    },
+    "material_topics_with_quantified_target": {
+      "value": null,
+      "state": "UNKNOWN",
+      "strict_dedicated_target_lower_bound": 4,
+      "source": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5",
+        "S1",
+        "S2",
+        "S3",
+        "G1"
+      ],
+      "note": "E1/E3/E5/S1 clear dated quantitative targets; E2/E4/S2/S3 have cross-topic or partial targets. Exact aggregate depends on pre-registered dedicated vs shared target rule; do not encode 4 as exact."
+    },
+    "weight_in_variable_pay": {
+      "state": "PRESENT",
+      "value": 0.2702020202020202,
+      "source": [
+        "comp",
+        "lti"
+      ],
+      "locator": "GOV-3; Note 28 Strive! target achievement",
+      "basis": "Approximate ex ante target-plan weighting of aggregate STI+LTI, not realized payout; 25% STI, 41% LTI, two thirds of 25% STI nonfinancial weight, one third of LTI strategic weight. Multiplicative shareholder return can change realized influence.",
+      "review": "Confirm study defines weight as nominal target-plan weighting before importing."
+    },
+    "formal_budget_allocation_per_topic": {
+      "state": "UNKNOWN",
+      "value": null,
+      "source": [
+        "E1"
+      ],
+      "note": "Documented climate allocation exists, EUR300m scope 1 and EUR250m renewable energy 2025–28, within average EUR600m/yr green transformation. Cannot infer formal allocation for all material topics."
+    },
+    "dma_as_budgeting_input": {
+      "state": "UNKNOWN",
+      "value": null,
+      "source": [
+        "dma",
+        "governance",
+        "E1"
+      ],
+      "note": "DMA enters strategic considerations, sustainability criteria enter investment decisions, climate plan is included in financial planning. Explicit annual budgeting linkage not established."
+    },
+    "defined_deadline": {
+      "state": "PRESENT",
+      "value": true,
+      "source": [
+        "targets",
+        "E1"
+      ],
+      "note": "Verified for climate and other dated targets, not universal coverage; require common field coding interpretation."
+    },
+    "defined_baseline": {
+      "state": "PRESENT",
+      "value": true,
+      "source": [
+        "E1"
+      ],
+      "note": "2018 climate baseline explicit; not universal coverage."
+    }
+  },
+  "topic_target_map": [
+    {
+      "topic": "E1",
+      "state": "PRESENT",
+      "observation": "25% operational emissions reduction by 2030 vs 2018; target 16.4 MtCO2e",
+      "source": "E1"
+    },
+    {
+      "topic": "E2",
+      "state": "PARTIAL",
+      "observation": "No specific non-GHG air/water emissions reduction target; related process safety and other corporate targets",
+      "source": "E2"
+    },
+    {
+      "topic": "E3",
+      "state": "PRESENT",
+      "observation": "100% of specified water-stressed and Verbund production sites under sustainable water management by 2030; 65% in 2024",
+      "source": "E3"
+    },
+    {
+      "topic": "E4",
+      "state": "PARTIAL",
+      "observation": "No dedicated site/production biodiversity target; related certified palm sourcing and portfolio targets",
+      "source": "E4"
+    },
+    {
+      "topic": "E5",
+      "state": "PRESENT",
+      "observation": "EUR10bn Loop Solutions sales by 2030; EUR5.7bn in 2024",
+      "source": "E5"
+    },
+    {
+      "topic": "S1",
+      "state": "PRESENT",
+      "observation": "30% women in leadership by 2030; 29.3% in 2024; safety targets also reported",
+      "source": "S1"
+    },
+    {
+      "topic": "S2",
+      "state": "ABSENT_DEDICATED",
+      "observation": "No specific S2 target; broader supplier improvement target exists",
+      "source": "S2"
+    },
+    {
+      "topic": "S3",
+      "state": "ABSENT_DEDICATED",
+      "observation": "No specific target for material affected-community topics beyond related corporate goals",
+      "source": "S3"
+    },
+    {
+      "topic": "S4",
+      "state": "NOT_MATERIAL",
+      "observation": "Excluded from FY2024 DMA",
+      "source": "dma"
+    },
+    {
+      "topic": "G1",
+      "state": "ABSENT_DEDICATED",
+      "observation": "No specific target for material business-conduct topics; effectiveness tracked",
+      "source": "G1"
+    }
+  ],
+  "pta": {
+    "metric": "Target-relevant Scope 1 and market-based Scope 2 excluding sale of energy to third parties",
+    "unit": "MtCO2e",
+    "observations": [
+      {
+        "year": 2018,
+        "value": 21.877
+      },
+      {
+        "year": 2023,
+        "value": 16.975
+      },
+      {
+        "year": 2024,
+        "value": 16.993
+      }
+    ],
+    "target": {
+      "year": 2030,
+      "value": 16.4
+    },
+    "source": "E1",
+    "locator": "GHG emissions table, total target-relevant Scope 1 and Scope 2",
+    "notes": "2023 adjusted; nonconsecutive years. No additional annual values inferred."
+  },
+  "eca_supplement": {
+    "corrective_action": {
+      "state": "UNKNOWN",
+      "value": null,
+      "source": "E1",
+      "locator": "Transition plan",
+      "note": "Conditional consideration of temporary external offsetting if emission-reduction activities fall short. This is a documented contingency, not evidence that an action was triggered or followed up. Reported offsetting 0."
+    }
+  },
+  "final_gate": {
+    "approved": false,
+    "remaining": [
+      "explicit annual DMA budgeting link",
+      "exact target-coverage coding rule and count",
+      "formal per-topic budget breadth",
+      "claim-specific triggered corrective action",
+      "independent review and source archive verification"
+    ]
+  }
+}
