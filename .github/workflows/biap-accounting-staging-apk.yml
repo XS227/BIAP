@@ -4,10 +4,6 @@ name: BIAP Accounting staging test APK
 
 on:
   workflow_dispatch:
-  # ONE-TIME build trigger; removed right after the run starts.
-  push:
-    branches: [feat/accounting-agent-141-20261211]
-    paths: ['.github/workflows/biap-accounting-staging-apk.yml']
 
 concurrency:
   group: biap-accounting-staging-apk
