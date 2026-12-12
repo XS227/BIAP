@@ -15,6 +15,9 @@ sys.path.insert(0, str(ROOT / "analysis"))
 from global_markets.accounting.coa import SAMPLE_CHART  # noqa: E402
 from global_markets.accounting.validate import VAT_RATES  # noqa: E402
 
+OWNER_ACC = "Owner check: OK / change to ___"
+OWNER_CODE = "Owner check (VAT code): OK / change to ___"
+OWNER_ACC2 = "Owner check (booked account): OK / change to ___"
 HEAD = PatternFill("solid", fgColor="1F3A5F")
 INPUT = PatternFill("solid", fgColor="FFF4CC")
 WARN = PatternFill("solid", fgColor="FDE2E2")
@@ -53,12 +56,12 @@ def build(path: Path) -> None:
         ("", False),
         ("Sheets", True),
         ("Chart of accounts: every account in the sample, the keywords that auto-classify an invoice line to it, and the role the system gives it.", False),
-        ("VAT codes: the tenant VAT-code table. The agent picks the code ONLY by matching the invoice's VAT rate to a code's rate (exact match).", False),
+        ("VAT codes: the tenant VAT-code table. The agent picks the code by rate + direction (input/output) [+ tax category if the table has one]; ambiguous cases go to a person.", False),
         ("VAT rates by country: the standard rates the validator accepts per supplier country (other rates give a warning, never a silent pass).", False),
         ("Posting rules: what a proposed journal entry looks like.", False),
         ("Review notes: points the developer noticed while exporting. These are UNVERIFIED observations from memory, not accounting advice; please confirm or reject.", False),
         ("", False),
-        ("Yellow cells are for you: confirm, or write the correct value. Return the file and the sample is replaced by your corrections.", True),
+        ("Yellow 'Owner check' cells are for the owner: write OK or 'change to ___' for EVERY account number and VAT code. The developer has not changed any number or code; they are exactly what the code contains.", True),
         ("No real client data is in this file.", False),
     ]
     for text, bold in lines:
@@ -74,24 +77,23 @@ def build(path: Path) -> None:
     rows = []
     for code, a in sorted(acc.items()):
         rows.append([code, a["name"], a["type"], ", ".join(a.get("keywords", [])) or "(none: never chosen automatically)", role.get(code, "Expense (debited with the net amount)"),
-                     None, None, None])
-    ws2 = sheet(wb, "Chart of accounts", ["Account", "Name", "Type", "Auto-classification keywords (invoice line text contains)", "Role in the system",
-                                           "Accountant: OK?", "Correct account number", "Comment"], rows, [10, 44, 12, 52, 44, 14, 20, 40], (6, 7, 8))
-    dv = DataValidation(type="list", formula1='"OK,Change,Remove"', allow_blank=True)
-    ws2.add_data_validation(dv)
-    dv.add(f"F2:F{len(rows) + 1}")
+                     None, None])
+    sheet(wb, "Chart of accounts", ["Account", "Name", "Type", "Auto-classification keywords (whole words in the invoice line text)", "Role in the system",
+                                     OWNER_ACC, "Comment"], rows, [10, 44, 12, 52, 44, 30, 40], (6, 7))
 
     rows = []
     for code, v in vat.items():
-        rows.append([code, v["rate"], v["kind"], v.get("account"), acc[v["account"]]["name"] if v.get("account") in acc else "(no VAT posting)", v.get("note"), None, None, None])
-    ws3 = sheet(wb, "VAT codes", ["VAT code", "Rate %", "Kind", "Booked to account", "Account name", "Note", "Accountant: OK?", "Correct code / rate / account", "Comment"],
-                rows, [10, 9, 10, 16, 40, 16, 14, 34, 40], (7, 8, 9))
-    dv2 = DataValidation(type="list", formula1='"OK,Change,Remove"', allow_blank=True)
-    ws3.add_data_validation(dv2)
-    dv2.add(f"G2:G{len(rows) + 1}")
+        rows.append([code, v["rate"], v["kind"], v.get("category") or "(any)", v.get("account"),
+                     acc[v["account"]]["name"] if v.get("account") in acc else "(no VAT posting)", v.get("note"), None, None, None])
+    ws3 = sheet(wb, "VAT codes", ["VAT code", "Rate %", "Direction (input / output / none)", "E-invoice tax category (optional)", "Booked to account", "Account name", "Note",
+                                  OWNER_CODE, OWNER_ACC2, "Comment"], rows, [10, 9, 16, 16, 16, 40, 14, 30, 30, 40], (8, 9, 10))
+    ws3.auto_filter.ref = f"A1:J{len(rows) + 1}"
     ws3.append([])
+    ws3.append(["Selection rule in the agent: the VAT code is picked from this table by RATE + DIRECTION (a purchase invoice, also a credit note, is 'input'), and by tax category "
+                "when the table gives one. A 0% rate may use a 'none' code. If several codes fit, or none does, the line is left open and a person must choose before the entry can be approved."])
+    ws3.cell(ws3.max_row, 1).alignment = Alignment(wrap_text=False)
     ws3.append(["Missing from the sample (not modelled): codes for 0% input VAT with deduction right, import VAT, reverse charge (services/goods from abroad), "
-                "no-deduction purchases, adjustments. Please list the codes the tenant really uses."])
+                "no-deduction purchases, adjustments, output VAT. Please list the codes the tenant really uses."])
     ws3.cell(ws3.max_row, 1).fill = WARN
 
     sheet(wb, "VAT rates by country", ["Supplier country", "Standard rates accepted without warning (%)", "Accountant: OK?", "Comment"],
@@ -111,8 +113,8 @@ def build(path: Path) -> None:
             "and 6800 'Office services and software'; as far as the developer recalls, the standard chart uses 6540 for inventory/equipment and 6800 for office supplies. Please confirm.", "Chart of accounts", None],
         [2, "7770 is used as the rounding account. The developer is unsure that 7770 is appropriate (it may be a bank/card-fee account in the standard chart). A tenant normally has its own rounding account.", "Chart of accounts", None],
         [3, "VAT codes 1, 11, 12 are labelled sample codes. As recalled, the standard Norwegian SAF-T input-VAT codes are 1 (25%), 11 (15%) and 13 (12%), so code 12 for 12% may be wrong. Please give the codes the tenant uses.", "VAT codes", None],
-        [4, "The code is chosen only by the VAT rate. Two codes with the same rate (e.g. deductible vs non-deductible 25%) would be ambiguous: today the first match wins. Is a second selector needed (account, supplier type, purchase type)?", "VAT codes", None],
-        [5, "Keyword matching is a plain substring match on the line text, so 'rent' also matches 'apparent' or 'parent company'. A line matching several accounts is left open for a person; a wrong single match would be proposed with its reasoning shown. Should keywords be whole-word, and which words does the tenant actually use?", "Chart of accounts", None],
+        [4, "FIXED in code: the VAT code is chosen by rate + direction (+ tax category when the table has one); two codes that both fit (e.g. deductible vs non-deductible 25%) are ambiguous and go to a person. Is a further selector needed (supplier type, purchase type)?", "VAT codes", None],
+        [5, "FIXED in code: keywords match whole words only ('rent' no longer matches 'apparent'). Compound words are not split, so 'husleie' must be listed as its own keyword if wanted. Which words does the tenant actually use?", "Chart of accounts", None],
         [6, "No codes for reverse charge, import VAT, 0% with deduction right, or non-deductible VAT. Invoices with such VAT get a warning 'the tenant has no VAT code for x%' and must be handled by a person.", "VAT codes", None],
         [7, "Only purchase invoices (supplier ledger) are modelled. Sales invoices, payments, bank reconciliation and VAT returns are not.", "Scope", None],
     ], [5, 110, 20, 50], (4,))

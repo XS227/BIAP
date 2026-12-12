@@ -76,8 +76,13 @@ def validate(inv: Mapping[str, Any], *, differences: list, known: Optional[Mappi
             out.append(issue("info", "vat_rules_unknown_country", f"no standard-rate table for supplier country {country or 'unknown'}; VAT rate {r}% not checked", "vatBreakdown"))
         elif float(r) not in rates:
             out.append(issue("warn", "vat_rate_unusual", f"{r}% is not a standard {country} VAT rate ({sorted(rates)})", "vatBreakdown"))
-        if vat_codes is not None and str(int(r) if r == int(r) else r) not in {str(c.get("rate")) for c in vat_codes.values()}:
-            out.append(issue("warn", "vat_code_missing", f"the tenant has no VAT code for {r}%", "vatBreakdown"))
+        if vat_codes is not None:
+            from .journal import select_vat_code
+            sel = select_vat_code(r, vat_codes, "input", b.get("category"))
+            if sel["status"] == "none":
+                out.append(issue("warn", "vat_code_missing", f"the tenant has no input VAT code for {r}%", "vatBreakdown"))
+            elif sel["status"] == "ambiguous":
+                out.append(issue("warn", "vat_code_ambiguous", sel["why"], "vatBreakdown"))
     org = _get(inv, "supplier.orgNumber")
     if org is None:
         out.append(issue("warn", "supplier_unverified", "no organisation number: supplier identity cannot be verified", "supplier.orgNumber"))

@@ -11,25 +11,48 @@ from typing import Any, Mapping, Optional
 from .money import D, q, s
 
 
+def _has_word(text: str, keyword: str) -> bool:
+    """Whole-word match (letters/digits on both sides end the word; Norwegian letters count as letters): 'rent' matches 'Rent of office' but not 'apparent'.
+    A keyword may be several words ('office rent'). Compound words are NOT split, so a tenant lists the compounds it wants ('husleie')."""
+    return re.search(r"(?<![^\W_])" + re.escape(keyword.lower()) + r"(?![^\W_])", text) is not None
+
+
 def _classify(text: str, accounts: Mapping[str, Any]) -> tuple[Optional[str], str]:
     t = (text or "").lower()
-    hits = [(code, kw) for code, a in accounts.items() if a.get("type") == "expense" for kw in a.get("keywords", []) if kw and kw in t]
+    hits = [(code, kw) for code, a in accounts.items() if a.get("type") == "expense" for kw in a.get("keywords", []) if kw and _has_word(t, kw)]
     codes = {c for c, _ in hits}
     if len(codes) == 1:
         code, kw = hits[0]
-        return code, f"description contains '{kw}' -> {code} {accounts[code]['name']} (keyword rule of the tenant chart)"
+        return code, f"description contains '{kw}' -> {code} {accounts[code]['name']} (whole-word keyword rule of the tenant chart)"
     if len(codes) > 1:
         return None, f"description matches several accounts ({', '.join(sorted(codes))}); the user must choose"
     return None, "no keyword of the tenant chart matches the description; the user must choose the expense account"
 
 
-def _vat_code_for(rate: Optional[Decimal], vat_codes: Mapping[str, Any]) -> Optional[str]:
+def select_vat_code(rate: Optional[Decimal], vat_codes: Mapping[str, Any], direction: str = "input", category: Optional[str] = None) -> dict:
+    """Pick a VAT code from the tenant's mapping table by RATE + DIRECTION (+ the document's tax category when the table gives one).
+
+    -> {'code': str|None, 'status': 'matched'|'ambiguous'|'none', 'candidates': [...], 'why': str}. Never guesses: with several candidates
+    the status is 'ambiguous' and a person must choose. Table fields used: rate, kind ('input' / 'output' / 'none'), optional 'category'
+    (the e-invoice tax category, e.g. S, Z, AE). A 0% rate may use a kind 'none' code."""
     if rate is None:
-        return None
+        return {"code": None, "status": "none", "candidates": [], "why": "no VAT rate on the document"}
+    cands = []
     for code, v in vat_codes.items():
-        if D(v.get("rate")) == rate:
-            return code
-    return None
+        if D(v.get("rate")) != rate:
+            continue
+        if v.get("kind") == direction or (v.get("kind") == "none" and rate == 0):
+            cands.append(code)
+    if category and len(cands) > 1:
+        narrowed = [c for c in cands if str(vat_codes[c].get("category", "")).upper() == str(category).upper()]
+        if narrowed:
+            cands = narrowed
+    if len(cands) == 1:
+        return {"code": cands[0], "status": "matched", "candidates": cands, "why": f"VAT code {cands[0]}: {direction} VAT at {s(rate)}% in the tenant table"}
+    if not cands:
+        return {"code": None, "status": "none", "candidates": [], "why": f"no {direction} VAT code for {s(rate)}% in the tenant table"}
+    return {"code": None, "status": "ambiguous", "candidates": sorted(cands),
+            "why": f"{len(cands)} {direction} VAT codes match {s(rate)}% ({', '.join(sorted(cands))}); a person must choose"}
 
 
 def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optional[str] = None) -> dict:
@@ -57,10 +80,14 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
                 problems.append(f"line {ln.get('id')}: no net amount")
                 continue
             code, why = _classify(ln.get("description") or "", acc)
-            vc = _vat_code_for(D(ln.get("vatRate")), vcodes)
+            sel = select_vat_code(D(ln.get("vatRate")), vcodes, "input", ln.get("vatCategory"))
             sd, amt = side(abs(n), n >= 0)
-            out.append({"side": sd, "account": code, "amount": s(amt), "vatCode": vc, "text": ln.get("description"), "reasoning": why +
-                        (f"; VAT code {vc} from rate {ln.get('vatRate')}%" if vc else "; no VAT code found for this rate in the tenant table"), "kind": "expense"})
+            row = {"side": sd, "account": code, "amount": s(amt), "vatCode": sel["code"], "text": ln.get("description"),
+                   "reasoning": why + "; " + sel["why"], "kind": "expense"}
+            if sel["status"] != "matched" and D(ln.get("vatRate")) not in (None, Decimal(0)):
+                row["vatReview"] = sel["status"]
+                row["vatCandidates"] = sel["candidates"]
+            out.append(row)
     else:
         net = D((inv.get("totals") or {}).get("net"))
         if net is not None:
@@ -72,12 +99,17 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
         v = D(b.get("vat"))
         if v is None or v == 0:
             continue
-        code = _vat_code_for(D(b.get("rate")), vcodes)
+        sel = select_vat_code(D(b.get("rate")), vcodes, "input", b.get("category"))
+        code = sel["code"]
         vat_acc = vcodes.get(code, {}).get("account") if code else None
         sd, amt = side(abs(v), v >= 0)
-        out.append({"side": sd, "account": vat_acc, "amount": s(amt), "vatCode": code, "text": f"input VAT {b.get('rate')}%",
-                    "reasoning": f"VAT {s(v)} at {b.get('rate')}% on {b.get('taxable')}; VAT code {code} -> account {vat_acc}" if code else
-                    f"no VAT code for {b.get('rate')}% in the tenant table; the user must choose", "kind": "vat"})
+        row = {"side": sd, "account": vat_acc, "amount": s(amt), "vatCode": code, "text": f"input VAT {b.get('rate')}%",
+               "reasoning": (f"VAT {s(v)} at {b.get('rate')}% on {b.get('taxable')}; VAT code {code} -> account {vat_acc}" if code else
+                             f"{sel['why']}; the user must choose"), "kind": "vat"}
+        if sel["status"] != "matched":
+            row["vatReview"] = sel["status"]
+            row["vatCandidates"] = sel["candidates"]
+        out.append(row)
     if not breakdown:
         vat = D((inv.get("totals") or {}).get("vat"))
         if vat:
@@ -118,6 +150,11 @@ def check_entry(entry: Mapping[str, Any], chart: Mapping[str, Any]) -> list[str]
             why.append(f"line {i + 1}: account not chosen")
         elif l["account"] not in chart["accounts"]:
             why.append(f"line {i + 1}: account {l['account']} is not in the tenant chart")
+        if l.get("vatReview") and not l.get("vatCode"):
+            cand = f" (candidates: {', '.join(l['vatCandidates'])})" if l.get("vatCandidates") else ""
+            why.append(f"line {i + 1}: VAT code needs a person's choice ({l['vatReview']}){cand}")
+        elif l.get("vatCode") and l["vatCode"] not in (chart.get("vatCodes") or {}):
+            why.append(f"line {i + 1}: VAT code {l['vatCode']} is not in the tenant table")
         a = D(l.get("amount"))
         if a is None or a <= 0:
             why.append(f"line {i + 1}: amount must be positive")
