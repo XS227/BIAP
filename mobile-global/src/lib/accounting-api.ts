@@ -23,6 +23,7 @@ export const listDocuments = () => call<{ documents: DocRow[] }>('/documents');
 export const getDocument = (id: string) => call<Doc>(`/documents/${encodeURIComponent(id)}`);
 export const uploadDocument = (filename: string, contentBase64: string | null, qrPayloads: string[] = []) =>
   call<Doc>('/documents', { method: 'POST', body: JSON.stringify({ filename, contentBase64, qrPayloads }) });
+export const completeFields = (id: string, fields: Record<string, string>) => call<Doc>(`/documents/${encodeURIComponent(id)}/fields`, { method: 'PUT', body: JSON.stringify({ fields }) });
 export const editEntry = (id: string, lines: EntryLine[]) => call<Entry>(`/entries/${id}`, { method: 'PUT', body: JSON.stringify({ lines }) });
 export const approveEntry = (id: string, expectedVersion: number) => call<Entry>(`/entries/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm: true, expectedVersion }) });
 export const rejectEntry = (id: string) => call<Entry>(`/entries/${id}/reject`, { method: 'POST' });

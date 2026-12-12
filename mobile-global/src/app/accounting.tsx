@@ -6,8 +6,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
-import { accountingStatus, approveEntry, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
-import { approveBlockers, entryStatusLabel, sortIssues, STATUS_LABEL, totals } from '@/lib/accounting-format';
+import { accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
+import { approveBlockers, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals } from '@/lib/accounting-format';
 
 type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
 const TONE: Record<string, string> = { ok: Brand.positive, needs_review: Brand.warning, blocked: Brand.negative, error: Brand.negative, warn: Brand.warning, info: '#64748b' };
@@ -28,6 +28,7 @@ export default function AccountingScreen() {
   const [chat, setChat] = useState<{ q: string; a: Advice }[]>([]);
   const [audit, setAudit] = useState<{ verified: boolean; log: any[] } | null>(null);
   const [status, setStatus] = useState<any>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
     try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setMsg(''); }
@@ -36,7 +37,7 @@ export default function AccountingScreen() {
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed.'); } finally { setBusy(false); } };
-  const open = (d: Doc) => { setDoc(d); setView('review'); };
+  const open = (d: Doc) => { setDoc(d); setEdits({}); setView('review'); };
 
   const pick = () => run(async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'text/xml', 'application/xml', 'image/*'], copyToCacheDirectory: true });
@@ -92,15 +93,29 @@ export default function AccountingScreen() {
       <Btn label="Attach an invoice file as well…" onPress={pick} tone="#7c3aed" disabled={!payloads.length} /></Card>}
 
     {view === 'review' && doc && <>
-      <Card><View style={styles.rowBetween}><T s={styles.h}>{doc.invoice.supplier?.name || 'Supplier unknown'}</T><T c={TONE[doc.status]} s={styles.bold}>{STATUS_LABEL[doc.status]}</T></View>
+      <Card><View style={styles.rowBetween}><T s={styles.h}>{doc.invoice.supplier?.name || 'Supplier name missing'}</T><T c={TONE[doc.status]} s={styles.bold}>{STATUS_LABEL[doc.status]}</T></View>
         {doc.duplicateOfExisting ? <T c={Brand.warning}>This exact document was uploaded before; the existing record is shown.</T> : null}
-        {([['Invoice no', doc.invoice.invoiceId], ['Issue date', doc.invoice.issueDate], ['Due date', doc.invoice.dueDate], ['Currency', doc.invoice.currency], ['Org. number', doc.invoice.supplier?.orgNumber], ['Net', doc.invoice.totals?.net], ['VAT', doc.invoice.totals?.vat], ['Gross', doc.invoice.totals?.gross]] as [string, string | undefined][]).map(([k, v]) =>
-          <View key={k} style={styles.rowBetween}><T c={colors.textSecondary}>{k}</T><T s={styles.bold}>{v || '— (not found)'}</T></View>)}
-        <T c={colors.textSecondary} s={{ fontSize: 10 }}>Read from: {doc.sources.join(', ')}. Missing fields are shown as not found, never filled in.</T></Card>
+        {(() => {
+          const locked = doc.entries.some((e) => e.status === 'approved' || e.status === 'submitted_draft');
+          const rows = fieldRows(doc.invoice, doc.validation.issues);
+          const changed = changedFields(rows, edits);
+          return <>
+            {rows.map((r) => <View key={r.path} style={[styles.fieldRow, r.missing && styles.fieldMissing]}>
+              <T c={r.missing ? Brand.negative : colors.textSecondary} s={r.missing ? styles.bold : undefined}>{r.label}{r.missing ? ' · required, not found' : r.typed ? ' · typed by you' : ''}</T>
+              {locked ? <T s={styles.bold}>{r.value || '—'}</T> :
+                <TextInput value={edits[r.path] ?? r.value} onChangeText={(v) => setEdits((x) => ({ ...x, [r.path]: v }))} placeholder={r.missing ? 'Type it here' : ''} placeholderTextColor="#94a3b8" autoCapitalize="none"
+                  accessibilityLabel={r.label} style={[styles.input, { color: colors.text, borderColor: r.missing ? Brand.negative : colors.backgroundSelected }]} />}
+            </View>)}
+            {!locked ? <Btn label={Object.keys(changed).length ? `Save ${Object.keys(changed).length} field(s) and create the proposal` : 'Edit a field to save'} disabled={!Object.keys(changed).length}
+              onPress={() => run(async () => { setDoc(await completeFields(doc.id, changed)); setEdits({}); void refresh(); })} /> : null}
+            <T c={colors.textSecondary} s={{ fontSize: 10 }}>Read from: {doc.sources.join(', ')}. Nothing is filled in for you: a missing field stays empty until you type it. What you type is checked like extracted data and recorded in the audit trail.</T>
+          </>;
+        })()}</Card>
       {doc.differences.length ? <Card><T s={styles.h} c={Brand.warning}>Sources disagree</T>{doc.differences.map((d, i) => <T key={i}>{d.field}: {d.kept.source} “{d.kept.value}” vs {d.other.source} “{d.other.value}” (using {d.kept.source})</T>)}</Card> : null}
       <Card><T s={styles.h}>Validation</T>{doc.validation.issues.length === 0 ? <T c={Brand.positive}>No problems found.</T> : sortIssues(doc.validation.issues).map((i, k) => <T key={k} c={TONE[i.severity]}>{i.severity.toUpperCase()}: {i.message}</T>)}</Card>
       {entry ? <Card><View style={styles.rowBetween}><T s={styles.h}>Proposed journal entry</T><T c={colors.textSecondary}>{entry.period || 'no period'}</T></View>
         <T c={entry.status === 'draft' ? Brand.warning : Brand.positive} s={styles.bold}>{entryStatusLabel(entry.status)}</T>
+        {(entry.problems || []).map((p: string, i: number) => <T key={i} c={Brand.negative}>• {p}</T>)}
         {entry.lines.map((l, i) => <View key={i} style={[styles.line, { borderColor: colors.backgroundSelected }]}>
           <View style={styles.rowBetween}><T s={styles.bold}>{l.side === 'debit' ? 'Debit' : 'Credit'} · {l.account ? `${l.account} ${chart[l.account]?.name || ''}` : 'choose account'}</T><T s={styles.bold}>{l.amount}</T></View>
           <T c={colors.textSecondary} s={{ fontSize: 10 }}>{l.vatCode ? `VAT code ${l.vatCode} · ` : ''}{l.reasoning}</T>
@@ -115,7 +130,7 @@ export default function AccountingScreen() {
           <T c={colors.textSecondary} s={{ fontSize: 10 }}>Approving saves the entry in BIAP’s own ledger only. Nothing is sent to an accounting system.</T></>; })() : null}
         {entry.status === 'approved' ? <><Btn label="Send as DRAFT to sandbox provider" tone="#7c3aed" onPress={() => run(async () => { await submitDraft(entry.id, `${entry.id}-${Date.now()}`); await reload(doc.id); })} /><T c={colors.textSecondary} s={{ fontSize: 10 }}>Second approval: creates a draft in the mock provider only. No live provider is connected; nothing is posted or paid.</T></> : null}
         {entry.external ? <T c={Brand.positive}>Draft {entry.external.draftId} created at {entry.external.provider}.</T> : null}
-      </Card> : <Card><T>{doc.status === 'blocked' ? 'No journal entry is proposed while the document has blocking errors.' : 'No entry.'}</T></Card>}
+      </Card> : <Card><T>{doc.status === 'blocked' ? 'No journal entry is proposed yet. Type the fields marked required above and save; the proposal is created as soon as nothing blocks the document.' : 'No entry.'}</T></Card>}
     </>}
 
     {view === 'advisor' && <>
@@ -138,5 +153,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: Radius.md, padding: Spacing.three, gap: 6 }, h: { fontSize: 14, fontWeight: '900' }, bold: { fontWeight: '800' }, note: { borderWidth: 1, borderRadius: Radius.md, padding: 10 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, rowGap: { flexDirection: 'row', gap: 8 }, line: { borderTopWidth: 1, paddingTop: 6, gap: 3 },
   btn: { borderRadius: Radius.sm, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center', flexGrow: 1 }, btnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  fieldRow: { gap: 3, paddingVertical: 2 }, fieldMissing: { backgroundColor: 'rgba(220,38,38,0.08)', borderRadius: Radius.sm, padding: 6 },
   input: { borderWidth: 1, borderRadius: Radius.sm, padding: 10, minHeight: 44, fontSize: 12 }, chip: { backgroundColor: '#e2e8f0', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 10, marginRight: 6 }, chipText: { fontSize: 10.5, color: '#0f172a', fontWeight: '700' },
 });

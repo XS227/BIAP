@@ -120,8 +120,8 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
     sd = "debit" if credit else "credit"        # the payable is the opposite side of the cost
     out.append({"side": sd, "account": pay, "amount": s(abs(gross)), "vatCode": None, "text": f"supplier {((inv.get('supplier') or {}).get('name')) or ''}".strip(),
                 "reasoning": f"liability to the supplier for the gross amount {s(abs(gross))} ({'credit note reverses the invoice' if credit else 'purchase invoice'}) -> payable account {pay}", "kind": "payable"})
-    deb = sum(D(l["amount"]) for l in out if l["side"] == "debit")
-    cre = sum(D(l["amount"]) for l in out if l["side"] == "credit")
+    deb = sum((D(l["amount"]) for l in out if l["side"] == "debit"), Decimal(0))
+    cre = sum((D(l["amount"]) for l in out if l["side"] == "credit"), Decimal(0))
     diff = deb - cre
     if diff != 0:
         rnd = chart.get("roundingAccount")
@@ -130,9 +130,11 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
             out.append({"side": sd, "account": rnd, "amount": s(abs(diff)), "vatCode": None, "text": "rounding", "kind": "rounding",
                         "reasoning": f"document rounding of {s(abs(diff))} to the tenant's rounding account {rnd}"})
         else:
-            problems.append(f"entry does not balance: debit {s(deb)} vs credit {s(cre)} (difference {s(diff)}); fix the extracted amounts")
-    deb = sum(D(l["amount"]) for l in out if l["side"] == "debit")
-    cre = sum(D(l["amount"]) for l in out if l["side"] == "credit")
+            hint = ("the net amount is missing: type it in the document fields" if not net_lines and D((inv.get("totals") or {}).get("net")) is None
+                    else "fix the extracted amounts")
+            problems.append(f"entry does not balance: debit {s(deb)} vs credit {s(cre)} (difference {s(diff)}); {hint}")
+    deb = sum((D(l["amount"]) for l in out if l["side"] == "debit"), Decimal(0))
+    cre = sum((D(l["amount"]) for l in out if l["side"] == "credit"), Decimal(0))
     open_lines = [i for i, l in enumerate(out) if l["account"] is None]
     return {"status": "draft", "period": period, "documentDate": date, "currency": inv.get("currency"), "lines": out,
             "debitTotal": s(deb), "creditTotal": s(cre), "balanced": deb == cre, "openLines": open_lines, "problems": problems,
@@ -161,8 +163,8 @@ def check_entry(entry: Mapping[str, Any], chart: Mapping[str, Any]) -> list[str]
         if l.get("side") not in ("debit", "credit"):
             why.append(f"line {i + 1}: side must be debit or credit")
     if not why:
-        deb = sum(D(l["amount"]) for l in lines if l["side"] == "debit")
-        cre = sum(D(l["amount"]) for l in lines if l["side"] == "credit")
+        deb = sum((D(l["amount"]) for l in lines if l["side"] == "debit"), Decimal(0))
+        cre = sum((D(l["amount"]) for l in lines if l["side"] == "credit"), Decimal(0))
         if deb != cre:
             why.append(f"not balanced: debit {s(deb)} vs credit {s(cre)}")
     if not entry.get("period"):

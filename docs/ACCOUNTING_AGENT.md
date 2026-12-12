@@ -13,6 +13,10 @@ Implements GitHub issue #141, phase 1. **This is a development release behind a 
 7. **Advisor** (`advisor.py`) — chat panel answering accounting questions about the tenant's documents and entries; cites the rule (IFRS paragraph, EU VAT Directive article, national rule), states a confidence, says "I am not sure" when nothing matches, marks national references "verify with a qualified accountant". It is read-only by construction (receives data, no ledger handle) and treats document text as data, never instructions. **No language model is wired in this release.**
 8. **Audit log** — append-only, hash-chained (`verify_audit()` detects any edit), records upload, validation result, proposal, edit, approval, rejection, external retries/failures/draft creation, advisor use (no question text).
 
+## Completing a document by hand
+
+A missing required field (supplier name, invoice number, issue date, currency, gross amount) used to leave a photo, scan or QR document blocked with no way forward. Now the review screen lists **every** header field, highlights missing required ones (red, "required, not found") and lets the user type any of them (`PUT /documents/{id}/fields`). The server normalises and checks each value (dates, 3-letter currency, 9-digit organisation number, amounts), marks it `typed by you` / provenance `user`, **audits old and new value**, re-runs the full validation, and when nothing blocks the document creates the draft journal proposal (an earlier draft of the same document is marked rejected/superseded). It is refused once an entry of the document is approved. Typed values get no special trust: a typed net that does not add up with VAT and gross still blocks. OCR and QR sources give no line items, so the person chooses the accounts and, without a VAT breakdown, the VAT code, as before. A gross-only document (QR) needs the net amount typed to balance; the proposal says so.
+
 ## Server-side OCR and barcode decoding
 
 - **Tesseract 5** with the **English and Norwegian** language data (`eng+nor`, override with `BIAP_OCR_LANGS`) reads photographed/scanned invoices (PNG, JPEG, WebP, BMP, TIFF, GIF) and scanned PDFs (the embedded page image of the first 5 pages; no PDF renderer needed).
@@ -33,7 +37,7 @@ Implements GitHub issue #141, phase 1. **This is a development release behind a 
 
 ## API (all need a user token; 404 while the flag is off)
 
-`GET /global/accounting/status` · `POST /documents` · `GET /documents` · `GET /documents/{id}` · `DELETE /documents/{id}` · `PUT /entries/{id}` · `POST /entries/{id}/approve` · `POST /entries/{id}/reject` · `POST /entries/{id}/submit` · `GET /entries` · `GET /audit` · `GET|PUT /chart` · `POST /advisor`.
+`GET /global/accounting/status` · `POST /documents` · `GET /documents` · `GET /documents/{id}` · `DELETE /documents/{id}` · `PUT /documents/{id}/fields` · `GET /field-spec` · `PUT /entries/{id}` · `POST /entries/{id}/approve` · `POST /entries/{id}/reject` · `POST /entries/{id}/submit` · `GET /entries` · `GET /audit` · `GET|PUT /chart` · `POST /advisor`.
 
 Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft** (upload/edit/propose), **explicitly approved submission** (`/approve`, then `/submit` with `externalApproval`). A signed agent package and MCP tools that expose these three scopes separately are **not built yet**.
 
@@ -68,7 +72,7 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 
 ## Tests
 
-`analysis/tests/test_accounting_ocr.py` (18; OCR, zbar, scanned PDF, safety; needs Tesseract/zbar for 12 of them, which otherwise skip) and `analysis/tests/test_accounting_agent.py` (43, synthetic fixtures: extraction, QR/barcode, priority and differences, duplicates, VAT, balanced entries, credit notes, approval, audit chain, tenant isolation, adapter retries/idempotency, advisor, HTTP flow) and `mobile-global/tests/accounting-format.test.mjs` (5).
+`analysis/tests/test_accounting_complete.py` (24; typed fields, validation, audit, HTTP), `analysis/tests/test_accounting_vat_keywords.py` (VAT code by rate + direction, whole-word keywords) and `analysis/tests/test_accounting_ocr.py` (18; OCR, zbar, scanned PDF, safety; needs Tesseract/zbar for 12 of them, which otherwise skip) and `analysis/tests/test_accounting_agent.py` (43, synthetic fixtures: extraction, QR/barcode, priority and differences, duplicates, VAT, balanced entries, credit notes, approval, audit chain, tenant isolation, adapter retries/idempotency, advisor, HTTP flow) and `mobile-global/tests/accounting-format.test.mjs` (5).
 
 ## Screenshots
 

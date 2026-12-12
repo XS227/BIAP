@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import require_user_id
-from global_markets.accounting import advisor, adapters, docextract, enabled, ocr
+from global_markets.accounting import advisor, adapters, docextract, enabled, ocr, validate as val
 from global_markets.accounting.ledger import Ledger, LedgerError
 from global_markets.source_cache import data_root
 
@@ -32,6 +32,10 @@ class UploadRequest(BaseModel):
     filename: str = Field(max_length=200)
     contentBase64: Optional[str] = Field(default=None, max_length=MAX_B64)
     qrPayloads: list[str] = Field(default_factory=list, max_length=10)
+
+
+class FieldsRequest(BaseModel):
+    fields: dict[str, str] = Field(min_length=1, max_length=12)
 
 
 class LinesRequest(BaseModel):
@@ -107,6 +111,24 @@ def document(doc_id: str, user: str = Depends(require_user_id)):
     led = _ledger(user)
     try:
         return _call(lambda: led.get_document(doc_id))
+    finally:
+        led.close()
+
+
+@router.get("/field-spec")
+def field_spec(user: str = Depends(require_user_id)):
+    _gate()
+    from global_markets.accounting import userfields
+    return {"editable": [{"path": k, "label": v} for k, v in userfields.EDITABLE.items()], "required": list(val.REQUIRED)}
+
+
+@router.put("/documents/{doc_id}/fields")
+def complete_fields(doc_id: str, req: FieldsRequest, user: str = Depends(require_user_id)):
+    """The user types missing or wrong header fields; the document is re-validated and, when nothing blocks it, a DRAFT journal proposal is created."""
+    _gate()
+    led = _ledger(user)
+    try:
+        return _call(lambda: led.complete_document(user, doc_id, req.fields))
     finally:
         led.close()
 

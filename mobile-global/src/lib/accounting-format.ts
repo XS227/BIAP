@@ -25,6 +25,26 @@ export function approveBlockers(e: Entry, docStatus: string): string[] {
   return why;
 }
 
+/** Header fields a person may type (mirrors the server's /field-spec). */
+export const EDITABLE_FIELDS: [string, string][] = [
+  ['supplier.name', 'Supplier name'], ['supplier.orgNumber', 'Organisation number'], ['supplier.country', 'Supplier country'], ['invoiceId', 'Invoice number'],
+  ['issueDate', 'Issue date'], ['dueDate', 'Due date'], ['currency', 'Currency'], ['totals.net', 'Net amount'], ['totals.vat', 'VAT amount'], ['totals.gross', 'Gross amount (to pay)'],
+];
+const getPath = (o: any, path: string): string => { let v = o; for (const k of path.split('.')) v = v == null ? undefined : v[k]; return v == null ? '' : String(v); };
+
+/** Every editable field with its extracted value; `missing` = the server reported a required field as not found (shown highlighted). */
+export function fieldRows(invoice: any, issues: Issue[]) {
+  const missing = new Set(issues.filter((i) => i.code === 'missing_field' && i.field).map((i) => i.field as string));
+  return EDITABLE_FIELDS.map(([path, label]) => ({ path, label, value: getPath(invoice || {}, path), missing: missing.has(path), typed: ((invoice || {}).userEntered || []).includes(path) }));
+}
+
+/** Only values the person actually changed (non-empty, different from the extracted value). */
+export function changedFields(rows: { path: string; value: string }[], edits: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of rows) { const v = (edits[r.path] ?? '').trim(); if (v && v !== r.value) out[r.path] = v; }
+  return out;
+}
+
 export const sortIssues = (issues: Issue[]) => [...issues].sort((a, b) => 'error warn info'.indexOf(a.severity) - 'error warn info'.indexOf(b.severity));
 export const STATUS_LABEL: Record<string, string> = { ok: 'Ready for review', needs_review: 'Needs your attention', blocked: 'Blocked' };
 export const entryStatusLabel = (s: string) => ({ draft: 'Draft – not approved', approved: 'Approved in BIAP ledger', submitted_draft: 'Draft sent to provider (sandbox)', rejected: 'Rejected' } as Record<string, string>)[s] || s;

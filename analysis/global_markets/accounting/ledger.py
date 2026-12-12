@@ -11,6 +11,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional
 
@@ -101,11 +102,13 @@ class Ledger:
         self.audit(actor, "period.set", period, {"status": status})
 
     # --- documents ------------------------------------------------------------------------------------------------------------
-    def _known(self, inv: dict, sha: str) -> dict:
+    def _known(self, inv: dict, sha: str, exclude_id: Optional[str] = None) -> dict:
         org = (inv.get("supplier") or {}).get("orgNumber")
         name = (inv.get("supplier") or {}).get("name")
         dups, poss, names = [], [], set()
         for r in self.db.execute("SELECT id, sha256, invoice FROM documents WHERE deleted_at IS NULL"):
+            if r["id"] == exclude_id:
+                continue
             other = json.loads(r["invoice"])
             o_org, o_name = (other.get("supplier") or {}).get("orgNumber"), (other.get("supplier") or {}).get("name")
             same_sup = (org and o_org == org) or (not org and name and o_name and o_name.lower() == name.lower())
@@ -138,6 +141,37 @@ class Ledger:
         if v["status"] != "blocked":
             self.propose_entry(actor, did)
         return self.get_document(did)
+
+    def complete_document(self, actor: str, doc_id: str, fields: dict) -> dict:
+        """The user types values the extraction left empty (or got wrong). Re-validates; when no blocking error is left, proposes a DRAFT entry
+        (earlier drafts of this document are marked rejected/superseded). Refused once an entry of this document is approved or submitted."""
+        from . import userfields
+        cleaned, errors = userfields.clean(fields)
+        if errors:
+            raise LedgerError("invalid field value: " + "; ".join(f"{userfields.EDITABLE.get(k, k)}: {m}" for k, m in errors.items()))
+        if not cleaned:
+            raise LedgerError("no field to change")
+        doc = self.get_document(doc_id)
+        if any(e["status"] in ("approved", "submitted_draft") for e in doc["entries"]):
+            raise LedgerError("an entry of this document is already approved; its fields cannot be changed")
+        inv = userfields.apply(doc["invoice"], cleaned)
+        changed = {k: {"from": _path_get(doc["invoice"], k), "to": v} for k, v in cleaned.items() if _path_get(doc["invoice"], k) != v}
+        if not changed:
+            raise LedgerError("the values are the same as the extracted ones")
+        chart = self.chart()
+        known = self._known(inv, doc["sha256"] or "", exclude_id=doc_id)
+        v = val.validate(inv, differences=doc["differences"], known=known, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"))
+        sources = doc["sources"] if "user" in doc["sources"] else doc["sources"] + ["user"]
+        for e in doc["entries"]:
+            if e["status"] == "draft":
+                self.db.execute("UPDATE entries SET status='rejected' WHERE id=?", (e["id"],))
+                self.audit(actor, "entry.superseded", e["id"], {"doc": doc_id, "reason": "document fields changed by the user"})
+        self.db.execute("UPDATE documents SET status=?, invoice=?, validation=?, sources=? WHERE id=?", (v["status"], json.dumps(inv), json.dumps(v), json.dumps(sources), doc_id))
+        self.db.commit()
+        self.audit(actor, "document.fields_entered", doc_id, {"changed": changed, "status": v["status"], "issues": [i["code"] for i in v["issues"]]})
+        if v["status"] != "blocked":
+            self.propose_entry(actor, doc_id)
+        return self.get_document(doc_id)
 
     def get_document(self, doc_id: str) -> dict:
         r = self.db.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
@@ -199,8 +233,8 @@ class Ledger:
             raise LedgerError("only a draft entry can be edited")
         body = {k: e[k] for k in ("documentDate", "currency", "reasoning", "problems")}
         body["lines"] = [{**l, "reasoning": l.get("reasoning") or "edited by the user"} for l in lines]
-        deb = sum(D(l["amount"]) for l in lines if l.get("side") == "debit" and D(l.get("amount")))
-        cre = sum(D(l["amount"]) for l in lines if l.get("side") == "credit" and D(l.get("amount")))
+        deb = sum((D(l["amount"]) for l in lines if l.get("side") == "debit" and D(l.get("amount"))), Decimal(0))
+        cre = sum((D(l["amount"]) for l in lines if l.get("side") == "credit" and D(l.get("amount"))), Decimal(0))
         body.update({"debitTotal": s(deb), "creditTotal": s(cre), "balanced": deb == cre, "openLines": [i for i, l in enumerate(lines) if not l.get("account")], "period": period or e["period"]})
         self.db.execute("UPDATE entries SET body=?, period=?, version=version+1 WHERE id=?", (json.dumps(body), body["period"], entry_id))
         self.db.commit()
@@ -277,3 +311,11 @@ class Ledger:
         self.db.commit()
         self.audit(actor, "external.draft_created", entry_id, {"provider": adapter.name, "draftId": res["draftId"], "key": idempotency_key})
         return out
+
+
+def _path_get(d: dict, path: str):
+    for p in path.split("."):
+        d = d.get(p) if isinstance(d, dict) else None
+        if d is None:
+            return None
+    return d
