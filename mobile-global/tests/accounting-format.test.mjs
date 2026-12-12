@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices, netSuggestion } = await import('../src/lib/accounting-format.ts');
+const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices, netSuggestion, errorMessage } = await import('../src/lib/accounting-format.ts');
 
 const entry = (over = {}) => ({ id: 'je_1', docId: 'd', status: 'draft', period: '2026-11', version: 1, balanced: true, openLines: [], problems: [], reasoning: '', debitTotal: '1250.00', creditTotal: '1250.00',
   lines: [{ side: 'debit', account: '6540', amount: '1000.00', vatCode: '1', reasoning: 'r', kind: 'expense' }, { side: 'debit', account: '2710', amount: '250.00', vatCode: '1', reasoning: 'r', kind: 'vat' }, { side: 'credit', account: '2400', amount: '1250.00', vatCode: null, reasoning: 'r', kind: 'payable' }], ...over });
@@ -54,4 +54,13 @@ test('approval is disabled without a VAT code, with an unverified one, or before
   const asset = (patch) => entry({ lines: entry().lines.map((l, i) => i === 0 ? { ...l, account: '1250', assetReview: 'check', ...patch } : l) });
   assert.match(approveBlockers(asset({}), 'ok').join(' '), /fixed asset/);
   assert.deepEqual(approveBlockers(asset({ assetReviewed: '1250' }), 'ok'), []);
+});
+
+test('errors are told apart: expired access, missing document, module off, extraction notes', () => {
+  assert.match(errorMessage(401, {}, true), /test build has expired or was replaced \(HTTP 401\)/);
+  assert.match(errorMessage(401, {}, false), /Sign in again/);
+  assert.equal(errorMessage(404, { detail: 'document not found' }, true), 'document not found (HTTP 404)');
+  assert.match(errorMessage(404, { detail: 'Not Found' }, true), /not enabled/);
+  assert.equal(errorMessage(422, { detail: { message: 'nothing could be extracted', notes: ['OCR found no text'] } }, true), 'nothing could be extracted · OCR found no text');
+  assert.equal(errorMessage(500, {}, true), 'HTTP 500');
 });

@@ -52,6 +52,15 @@ export function netSuggestion(invoice: any): { net: string; gross: string; vat: 
   return { net: ((gross - vat) / 100).toFixed(2), gross: (gross / 100).toFixed(2), vat: (vat / 100).toFixed(2) };
 }
 
+/** What the person is told when a request fails. 401 is not "module disabled", and a missing document is not either. */
+export function errorMessage(status: number, body: any, testBuild: boolean): string {
+  if (status === 401) return testBuild ? 'Access for this test build has expired or was replaced (HTTP 401). Install the latest test build.' : 'Your login has expired (HTTP 401). Sign in again.';
+  const d = body?.detail;
+  if (status === 404) return typeof d === 'string' && d !== 'Not Found' ? `${d} (HTTP 404)` : 'The Accounting module is not enabled on this server.';
+  if (typeof d === 'string') return d;
+  return [d?.message || `HTTP ${status}`, ...(d?.notes || [])].join(' · ');
+}
+
 /** Header fields a person may type (mirrors the server's /field-spec). */
 export const EDITABLE_FIELDS: [string, string][] = [
   ['supplier.name', 'Supplier name'], ['supplier.orgNumber', 'Organisation number'], ['supplier.country', 'Supplier country'], ['invoiceId', 'Invoice number'],

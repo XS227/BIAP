@@ -1,5 +1,6 @@
 import { GLOBAL_API_BASE } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
+import { errorMessage } from '@/lib/accounting-format';
 
 export type Issue = { severity: 'error' | 'warn' | 'info'; code: string; field: string | null; message: string };
 export type EntryLine = { side: 'debit' | 'credit'; account: string | null; amount: string; vatCode: string | null; text?: string | null; reasoning: string; kind: string; assetReview?: string; assetReviewed?: string; usefulLifeYears?: number; expenseAccount?: string | null };
@@ -16,10 +17,17 @@ const BASE = `${ACCOUNTING_BASE || GLOBAL_API_BASE}/global/accounting`;
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) };
-  const r = ACCOUNTING_TEST_BUILD ? await fetch(`${BASE}${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${BASE}${path}`, { ...init, headers });
-  if (r.status === 404) throw new Error('The Accounting module is not enabled on this server.');
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 90000);                       // uploads run OCR; never spin for ever
+  let r: Response;
+  try {
+    const req = { ...init, signal: stop.signal };
+    r = ACCOUNTING_TEST_BUILD ? await fetch(`${BASE}${path}`, { ...req, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${BASE}${path}`, { ...req, headers });
+  } catch {
+    throw new Error(stop.signal.aborted ? 'The accounting server did not answer in time. Try again.' : 'Could not reach the accounting server. Check the connection and try again.');
+  } finally { clearTimeout(timer); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : [body.detail?.message || `HTTP ${r.status}`, ...(body.detail?.notes || [])].join(' · '));
+  if (!r.ok) throw new Error(errorMessage(r.status, body, ACCOUNTING_TEST_BUILD));
   return body as T;
 }
 
@@ -29,6 +37,7 @@ export const getDocument = (id: string) => call<Doc>(`/documents/${encodeURIComp
 export const uploadDocument = (filename: string, contentBase64: string | null, qrPayloads: string[] = []) =>
   call<Doc>('/documents', { method: 'POST', body: JSON.stringify({ filename, contentBase64, qrPayloads }) });
 export const completeFields = (id: string, fields: Record<string, string>) => call<Doc>(`/documents/${encodeURIComponent(id)}/fields`, { method: 'PUT', body: JSON.stringify({ fields }) });
+export const reproposeEntry = (docId: string) => call<Doc>(`/documents/${encodeURIComponent(docId)}/propose`, { method: 'POST' });
 export const editEntry = (id: string, lines: EntryLine[]) => call<Entry>(`/entries/${id}`, { method: 'PUT', body: JSON.stringify({ lines }) });
 export const approveEntry = (id: string, expectedVersion: number) => call<Entry>(`/entries/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm: true, expectedVersion }) });
 export const rejectEntry = (id: string) => call<Entry>(`/entries/${id}/reject`, { method: 'POST' });

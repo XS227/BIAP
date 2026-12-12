@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -6,7 +6,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
-import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
+import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, reproposeEntry, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
 import { approveBlockers, netSuggestion, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartDefaults, type ChartVatCodes } from '@/lib/accounting-format';
 import { AccountPicker } from '@/components/accounting-account-picker';
 
@@ -24,6 +24,9 @@ export default function AccountingScreen() {
   const [defaults, setDefaults] = useState<ChartDefaults>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const scroller = useRef<ScrollView>(null);
+  const toTop = () => scroller.current?.scrollTo({ y: 0, animated: false });
   const [payloads, setPayloads] = useState<string[]>([]);
   const [manual, setManual] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -39,8 +42,10 @@ export default function AccountingScreen() {
   }, []);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed.'); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : 'Failed.'); toTop(); } finally { setBusy(false); } };
   const open = (d: Doc) => { setDoc(d); setEdits({}); setView('review'); };
+  useEffect(() => { toTop(); }, [view, doc?.id]);                              // a newly opened screen or document starts at the top
+  const openDocument = (id: string) => { if (openingId) return; setOpeningId(id); void run(async () => open(await getDocument(id))).finally(() => setOpeningId(null)); };
 
   const pick = () => run(async () => {
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'text/xml', 'application/xml', 'image/*'], copyToCacheDirectory: true });
@@ -61,7 +66,7 @@ export default function AccountingScreen() {
   const Card = ({ children }: { children: React.ReactNode }) => <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{children}</View>;
   const T = ({ s, children, c }: { s?: object; children: React.ReactNode; c?: string }) => <Text style={[{ color: c || colors.text, fontFamily: Fonts.sans, fontSize: 12 }, s]}>{children}</Text>;
 
-  return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView contentContainerStyle={styles.content}><View style={styles.max}>
+  return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView ref={scroller} contentContainerStyle={styles.content}><View style={styles.max}>
     <View style={styles.header}>
       <Pressable onPress={() => (view === 'home' ? router.back() : setView('home'))} style={[styles.back, { backgroundColor: colors.backgroundElement }]}><T>← {view === 'home' ? 'Back' : 'Accounting'}</T></Pressable>
       <T s={styles.title}>Accounting & ERP Agent</T>
@@ -78,7 +83,8 @@ export default function AccountingScreen() {
         <T c={colors.textSecondary} s={{ fontSize: 10 }}>Structured e-invoices (XML) are read first; QR codes and printed text are compared with them and differences are flagged. {status && !status.ocrAvailable ? 'Image text recognition (OCR) is not available on this server yet.' : ''}</T></Card>
       <T s={styles.h}>Documents</T>
       {rows.length === 0 ? <Card><T c={colors.textSecondary}>No documents yet.</T></Card> : rows.map((r) =>
-        <Pressable key={r.id} onPress={() => run(async () => open(await getDocument(r.id)))}><Card>
+        <Pressable key={r.id} disabled={!!openingId} onPress={() => openDocument(r.id)} accessibilityRole="button"><Card>
+          {openingId === r.id ? <View style={styles.rowGap}><ActivityIndicator /><T>Opening…</T></View> : null}
           <View style={styles.rowBetween}><T s={styles.bold}>{r.supplier || 'Unknown supplier'}</T><T c={TONE[r.status]} s={styles.bold}>{STATUS_LABEL[r.status] || r.status}</T></View>
           <T c={colors.textSecondary}>{r.invoiceId || 'no invoice number'} · {r.issueDate || 'no date'} · {r.gross ? `${r.gross} ${r.currency || ''}` : 'no amount'}</T></Card></Pressable>)}
       <View style={styles.rowGap}><Btn label="Ask the advisor" tone="#0ea5e9" onPress={() => setView('advisor')} /><Btn label="Audit trail" tone="#64748b" onPress={() => run(async () => { setAudit(await getAudit()); setView('audit'); })} /></View>
@@ -141,7 +147,8 @@ export default function AccountingScreen() {
           <T c={colors.textSecondary} s={{ fontSize: 10 }}>Approving saves the entry in BIAP’s own ledger only. Nothing is sent to an accounting system.</T></>; })() : null}
         {entry.status === 'approved' ? <><Btn label="Send as DRAFT to sandbox provider" tone="#7c3aed" onPress={() => run(async () => { await submitDraft(entry.id, `${entry.id}-${Date.now()}`); await reload(doc.id); })} /><T c={colors.textSecondary} s={{ fontSize: 10 }}>Second approval: creates a draft in the mock provider only. No live provider is connected; nothing is posted or paid.</T></> : null}
         {entry.external ? <T c={Brand.positive}>Draft {entry.external.draftId} created at {entry.external.provider}.</T> : null}
-      </Card> : <Card><T>{doc.status === 'blocked' ? 'No journal entry is proposed yet. Type the fields marked required above and save; the proposal is created as soon as nothing blocks the document.' : 'No entry.'}</T></Card>}
+      </Card> : <Card><T>{doc.status === 'blocked' ? 'No journal entry is proposed yet. Type the fields marked required above and save; the proposal is created as soon as nothing blocks the document.' : 'There is no open proposal for this document.'}</T>
+        {doc.status !== 'blocked' ? <Btn label="Create a new proposal" onPress={() => run(async () => { setDoc(await reproposeEntry(doc.id)); void refresh(); })} /> : null}</Card>}
     </>}
 
     {view === 'advisor' && <>

@@ -227,6 +227,14 @@ class Ledger:
         self.audit(actor, "entry.proposed", eid, {"doc": doc_id, "open_lines": prop.get("openLines"), "balanced": prop.get("balanced")})
         return self.get_entry(eid)
 
+    def repropose(self, actor: str, doc_id: str) -> dict:
+        """A new draft for a document whose earlier drafts were all rejected. Never a second open or approved entry."""
+        doc = self.get_document(doc_id)
+        if any(e["status"] != "rejected" for e in doc["entries"]):
+            raise LedgerError("this document already has an open or approved entry")
+        self.propose_entry(actor, doc_id)
+        return self.get_document(doc_id)
+
     def edit_entry(self, actor: str, entry_id: str, lines: list[dict], period: Optional[str] = None) -> dict:
         e = self.get_entry(entry_id)
         if e["status"] != "draft":

@@ -133,6 +133,16 @@ def complete_fields(doc_id: str, req: FieldsRequest, user: str = Depends(require
         led.close()
 
 
+@router.post("/documents/{doc_id}/propose")
+def repropose(doc_id: str, user: str = Depends(require_user_id)):
+    _gate()
+    led = _ledger(user)
+    try:
+        return _call(lambda: led.repropose(user, doc_id))
+    finally:
+        led.close()
+
+
 @router.delete("/documents/{doc_id}")
 def delete_document(doc_id: str, user: str = Depends(require_user_id)):
     _gate()
