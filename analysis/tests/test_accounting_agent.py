@@ -95,14 +95,11 @@ def test_unknown_payload_and_links_are_not_interpreted():
     assert barcode.parse_payload("hello")["recognised"] is False
 
 
-def test_image_without_decoder_says_so():
-    if barcode.__dict__.get("zxingcpp"):
-        pytest.skip("decoder installed")
-    try:
-        import cv2  # noqa: F401
-        pytest.skip("decoder installed")
-    except ImportError:
-        pass
+def test_image_without_decoder_says_so(monkeypatch):
+    from global_markets.accounting import ocr
+    monkeypatch.setattr(ocr, "zbar_available", lambda: False)
+    for mod in ("zxingcpp", "cv2"):
+        monkeypatch.setitem(__import__("sys").modules, mod, None)          # makes `import` raise ImportError whatever is installed
     r = docextract.extract("x.png", b"\x89PNG....", None)
     assert any("no barcode decoder" in n for n in r["notes"]) and r["sourcesPresent"] == []
 

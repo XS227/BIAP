@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from auth import require_user_id
-from global_markets.accounting import advisor, adapters, docextract, enabled
+from global_markets.accounting import advisor, adapters, docextract, enabled, ocr
 from global_markets.accounting.ledger import Ledger, LedgerError
 from global_markets.source_cache import data_root
 
@@ -64,18 +64,8 @@ def _call(fn):
 @router.get("/status")
 def status(user: str = Depends(require_user_id)):
     _gate()
-    return {"enabled": True, "providers": adapters.MATRIX, "ocrAvailable": False, "imageBarcodeDecoder": _decoder_available(),
+    return {"enabled": True, "providers": adapters.MATRIX, **ocr.status(),
             "note": "Only the sandbox provider is implemented. Nothing is posted or paid by BIAP."}
-
-
-def _decoder_available() -> bool:
-    for mod in ("zxingcpp", "cv2"):
-        try:
-            __import__(mod)
-            return True
-        except ImportError:
-            continue
-    return False
 
 
 @router.post("/documents")
@@ -96,7 +86,7 @@ def upload(req: UploadRequest, user: str = Depends(require_user_id)):
     led = _ledger(user)
     try:
         doc = led.register_document(user, sha, merged, merged["sourcesPresent"])
-        return {**doc, "notes": merged["notes"], "qr": merged["qr"]}
+        return {**doc, "notes": merged["notes"], "qr": merged["qr"], "ocr": merged.get("ocr")}
     finally:
         led.close()
 

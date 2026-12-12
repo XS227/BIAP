@@ -13,6 +13,16 @@ Implements GitHub issue #141, phase 1. **This is a development release behind a 
 7. **Advisor** (`advisor.py`) — chat panel answering accounting questions about the tenant's documents and entries; cites the rule (IFRS paragraph, EU VAT Directive article, national rule), states a confidence, says "I am not sure" when nothing matches, marks national references "verify with a qualified accountant". It is read-only by construction (receives data, no ledger handle) and treats document text as data, never instructions. **No language model is wired in this release.**
 8. **Audit log** — append-only, hash-chained (`verify_audit()` detects any edit), records upload, validation result, proposal, edit, approval, rejection, external retries/failures/draft creation, advisor use (no question text).
 
+## Server-side OCR and barcode decoding
+
+- **Tesseract 5** with the **English and Norwegian** language data (`eng+nor`, override with `BIAP_OCR_LANGS`) reads photographed/scanned invoices (PNG, JPEG, WebP, BMP, TIFF, GIF) and scanned PDFs (the embedded page image of the first 5 pages; no PDF renderer needed).
+- **zbar** (`zbarimg`) decodes QR codes and barcodes in uploaded images; zxing-cpp/OpenCV remain as fallbacks. Decoded payloads go through the same parser as camera scans.
+- Both are called as external programs (`accounting/ocr.py`): fixed argument lists, no shell, timeouts, output caps, a private temp directory. Every image is first validated and re-encoded to a clean grayscale PNG with Pillow (10 MB / 40 MP caps, EXIF rotation applied, SVG and other non-raster formats refused) and zbar is told to read it as PNG, so neither program sees the original upload.
+- OCR text is **evidence of the lowest priority** (structured > QR/barcode > text). Only fields that are literally found are taken; noise with no recognisable field is ignored; the response says "low confidence" with the mean word confidence; line items are never read from OCR text. Text in an image is data, never an instruction.
+- `GET /status` reports `ocrAvailable`, `ocrLanguages`, `imageBarcodeDecoder` from the real installation. If a program is missing the upload still works for XML/QR payloads and says why OCR was skipped.
+- **Server install (not done by this PR):** `apt-get install tesseract-ocr tesseract-ocr-eng tesseract-ocr-nor zbar-tools`. Sandbox without root: `eval "$(scripts/accounting_ocr_sandbox.sh <dir>)"` unpacks the packages into `<dir>` and exports the paths. Pillow was added to `analysis/requirements.txt`; `segno` (QR generator) is needed only by the tests and they skip without it.
+- **Accountant review file:** `docs/ACCOUNTING_CHART_AND_VAT_SAMPLE.xlsx` (sample chart, VAT-code mapping, VAT rates by country, posting rules, open questions), regenerated with `python scripts/export_accounting_chart_xlsx.py`.
+
 ## Privacy and security
 
 - **Tenant isolation:** the authenticated user id selects the tenant; each tenant has its own SQLite file under `<data root>/accounting/<hash>/` (directory mode 0700).
@@ -48,8 +58,8 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 ## Not yet implemented
 
 - Any live provider, OAuth flows, encrypted credential store, token refresh.
-- OCR of scanned PDFs and photos (no OCR engine on the server). Photos/images are decoded for QR/barcodes only if `zxing-cpp` or OpenCV is installed on the server; otherwise the server says so. The in-app camera scanner needs the new `expo-camera` dependency (native rebuild) and **has not been run on a device**.
-- Line-item extraction from PDF text or OCR (text sources give totals/header fields only).
+- OCR quality beyond clean, printed text (handwriting, skewed or low-light photos, HEIC) is untested; OCR works only where Tesseract/zbar are installed (see *Server-side OCR and barcode decoding*). The in-app camera scanner needs the new `expo-camera` dependency (native rebuild) and **has not been run on a device**.
+- Line-item extraction from PDF text or OCR (text sources give header fields and totals only; OCR output is always low confidence).
 - Sales invoices, payments, bank reconciliation, multi-currency revaluation, VAT return.
 - Per-tenant chart upload UI (API exists: `PUT /chart`); the default chart is a **sample**, labelled as such. VAT codes in it are sample codes.
 - Rule base of the advisor is small and hand-written; Norwegian section references are marked "verify". No language model.
@@ -58,7 +68,7 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 
 ## Tests
 
-`analysis/tests/test_accounting_agent.py` (43, synthetic fixtures: extraction, QR/barcode, priority and differences, duplicates, VAT, balanced entries, credit notes, approval, audit chain, tenant isolation, adapter retries/idempotency, advisor, HTTP flow) and `mobile-global/tests/accounting-format.test.mjs` (5).
+`analysis/tests/test_accounting_ocr.py` (18; OCR, zbar, scanned PDF, safety; needs Tesseract/zbar for 12 of them, which otherwise skip) and `analysis/tests/test_accounting_agent.py` (43, synthetic fixtures: extraction, QR/barcode, priority and differences, duplicates, VAT, balanced entries, credit notes, approval, audit chain, tenant isolation, adapter retries/idempotency, advisor, HTTP flow) and `mobile-global/tests/accounting-format.test.mjs` (5).
 
 ## Screenshots
 

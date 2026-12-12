@@ -58,6 +58,24 @@ def pdf_embedded_xml(content: bytes) -> Optional[bytes]:
     return None
 
 
+MAX_OCR_PAGES = 5
+
+
+def pdf_page_images(content: bytes) -> list[bytes]:
+    """Embedded raster images of the first pages (a scanned PDF is one picture per page). No renderer is needed; vector-only pages give nothing."""
+    from pypdf import PdfReader
+    reader = PdfReader(io.BytesIO(content))
+    out: list[bytes] = []
+    for page in reader.pages[:MAX_OCR_PAGES]:
+        try:
+            for img in page.images[:2]:
+                if len(img.data) <= 10 * 1024 * 1024:
+                    out.append(img.data)
+        except Exception:
+            continue
+    return out
+
+
 def pdf_text(content: bytes) -> str:
     from pypdf import PdfReader
     if not content.startswith(b"%PDF") or len(content) > MAX_PDF:
@@ -84,9 +102,9 @@ def _iso(d: str) -> Optional[str]:
     return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else d
 
 
-def parse_text(text: str) -> dict:
+def parse_text(text: str, fmt: str = "text-layer") -> dict:
     """Low-confidence field finder on printed text. Only fields that are literally found are returned; line items are NOT read from text."""
-    out: dict = {"format": "text-layer", "source": "text"}
+    out: dict = {"format": fmt, "source": "text"}
     for path, pat in _PATTERNS.items():
         m = re.search(pat, text, re.I)
         if not m:
@@ -128,11 +146,45 @@ def merge(sources: dict[str, dict]) -> dict:
     return {"invoice": merged, "provenance": prov, "differences": diffs, "sourcesPresent": present}
 
 
+def _ocr_source(text: str, notes: list[str]) -> Optional[dict]:
+    """OCR text -> text source, or None (with a note) when not a single invoice field was recognised, so noise never counts as evidence."""
+    parsed = parse_text(text, "ocr")
+    if len(parsed) <= 2:
+        notes.append("OCR text contained no recognisable invoice fields")
+        return None
+    return parsed
+
+
+def _ocr_pdf(content: bytes, notes: list[str], info: dict) -> str:
+    from . import ocr
+    images = pdf_page_images(content)
+    if not images:
+        notes.append("PDF has no text layer and no embedded page image to read (vector or empty pages)")
+        return ""
+    texts, confs = [], []
+    try:
+        for data in images:
+            res = ocr.ocr_image(data)
+            texts.append(res["text"])
+            if res["confidence"] is not None:
+                confs.append(res["confidence"])
+            info["languages"] = res["languages"]
+    except ocr.ImageRejected as exc:
+        notes.append(f"PDF page image rejected: {exc}")
+    except ocr.OcrUnavailable as exc:
+        notes.append(f"PDF has no text layer (scanned): {exc}")
+        return ""
+    info["confidence"] = round(sum(confs) / len(confs), 1) if confs else None
+    notes.append(f"scanned PDF read by OCR ({len(texts)} page image(s), mean confidence {info['confidence']}): low confidence, check every field")
+    return "\n".join(texts)
+
+
 def extract(filename: str, content: bytes, qr_payloads: Optional[list[str]] = None) -> dict:
     """One uploaded file (XML / PDF / image) plus optional scanned payload strings -> merge() result with notes."""
     name = (filename or "").lower()
     sources: dict[str, dict] = {}
     notes: list[str] = []
+    ocr_info: dict = {}
     xml = None
     if name.endswith(".xml") or content[:200].lstrip().startswith(b"<"):
         xml = content
@@ -143,16 +195,36 @@ def extract(filename: str, content: bytes, qr_payloads: Optional[list[str]] = No
             if text.strip():
                 sources["text"] = parse_text(text)
             else:
-                notes.append("PDF has no text layer (scanned): OCR is not available on this server")
+                text_from_ocr = _ocr_pdf(content, notes, ocr_info)
+                parsed = _ocr_source(text_from_ocr, notes) if text_from_ocr else None
+                if parsed:
+                    sources["text"] = parsed
         except Exception as exc:
             notes.append(f"PDF text could not be read: {exc}")
-    elif name.endswith((".png", ".jpg", ".jpeg", ".webp", ".heic")):
+    elif name.endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif")):
+        from . import ocr
         from .barcode import DecoderUnavailable, decode_image
         try:
             qr_payloads = (qr_payloads or []) + decode_image(content)
         except DecoderUnavailable as exc:
             notes.append(str(exc))
-        notes.append("image OCR is not available on this server; structured data and QR/barcodes only")
+        except (ocr.ImageRejected, ocr.OcrUnavailable) as exc:
+            notes.append(f"barcode decoding: {exc}")
+        try:
+            res = ocr.ocr_image(content)
+            ocr_info.update(languages=res["languages"], confidence=res["confidence"])
+            parsed = _ocr_source(res["text"], notes) if res["text"].strip() else None
+            if parsed:
+                sources["text"] = parsed
+                notes.append(f"text read by OCR ({'+'.join(res['languages'])}, mean confidence {res['confidence']}): low confidence, check every field against the image")
+            elif not res["text"].strip():
+                notes.append("OCR found no text in the image")
+        except ocr.ImageRejected as exc:
+            notes.append(f"image rejected: {exc}")
+        except ocr.OcrUnavailable as exc:
+            notes.append(f"{exc}; structured data and QR/barcodes only")
+    elif name.endswith(".heic"):
+        notes.append("HEIC photos are not supported on the server: share the photo as JPEG/PNG or scan the QR code in the app")
     else:
         notes.append("unsupported file type (use EHF/UBL XML, PDF or an image)")
     if xml is not None:
@@ -167,4 +239,6 @@ def extract(filename: str, content: bytes, qr_payloads: Optional[list[str]] = No
     result = merge(sources)
     result["qr"] = parsed_qr
     result["notes"] = notes
+    if ocr_info:
+        result["ocr"] = ocr_info
     return result

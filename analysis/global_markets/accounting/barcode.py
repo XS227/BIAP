@@ -15,7 +15,10 @@ class DecoderUnavailable(RuntimeError):
 
 
 def decode_image(content: bytes) -> list[str]:
-    """Decode QR codes / barcodes in an image. Needs an optional decoder library on the server; without one it says so (no OCR guess)."""
+    """Decode QR codes / barcodes in an image. Order: zbar (server program), then zxing-cpp, then OpenCV; without any it says so (no OCR guess)."""
+    from . import ocr
+    if ocr.zbar_available():
+        return ocr.zbar_decode(content)
     try:
         import zxingcpp                                # type: ignore
         from PIL import Image                          # type: ignore
@@ -30,7 +33,7 @@ def decode_image(content: bytes) -> list[str]:
         text, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
         return [text] if text else []
     except ImportError:
-        raise DecoderUnavailable("no barcode decoder installed on this server (zxing-cpp or opencv); scan with the camera or upload the e-invoice XML")
+        raise DecoderUnavailable("no barcode decoder installed on this server (zbar, zxing-cpp or opencv); scan with the camera or upload the e-invoice XML")
 
 
 def _swiss(lines: list[str]) -> dict:
