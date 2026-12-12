@@ -6,7 +6,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
-import { accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
+import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
 import { approveBlockers, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals } from '@/lib/accounting-format';
 
 type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
@@ -64,6 +64,7 @@ export default function AccountingScreen() {
       <T s={styles.title}>Accounting & ERP Agent</T>
       <T c={colors.textSecondary} s={{ fontSize: 10.5 }}>Phase 1 · drafts only. BIAP never posts, pays or sends anything without your approval. Your documents are processed in memory and only extracted data is kept.</T>
     </View>
+    {ACCOUNTING_TEST_BUILD ? <View style={[styles.note, { borderColor: Brand.warning }]}><T s={styles.bold}>TEST BUILD · staging server, test data only. Do not upload real client documents.</T></View> : null}
     {msg ? <View style={[styles.note, { borderColor: Brand.warning }]}><T>{msg}</T></View> : null}
     {busy ? <ActivityIndicator style={{ marginVertical: 8 }} /> : null}
 

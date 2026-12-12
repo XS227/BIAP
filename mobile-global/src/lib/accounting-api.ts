@@ -8,10 +8,15 @@ export type Doc = { id: string; status: 'ok' | 'needs_review' | 'blocked'; invoi
 export type DocRow = { id: string; status: string; invoiceId: string | null; supplier: string | null; gross: string | null; currency: string | null; issueDate: string | null };
 export type Advice = { answer: string; citations: { standard: string; ref: string }[]; confidence: 'high' | 'medium' | 'low' | 'unsure'; usedData: string[]; posted: false };
 
-const BASE = `${GLOBAL_API_BASE}/global/accounting`;
+/** Test builds only: a separate accounting API (staging) and a fixed test token, so the real login/session is never sent there. Unset in normal builds. */
+const ACCOUNTING_BASE = (process.env.EXPO_PUBLIC_ACCOUNTING_API_BASE || '').replace(/\/$/, '');
+const TEST_TOKEN = process.env.EXPO_PUBLIC_ACCOUNTING_TEST_TOKEN || '';
+export const ACCOUNTING_TEST_BUILD = Boolean(ACCOUNTING_BASE && TEST_TOKEN);
+const BASE = `${ACCOUNTING_BASE || GLOBAL_API_BASE}/global/accounting`;
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const r = await authFetch(`${BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) } });
+  const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) };
+  const r = ACCOUNTING_TEST_BUILD ? await fetch(`${BASE}${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${BASE}${path}`, { ...init, headers });
   if (r.status === 404) throw new Error('The Accounting module is not enabled on this server.');
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : body.detail?.message || `HTTP ${r.status}`);
