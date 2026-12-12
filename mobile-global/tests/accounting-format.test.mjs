@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices } = await import('../src/lib/accounting-format.ts');
+const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices, netSuggestion } = await import('../src/lib/accounting-format.ts');
 
 const entry = (over = {}) => ({ id: 'je_1', docId: 'd', status: 'draft', period: '2026-11', version: 1, balanced: true, openLines: [], problems: [], reasoning: '', debitTotal: '1250.00', creditTotal: '1250.00',
   lines: [{ side: 'debit', account: '6540', amount: '1000.00', vatCode: '1', reasoning: 'r', kind: 'expense' }, { side: 'debit', account: '2710', amount: '250.00', vatCode: '1', reasoning: 'r', kind: 'vat' }, { side: 'credit', account: '2400', amount: '1250.00', vatCode: null, reasoning: 'r', kind: 'payable' }], ...over });
@@ -32,11 +32,26 @@ test('only real changes are sent', () => {
   assert.deepEqual(changedFields(rows, {}), {});
 });
 
-test('a VAT line offers the input-VAT account whatever its account type; other lines do not', () => {
-  const accounts = { 2400: { name: 'Payable', type: 'liability' }, 2710: { name: 'Input VAT', type: 'liability' }, 6540: { name: 'Office supplies', type: 'expense' } };
-  const vatCodes = { 1: { kind: 'input', account: '2710' }, 11: { kind: 'input', account: '2710' }, 0: { kind: 'none', account: null } };
-  const codes = (kind, v = vatCodes) => accountChoices({ kind }, accounts, v).map(([c]) => c);
-  assert.deepEqual(codes('vat'), ['2710', '6540']);
-  assert.deepEqual(codes('expense'), ['6540']);
-  assert.deepEqual(codes('vat', {}), ['6540']);
+const accounts = { 2400: { name: 'Payable', type: 'liability' }, 2710: { name: 'Input VAT', type: 'liability' }, 6800: { name: 'Kontorrekvisita', type: 'expense' }, 6420: { name: 'Leie datasystemer', type: 'expense' } };
+const vat = { 1: { kind: 'input', verified: true }, 12: { kind: 'input', verified: false } };
+const codes = (kind, q = '') => accountChoices({ kind }, accounts, vat, '2710', q).map(([c]) => c);
+test('the picker offers the full chart; the input-VAT account comes first on a VAT line', () => {
+  assert.deepEqual(codes('vat'), ['2710', '2400', '6420', '6800']);
+  assert.deepEqual(codes('expense'), ['6420', '6800', '2400', '2710']);
+});
+test('the picker searches number and name', () => { assert.deepEqual(codes('expense', 'rekvi'), ['6800']); assert.deepEqual(codes('vat', '27'), ['2710']); assert.deepEqual(codes('vat', 'zzz'), []); });
+test('net is only suggested when gross and VAT are known and net is not', () => {
+  assert.deepEqual(netSuggestion({ totals: { gross: '750.00', vat: '150.00' } }), { net: '600.00', gross: '750.00', vat: '150.00' });
+  assert.equal(netSuggestion({ totals: { gross: '750.00', vat: '150.00', net: '600.00' } }), null);
+  assert.equal(netSuggestion({ totals: { gross: '750.00' } }), null);
+  assert.equal(netSuggestion({}), null);
+});
+test('approval is disabled without a VAT code, with an unverified one, or before the fixed-asset review', () => {
+  const withVat = (patch) => entry({ lines: entry().lines.map((l, i) => i === 1 ? { ...l, ...patch } : l) });
+  assert.match(approveBlockers(withVat({ vatCode: null }), 'ok', vat).join(' '), /choose a VAT code/);
+  assert.match(approveBlockers(withVat({ vatCode: '12' }), 'ok', vat).join(' '), /UNVERIFIED/);
+  assert.deepEqual(approveBlockers(withVat({ vatCode: '1' }), 'ok', vat), []);
+  const asset = (patch) => entry({ lines: entry().lines.map((l, i) => i === 0 ? { ...l, account: '1250', assetReview: 'check', ...patch } : l) });
+  assert.match(approveBlockers(asset({}), 'ok').join(' '), /fixed asset/);
+  assert.deepEqual(approveBlockers(asset({ assetReviewed: '1250' }), 'ok'), []);
 });

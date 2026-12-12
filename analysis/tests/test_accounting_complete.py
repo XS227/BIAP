@@ -37,8 +37,8 @@ def test_typing_the_supplier_name_unblocks_and_creates_a_draft_proposal(led):
     assert d2["status"] != "blocked" and d2["invoice"]["supplier"]["name"] == "Test Supplier AS"
     assert d2["invoice"]["userEntered"] == ["supplier.name"] and "user" in d2["sources"]
     e = d2["entries"][0]
-    assert e["status"] == "draft" and e["openLines"]                       # no lines in OCR text: the person still chooses the accounts
-    with pytest.raises(LedgerError, match="account not chosen"):
+    assert e["status"] == "draft"                                           # no lines in OCR text: the person still picks the VAT code
+    with pytest.raises(LedgerError, match="choose a VAT code"):
         led.approve_entry("user-a", e["id"], confirm=True, expected_version=e["version"])
 
 
@@ -46,7 +46,7 @@ def test_full_path_from_blocked_to_approved(led):
     d = register_ocr(led)
     d = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1 000,00"})
     e = d["entries"][0]
-    lines = [{**l, "account": {"expense": "6540", "vat": "2710"}.get(l["kind"], l["account"])} for l in e["lines"]]
+    lines = [{**l, "account": {"expense": "6800", "vat": "2710"}.get(l["kind"], l["account"]), "vatCode": "1" if l["kind"] == "vat" else l["vatCode"]} for l in e["lines"]]
     e2 = led.edit_entry("user-a", e["id"], lines)
     ok = led.approve_entry("user-a", e2["id"], confirm=True, expected_version=e2["version"])
     assert ok["status"] == "approved"
@@ -165,7 +165,7 @@ def test_fields_over_http(client):
 def test_vat_line_of_a_totals_only_document_can_be_booked_on_2710_and_approved(led):
     d = register_ocr(led, OCR_TEXT)
     e = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1000.00"})["entries"][0]
-    lines = [{**l, "account": {"expense": "6540", "vat": "2710"}.get(l["kind"], l["account"])} for l in e["lines"]]
+    lines = [{**l, "account": {"expense": "6800", "vat": "2710"}.get(l["kind"], l["account"]), "vatCode": "1" if l["kind"] == "vat" else l["vatCode"]} for l in e["lines"]]
     e = led.edit_entry("user-a", e["id"], lines)
     assert [l["kind"] for l in e["lines"]] == ["expense", "vat", "payable"] and e["openLines"] == []
     assert led.approve_entry("user-a", e["id"], confirm=True, expected_version=e["version"])["status"] == "approved"

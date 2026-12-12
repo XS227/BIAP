@@ -14,26 +14,42 @@ export function totals(lines: { side: string; amount: string }[]) {
 }
 
 /** Why the Approve button is disabled. Empty list = the user may approve. The server repeats every check. */
-export function approveBlockers(e: Entry, docStatus: string): string[] {
+export function approveBlockers(e: Entry, docStatus: string, vatCodes?: ChartVatCodes): string[] {
   const why: string[] = [];
   if (e.status !== 'draft') why.push(`Entry is ${e.status}.`);
   if (docStatus === 'blocked') why.push('The document is blocked by validation errors.');
-  e.lines.forEach((l, i) => { if (!l.account) why.push(`Line ${i + 1}: choose an account.`); });
+  e.lines.forEach((l, i) => {
+    if (!l.account) why.push(`Line ${i + 1}: choose an account.`);
+    if (l.kind === 'vat' && !l.vatCode) why.push(`Line ${i + 1}: choose a VAT code.`);
+    if (l.vatCode && vatCodes && vatCodes[l.vatCode]?.verified !== true) why.push(`Line ${i + 1}: VAT code ${l.vatCode} is UNVERIFIED.`);
+    if (l.assetReview && l.assetReviewed !== l.account) why.push(`Line ${i + 1}: accountant review of a possible fixed asset.`);
+  });
   const t = totals(e.lines);
   if (!t.balanced) why.push(`Not balanced: debit ${(t.debit / 100).toFixed(2)} vs credit ${(t.credit / 100).toFixed(2)}.`);
   if (!e.period) why.push('Accounting period missing.');
   return why;
 }
 
-export type ChartAccounts = Record<string, { name: string; type: string }>;
-export type ChartVatCodes = Record<string, { kind?: string; account?: string | null }>;
+export type ChartAccounts = Record<string, { name: string; type: string; capitalCandidate?: boolean }>;
+export type ChartVatCodes = Record<string, { kind?: string; account?: string | null; rate?: number; verified?: boolean }>;
+export type ChartDefaults = { inputVatAccount?: string; fixedAssetAccount?: string };
 
-/** Accounts offered for an open line. A VAT line always offers the accounts of the input-VAT codes, whatever their account type. */
-export function accountChoices(line: { kind?: string }, accounts: ChartAccounts, vatCodes: ChartVatCodes = {}): [string, { name: string; type: string }][] {
-  const usual = Object.entries(accounts).filter(([, a]) => a.type === 'expense' || a.type === 'asset');
-  if (line.kind !== 'vat') return usual;
-  const vat = [...new Set(Object.values(vatCodes).filter((v) => v.kind === 'input' && v.account && accounts[v.account]).map((v) => v.account as string))].sort();
-  return [...vat.map((c): [string, { name: string; type: string }] => [c, accounts[c]]), ...usual.filter(([c]) => !vat.includes(c))];
+/** The whole chart for one line, filtered by the search text. The likely accounts come first: on a VAT line the tenant's input-VAT
+ *  account(s) whatever their account type, otherwise expense and asset accounts. */
+export function accountChoices(line: { kind?: string }, accounts: ChartAccounts, vatCodes: ChartVatCodes = {}, inputVatAccount?: string, query = ''): [string, { name: string; type: string }][] {
+  const vat = [inputVatAccount, ...Object.values(vatCodes).filter((v) => v.kind === 'input').map((v) => v.account)];
+  const first = (code: string, type: string) => line.kind === 'vat' ? vat.includes(code) : type === 'expense' || type === 'asset';
+  const q = query.trim().toLowerCase();
+  return Object.entries(accounts).filter(([c, a]) => !q || c.includes(q) || a.name.toLowerCase().includes(q))
+    .sort(([c1, a1], [c2, a2]) => Number(first(c2, a2.type)) - Number(first(c1, a1.type)) || c1.localeCompare(c2));
+}
+
+/** "net = gross - VAT" when the net amount was not read. A suggestion the person confirms with one tap; it is never filled in. */
+export function netSuggestion(invoice: any): { net: string; gross: string; vat: string } | null {
+  const t = invoice?.totals || {};
+  const gross = cents(t.gross), vat = cents(t.vat);
+  if (cents(t.net) != null || gross == null || vat == null || Math.abs(vat) > Math.abs(gross)) return null;
+  return { net: ((gross - vat) / 100).toFixed(2), gross: (gross / 100).toFixed(2), vat: (vat / 100).toFixed(2) };
 }
 
 /** Header fields a person may type (mirrors the server's /field-spec). */

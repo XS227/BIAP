@@ -35,7 +35,7 @@ RULES = [
      "cites": [{"standard": "EU VAT Directive 2006/112/EC", "ref": "Art. 168 and Art. 178"}, {"standard": "Merverdiavgiftsloven (Norway)", "ref": "§ 8-1 (right to deduct)"}], "confidence": "medium", "verify": True},
     {"id": "vat_representation_no", "keywords": ["representation", "entertainment", "client dinner", "gift", "representasjon", "kundemiddag"],
      "text": "In Norway input VAT on representation (entertainment) is generally not deductible; gifts have their own limits. Confirm the exact case with a qualified accountant.",
-     "cites": [{"standard": "Merverdiavgiftsloven (Norway)", "ref": "§ 8-4 (limits for representation and gifts)"}], "confidence": "medium", "verify": True},
+     "cites": [{"standard": "Merverdiavgiftsloven (Norway)", "ref": "§ 8-3 (1) e (representation) and f (gifts)"}], "confidence": "medium", "verify": True},
     {"id": "invoice_content", "keywords": ["invoice requirements", "required on invoice", "what must an invoice", "bilag krav", "fakturakrav"],
      "text": "A VAT invoice must show, among other things, date, sequential number, supplier and customer identification, description, taxable amount per rate, the rate and the VAT amount.",
      "cites": [{"standard": "EU VAT Directive 2006/112/EC", "ref": "Art. 226"}], "confidence": "high", "verify": False},
@@ -105,12 +105,14 @@ def answer(question: str, *, documents: list[dict], entries: list[dict], chart: 
             conf = conf or "low"
     for r in RULES:
         if any(k in q for k in r["keywords"]):
-            parts.append(r["text"] + (" (National reference - verify with a qualified accountant.)" if r["verify"] else ""))
+            parts.append(r["text"])
             cites += r["cites"]
             conf = r["confidence"] if conf is None else ("medium" if r["confidence"] != "high" and conf == "high" else conf)
     if not parts:
         return {"answer": "I am not sure: I found no rule or data in your documents that answers this. Rephrase with the invoice number, the period or the standard you mean - or ask your accountant.",
                 "citations": [], "confidence": "unsure", "usedData": [], "posted": False}
+    if any(r["verify"] and any(k in q for k in r["keywords"]) for r in RULES):
+        notes.append("(National reference - verify with a qualified accountant.)")
     if conf == "low" or any(r.get("verify") for r in RULES if any(k in q for k in r["keywords"])):
         notes.append("I am not fully certain; treat this as guidance, not advice.")
     return {"answer": "\n".join(parts + notes), "citations": cites, "confidence": conf or "medium", "usedData": sorted(set(used)), "posted": False}

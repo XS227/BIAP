@@ -20,8 +20,8 @@ def test_keyword_does_not_match_inside_other_words(text):
 
 
 @pytest.mark.parametrize("text,expected", [("Monthly rent", "6300"), ("Rent, Dec", "6300"), ("RENT (building)", "6300"),
-                                           ("Leie av lokaler", "6300"), ("Cloud-hosting", "6800"), ("Taxi/airport", "7140"), ("Reise: Oslo", "7140"),
-                                           ("Verktøy", "6500"), ("Papir A4", "6540")])
+                                           ("Leie av lokaler", "6300"), ("Cloud-hosting", "6420"), ("Taxi/airport", "7140"), ("Reise: Oslo", "7140"),
+                                           ("Håndverktøy", "6510"), ("Papir A4", "6800")])
 def test_keyword_matches_whole_words_with_punctuation_and_norwegian_letters(text, expected):
     assert journal._classify(text, ACC)[0] == expected
 
@@ -92,7 +92,7 @@ def test_sample_chart_still_proposes_the_same_codes():
 
 
 def test_ambiguous_vat_goes_to_human_review_and_blocks_approval_until_chosen():
-    ch = chart({"1": {"rate": 25, "kind": "input", "account": "2710"}, "21": {"rate": 25, "kind": "input", "account": "2711"}, "0": {"rate": 0, "kind": "none", "account": None}})
+    ch = chart({c: {"rate": 25, "kind": "input", "account": a, "verified": True} for c, a in (("1", "2710"), ("21", "2711"))} | {"0": {"rate": 0, "kind": "none", "account": None, "verified": True}})
     p = journal.propose(invoice.parse_ubl(ubl()), ch)
     vat = [l for l in p["lines"] if l["kind"] == "vat"][0]
     exp = [l for l in p["lines"] if l["kind"] == "expense"][0]

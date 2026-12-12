@@ -1,29 +1,55 @@
 """Tenant chart of accounts + VAT-code table. The default is a SAMPLE for tests/first run (Norwegian-style); a tenant replaces it with its own."""
 from __future__ import annotations
 
+SAFT_CODES = "https://github.com/Skatteetaten/saf-t (Standard Tax Codes)"
+ASSET_RULE = "https://www.skatteetaten.no/bedrift-og-organisasjon/skatt/skattemelding-naringsdrivende/fradrag/kontor-bil-og-utstyr/anskaffelser/ and skatteloven § 14-40"
+
+
+def _exp(name, *keywords, capital=False):
+    return {"name": name, "type": "expense", "keywords": list(keywords), "capitalCandidate": capital}
+
+
+# Norwegian SAMPLE DEFAULTS approved by the owner on 12 Dec 2026. Not mandatory: every account, VAT code and limit is tenant-configurable.
+# "approved": False marks entries the owner has not approved (kept or added by the developer).
 SAMPLE_CHART = {
     "name": "SAMPLE chart (replace with the tenant's own)",
     "accounts": {
+        "1250": {"name": "Inventar og utstyr (anleggsmiddel)", "type": "asset", "approved": False},
         "2400": {"name": "Accounts payable (leverandørgjeld)", "type": "liability"},
         "2710": {"name": "Input VAT (inngående merverdiavgift)", "type": "liability"},
-        "6300": {"name": "Rent and premises", "type": "expense", "keywords": ["rent", "lease", "leie", "premises"]},
-        "6500": {"name": "Tools and small equipment", "type": "expense", "keywords": ["tool", "verktøy", "equipment", "utstyr"]},
-        "6540": {"name": "Office supplies", "type": "expense", "keywords": ["office", "kontor", "paper", "papir", "stationery"]},
-        "6800": {"name": "Office services and software", "type": "expense", "keywords": ["software", "license", "subscription", "abonnement", "cloud", "hosting"]},
-        "7140": {"name": "Travel expenses", "type": "expense", "keywords": ["travel", "reise", "flight", "hotel", "taxi"]},
-        "7320": {"name": "Advertising", "type": "expense", "keywords": ["advert", "reklame", "marketing"]},
-        "7790": {"name": "Other operating expenses", "type": "expense", "keywords": []},
-        "7770": {"name": "Rounding", "type": "expense", "keywords": []},
+        "6300": {**_exp("Rent and premises", "rent", "lease", "leie", "premises"), "approved": False},
+        "6420": _exp("Leie datasystemer", "software", "saas", "license", "licence", "subscription", "abonnement", "programvare", "lisens", "cloud", "hosting"),
+        "6500": _exp("Motordrevet verktøy", "bormaskin", "drill", "elektroverktøy", "power tool", capital=True),
+        "6510": _exp("Håndverktøy", "håndverktøy", "hand tool", capital=True),
+        "6540": _exp("Inventar", "inventar", "møbler", "furniture", "chair", "desk", "stol", "skrivebord", capital=True),
+        "6800": _exp("Kontorrekvisita", "kontorrekvisita", "rekvisita", "office supplies", "stationery", "papir", "paper", capital=True),
+        "6810": _exp("Datakostnad", "datakostnad", "it support", "it services", "it-tjenester", capital=True),
+        "7140": {**_exp("Travel expenses", "travel", "reise", "flight", "hotel", "taxi"), "approved": False},
+        "7320": {**_exp("Advertising", "advert", "reklame", "marketing"), "approved": False},
+        "7740": _exp("Øredifferanser"),
+        "7770": _exp("Bank- og kortgebyr", "bankgebyr", "kortgebyr", "bank fee", "card fee", "bank charges"),
+        "7790": _exp("Annen kostnad", capital=True),
     },
-    "payableAccount": "2400", "roundingAccount": "7770",
+    "payableAccount": "2400", "roundingAccount": "7740", "fixedAssetAccount": "1250",
+    "inputVatAccount": "2710",   # tenant default; VAT codes themselves carry no ledger account (a code may override with "account")
     "vatCodes": {
-        "1": {"rate": 25, "kind": "input", "account": "2710", "note": "sample code"},
-        "11": {"rate": 15, "kind": "input", "account": "2710", "note": "sample code"},
-        "12": {"rate": 12, "kind": "input", "account": "2710", "note": "sample code"},
-        "0": {"rate": 0, "kind": "none", "account": None, "note": "no VAT"},
+        "1": {"rate": 25, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, regular rate"},
+        "11": {"rate": 15, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, middle rate"},
+        "12": {"rate": 12, "kind": "input", "verified": False, "source": SAFT_CODES,
+               "note": "UNVERIFIED: the official list has 12 = raw fish; the low rate is code 13. Approval is blocked."},
+        "0": {"rate": 0, "kind": "none", "verified": True, "source": SAFT_CODES, "note": "no VAT treatment"},
     },
+    # date-effective capitalisation limits (tenant-configurable); a line at or above the limit, or long-lived, goes to the accountant
+    "capitalisation": [
+        {"from": None, "threshold": 15000, "minLifeYears": 3, "currency": "NOK", "verified": True, "source": ASSET_RULE},
+        {"from": "2024-01-01", "threshold": 30000, "minLifeYears": 3, "currency": "NOK", "verified": True, "source": ASSET_RULE},
+    ],
     "isSample": True,
 }
+
+
+def input_vat_account(chart: dict, code) -> str | None:
+    return ((chart.get("vatCodes") or {}).get(code) or {}).get("account") or chart.get("inputVatAccount")
 
 
 def validate_chart(chart: dict) -> list[str]:
@@ -37,6 +63,6 @@ def validate_chart(chart: dict) -> list[str]:
     if chart.get("payableAccount") not in acc:
         errs.append("payableAccount must be one of the accounts")
     for code, v in (chart.get("vatCodes") or {}).items():
-        if v.get("kind") == "input" and v.get("account") not in acc:
-            errs.append(f"VAT code {code}: account {v.get('account')} not in chart")
+        if v.get("kind") == "input" and (v.get("account") or chart.get("inputVatAccount")) not in acc:
+            errs.append(f"VAT code {code}: account {v.get('account') or chart.get('inputVatAccount')} not in chart")
     return errs

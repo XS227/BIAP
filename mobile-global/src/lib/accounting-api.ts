@@ -2,7 +2,7 @@ import { GLOBAL_API_BASE } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 
 export type Issue = { severity: 'error' | 'warn' | 'info'; code: string; field: string | null; message: string };
-export type EntryLine = { side: 'debit' | 'credit'; account: string | null; amount: string; vatCode: string | null; text?: string | null; reasoning: string; kind: string };
+export type EntryLine = { side: 'debit' | 'credit'; account: string | null; amount: string; vatCode: string | null; text?: string | null; reasoning: string; kind: string; assetReview?: string; assetReviewed?: string; usefulLifeYears?: number; expenseAccount?: string | null };
 export type Entry = { id: string; docId: string; status: 'draft' | 'approved' | 'submitted_draft' | 'rejected'; period: string | null; version: number; lines: EntryLine[]; debitTotal: string; creditTotal: string; balanced: boolean; openLines: number[]; problems: string[]; reasoning: string; external?: { provider: string; draftId: string } | null };
 export type Doc = { id: string; status: 'ok' | 'needs_review' | 'blocked'; invoice: any; validation: { status: string; issues: Issue[] }; differences: { field: string; kept: { source: string; value: string }; other: { source: string; value: string } }[]; sources: string[]; entries: Entry[]; notes?: string[]; duplicateOfExisting?: boolean };
 export type DocRow = { id: string; status: string; invoiceId: string | null; supplier: string | null; gross: string | null; currency: string | null; issueDate: string | null };
@@ -19,7 +19,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const r = ACCOUNTING_TEST_BUILD ? await fetch(`${BASE}${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${BASE}${path}`, { ...init, headers });
   if (r.status === 404) throw new Error('The Accounting module is not enabled on this server.');
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : body.detail?.message || `HTTP ${r.status}`);
+  if (!r.ok) throw new Error(typeof body.detail === 'string' ? body.detail : [body.detail?.message || `HTTP ${r.status}`, ...(body.detail?.notes || [])].join(' · '));
   return body as T;
 }
 
@@ -33,6 +33,6 @@ export const editEntry = (id: string, lines: EntryLine[]) => call<Entry>(`/entri
 export const approveEntry = (id: string, expectedVersion: number) => call<Entry>(`/entries/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm: true, expectedVersion }) });
 export const rejectEntry = (id: string) => call<Entry>(`/entries/${id}/reject`, { method: 'POST' });
 export const submitDraft = (id: string, idempotencyKey: string) => call<any>(`/entries/${id}/submit`, { method: 'POST', body: JSON.stringify({ provider: 'sandbox', idempotencyKey, externalApproval: true }) });
-export const getChart = () => call<{ accounts: Record<string, { name: string; type: string }>; vatCodes?: Record<string, { kind?: string; account?: string | null }>; isSample?: boolean }>('/chart');
+export const getChart = () => call<{ accounts: Record<string, { name: string; type: string; capitalCandidate?: boolean }>; vatCodes?: Record<string, { kind?: string; account?: string | null; rate?: number; verified?: boolean }>; inputVatAccount?: string; fixedAssetAccount?: string; isSample?: boolean }>('/chart');
 export const askAdvisor = (question: string) => call<Advice>('/advisor', { method: 'POST', body: JSON.stringify({ question }) });
 export const getAudit = () => call<{ verified: boolean; log: { seq: number; ts: string; actor: string; action: string; subject: string }[] }>('/audit');

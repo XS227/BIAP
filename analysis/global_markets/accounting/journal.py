@@ -8,6 +8,7 @@ import re
 from decimal import Decimal
 from typing import Any, Mapping, Optional
 
+from .coa import SAMPLE_CHART, input_vat_account
 from .money import D, q, s
 
 
@@ -55,6 +56,49 @@ def select_vat_code(rate: Optional[Decimal], vat_codes: Mapping[str, Any], direc
             "why": f"{len(cands)} {direction} VAT codes match {s(rate)}% ({', '.join(sorted(cands))}); a person must choose"}
 
 
+def capital_setting(chart: Mapping[str, Any], date: Optional[str]) -> Optional[Mapping[str, Any]]:
+    """The capitalisation limit in force on `date` (tenant table; the verified sample table when the tenant has none)."""
+    rules = chart.get("capitalisation") or SAMPLE_CHART["capitalisation"]
+    if not date:
+        return None
+    live = [r for r in rules if not r.get("from") or r["from"] <= date]
+    return max(live, key=lambda r: r.get("from") or "") if live else None
+
+
+def asset_check(line: Mapping[str, Any], chart: Mapping[str, Any], date: Optional[str], currency: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """Capital asset or current expense? -> (review reason | None, hard block | None). Amounts are excl. deductible VAT.
+
+    Owner rule (12 Dec 2026): at or above the limit OR long-lived -> propose the fixed-asset account and ask the accountant.
+    (Tax law makes capitalising mandatory when BOTH hold, so this asks in more cases than the law requires.)"""
+    if line.get("kind") != "expense":
+        return None, None
+    acct = line.get("account")
+    if acct and acct != chart.get("fixedAssetAccount") and not (chart["accounts"].get(acct) or {}).get("capitalCandidate"):
+        return None, None
+    rule = capital_setting(chart, date)
+    if rule is None:
+        return None, "capital-asset rule cannot be applied without a document date"
+    if rule.get("verified") is not True:
+        return None, f"the capitalisation limit in force ({rule.get('threshold')} {rule.get('currency')}) is UNVERIFIED"
+    limit, years = D(rule["threshold"]), rule["minLifeYears"]
+    life, amount = line.get("usefulLifeYears"), D(line.get("amount"))
+    both = "tax law requires capitalising only when the cost is at or above the limit AND the life is at least " + f"{years} years"
+    if currency and currency != rule.get("currency", "NOK"):
+        return f"amount in {currency} cannot be compared with the {rule.get('currency')} limit; check whether this is a fixed asset", None
+    if amount is not None and amount >= limit:
+        return f"amount {s(amount)} is at or above the limit of {s(limit)} {rule.get('currency')}: possible fixed asset ({both})", None
+    if life is not None and float(life) >= years:
+        return f"useful life {life} years: long-lived, possible fixed asset ({both})", None
+    return None, None
+
+
+def _apply_asset_rule(row: dict, chart: Mapping[str, Any], date: Optional[str], currency: Optional[str]) -> None:
+    reason, _ = asset_check(row, chart, date, currency)
+    fixed = chart.get("fixedAssetAccount")
+    if reason and fixed in chart["accounts"]:
+        row.update(expenseAccount=row["account"], account=fixed, assetReview=reason)
+
+
 def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optional[str] = None) -> dict:
     acc, vcodes = chart["accounts"], chart.get("vatCodes", {})
     credit = inv.get("documentType") == "credit_note"
@@ -87,13 +131,18 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
             if sel["status"] != "matched" and D(ln.get("vatRate")) not in (None, Decimal(0)):
                 row["vatReview"] = sel["status"]
                 row["vatCandidates"] = sel["candidates"]
+            _apply_asset_rule(row, chart, date, inv.get("currency"))
             out.append(row)
     else:
         net = D((inv.get("totals") or {}).get("net"))
         if net is not None:
             sd, amt = side(abs(net), net >= 0)
-            out.append({"side": sd, "account": None, "amount": s(amt), "vatCode": None, "text": "document net (no line items)",
-                        "reasoning": "no line items in the source, so no account can be derived; the user must choose", "kind": "expense"})
+            words = [w for w in inv.get("lineText") or [] if w]
+            code, why = _classify(" ".join(words), acc) if words else (None, "no line items in the source, so no account can be derived; the user must choose")
+            row = {"side": sd, "account": code, "amount": s(amt), "vatCode": None, "text": "; ".join(words) or "document net (no line items)",
+                   "reasoning": why, "kind": "expense"}
+            _apply_asset_rule(row, chart, date, inv.get("currency"))
+            out.append(row)
     # input VAT per rate bucket
     for b in breakdown:
         v = D(b.get("vat"))
@@ -101,7 +150,7 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
             continue
         sel = select_vat_code(D(b.get("rate")), vcodes, "input", b.get("category"))
         code = sel["code"]
-        vat_acc = vcodes.get(code, {}).get("account") if code else None
+        vat_acc = input_vat_account(chart, code) if code else None
         sd, amt = side(abs(v), v >= 0)
         row = {"side": sd, "account": vat_acc, "amount": s(amt), "vatCode": code, "text": f"input VAT {b.get('rate')}%",
                "reasoning": (f"VAT {s(v)} at {b.get('rate')}% on {b.get('taxable')}; VAT code {code} -> account {vat_acc}" if code else
@@ -114,7 +163,9 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
         vat = D((inv.get("totals") or {}).get("vat"))
         if vat:
             sd, amt = side(abs(vat), vat >= 0)
-            out.append({"side": sd, "account": None, "amount": s(amt), "vatCode": None, "text": "input VAT", "reasoning": "VAT total without a rate breakdown; the user must choose the VAT code/account", "kind": "vat"})
+            acct = chart.get("inputVatAccount")
+            out.append({"side": sd, "account": acct, "amount": s(amt), "vatCode": None, "text": "input VAT", "kind": "vat",
+                        "reasoning": "VAT total without a rate breakdown: the tenant's default input-VAT account is proposed; the user must choose the VAT code"})
     # payable
     pay = chart.get("payableAccount")
     sd = "debit" if credit else "credit"        # the payable is the opposite side of the cost
@@ -157,6 +208,15 @@ def check_entry(entry: Mapping[str, Any], chart: Mapping[str, Any]) -> list[str]
             why.append(f"line {i + 1}: VAT code needs a person's choice ({l['vatReview']}){cand}")
         elif l.get("vatCode") and l["vatCode"] not in (chart.get("vatCodes") or {}):
             why.append(f"line {i + 1}: VAT code {l['vatCode']} is not in the tenant table")
+        elif l.get("vatCode") and chart["vatCodes"][l["vatCode"]].get("verified") is not True:
+            why.append(f"line {i + 1}: VAT code {l['vatCode']} is UNVERIFIED; approval is blocked until the tenant table confirms it")
+        elif l.get("kind") == "vat" and not l.get("vatCode"):
+            why.append(f"line {i + 1}: choose a VAT code")
+        review, block = asset_check(l, chart, entry.get("documentDate"), entry.get("currency"))
+        if block:
+            why.append(f"line {i + 1}: {block}")
+        elif review and l.get("assetReviewed") != l.get("account"):
+            why.append(f"line {i + 1}: accountant review needed ({review})")
         a = D(l.get("amount"))
         if a is None or a <= 0:
             why.append(f"line {i + 1}: amount must be positive")

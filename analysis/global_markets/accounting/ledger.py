@@ -232,13 +232,26 @@ class Ledger:
         if e["status"] != "draft":
             raise LedgerError("only a draft entry can be edited")
         body = {k: e[k] for k in ("documentDate", "currency", "reasoning", "problems")}
-        body["lines"] = [{**l, "reasoning": l.get("reasoning") or "edited by the user"} for l in lines]
+        chart, old = self.chart(), e["lines"]
+        new = []
+        for i, l in enumerate(lines):
+            row = {**l, "reasoning": l.get("reasoning") or "edited by the user"}
+            if len(lines) == len(old):
+                row["kind"] = old[i].get("kind")               # the kind of a line is the system's, not the client's
+            review, _ = journal.asset_check(row, chart, e["documentDate"], e["currency"])
+            row.pop("assetReview", None)
+            if review:
+                row["assetReview"] = review
+            new.append(row)
+        lines = body["lines"] = new
         deb = sum((D(l["amount"]) for l in lines if l.get("side") == "debit" and D(l.get("amount"))), Decimal(0))
         cre = sum((D(l["amount"]) for l in lines if l.get("side") == "credit" and D(l.get("amount"))), Decimal(0))
         body.update({"debitTotal": s(deb), "creditTotal": s(cre), "balanced": deb == cre, "openLines": [i for i, l in enumerate(lines) if not l.get("account")], "period": period or e["period"]})
         self.db.execute("UPDATE entries SET body=?, period=?, version=version+1 WHERE id=?", (json.dumps(body), body["period"], entry_id))
         self.db.commit()
-        self.audit(actor, "entry.edited", entry_id, {"version": e["version"] + 1, "lines": len(lines)})
+        self.audit(actor, "entry.edited", entry_id, {"version": e["version"] + 1, "lines": len(lines),
+                                                  "accounts": [x.get("account") for x in lines], "vatCodes": [x.get("vatCode") for x in lines],
+                                                  "assetConfirmed": [x.get("account") for x in lines if x.get("assetReviewed")]})
         return self.get_entry(entry_id)
 
     def approve_entry(self, actor: str, entry_id: str, *, confirm: bool, expected_version: int) -> dict:

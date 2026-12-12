@@ -91,15 +91,51 @@ _PATTERNS = {
     "issueDate": r"(?:invoice date|fakturadato|rechnungsdatum|date)\s*[:]?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./]\d{2}[./]\d{4})",
     "dueDate": r"(?:due date|forfallsdato|förfallodatum|fälligkeitsdatum)\s*[:]?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./]\d{2}[./]\d{4})",
     "supplier.orgNumber": r"(?:org\.?\s*(?:nr|no|number)|organisasjonsnummer)\.?\s*[:]?\s*(\d{3}\s?\d{3}\s?\d{3})",
-    "totals.gross": r"(?:total(?: incl\.? (?:vat|mva))?|å betale|to pay|amount due|sum å betale)\s*[:]?\s*(?:[A-Z]{3}\s*)?([\d.,\s]+\d)",
+    # tolerant of common OCR misreads on photos: å read as a, ':' as ';', NOK as N0K
+    "totals.gross": r"(?:sum\s*[åaà]\s*betale|å\s*betale|total(?: incl\.? (?:vat|mva))?|to pay|amount due)[ \t]*[:;.\-]?[ \t]*(?:(?:N[O0]K|SEK|DKK|EUR|USD|GBP|CHF|KR)\.?[ \t]*)?(\d(?:[\d.,  ]*\d)?)",
     "totals.vat": r"(?:vat|mva|moms)\s*(?:\d+\s*%)?\s*[:]?\s*(?:[A-Z]{3}\s*)?([\d.,\s]+\d)",
-    "currency": r"\b(NOK|SEK|DKK|EUR|USD|GBP|CHF)\b",
+    "currency": r"\b(N[O0]K|SEK|DKK|EUR|USD|GBP|CHF)\b",
 }
 
 
 def _iso(d: str) -> Optional[str]:
     m = re.fullmatch(r"(\d{2})[./](\d{2})[./](\d{4})", d)
     return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else d
+
+
+_COMPANY = re.compile(r"^[A-ZÆØÅ0-9][\w&.,'’ \-]{1,60}[ ](?:AS|ASA|ANS|DA|ENK|SA|AB|ApS|A/S|GmbH|Ltd\.?|Limited|Inc\.?|LLC|Oy)$")
+_BUYER = re.compile(r"^(?:til|kunde|faktura til|bill to|customer|leveres)\b", re.I)
+_HEADER = re.compile(r"faktura ?(?:nr|nummer|dato)|invoice (?:no|number|date)|forfall|due date|org\.? ?n", re.I)
+_TOTALS = re.compile(r"\b(?:mva|vat|moms|sum|total|netto|betale|to pay|amount due)\b", re.I)
+
+
+def _lines(text: str) -> list[str]:
+    return [x for x in (re.sub(r"^[^\wÆØÅæøå]+|[^\w)\.]+$", "", ln).strip() for ln in text.splitlines()) if x]
+
+
+def supplier_name(text: str) -> Optional[str]:
+    """A line near the top that ends in a company form (AS, Ltd, GmbH ...). Nothing else is taken as the supplier's name."""
+    for ln in _lines(text)[:8]:
+        if _BUYER.search(ln):
+            return None
+        if ":" not in ln and _COMPANY.match(ln):
+            return ln
+    return None
+
+
+def line_texts(text: str) -> list[str]:
+    """Free-text description lines printed between the header fields and the totals (used only to SUGGEST an account)."""
+    rows = _lines(text)
+    total = next((i for i, ln in enumerate(rows) if _TOTALS.search(ln) and re.search(r"\d", ln)), None)
+    header = [i for i, ln in enumerate(rows[:total]) if _HEADER.search(ln)] if total is not None else []
+    if not header:
+        return []
+    out = [ln for ln in rows[header[-1] + 1:total] if not re.search(r"[:;]", ln) and sum(c.isalpha() for c in ln) >= max(4, 0.6 * len(ln.replace(" ", "")))]
+    return out[:10]
+
+
+def has_invoice_fields(parsed: dict) -> bool:
+    return any(k in parsed for k in ("invoiceId", "issueDate", "dueDate", "totals", "supplier"))
 
 
 def parse_text(text: str, fmt: str = "text-layer") -> dict:
@@ -119,7 +155,15 @@ def parse_text(text: str, fmt: str = "text-layer") -> dict:
             v = _iso(v)
         elif path == "supplier.orgNumber":
             v = re.sub(r"\D", "", v)
+        elif path == "currency":
+            v = v.upper().replace("0", "O")
         _set(out, path, v)
+    name = supplier_name(text)
+    if name:
+        _set(out, "supplier.name", name)
+    words = line_texts(text)
+    if words:
+        out["lineText"] = words
     return out
 
 
@@ -133,6 +177,10 @@ def merge(sources: dict[str, dict]) -> dict:
     for k in ("lines", "vatBreakdown", "documentType", "typeCode", "format", "customer", "buyerReference"):
         if k in base and base[k] not in (None, [], {}):
             merged[k] = base[k]
+    if not merged.get("lines"):
+        words = next((sources[k]["lineText"] for k in present if sources[k].get("lineText")), None)
+        if words:
+            merged["lineText"] = words
     for path in COMPARE + ("dueDate", "supplier.country", "supplier.vatNumber"):
         values = [(src, _get(sources[src], path)) for src in present if _get(sources[src], path) not in (None, "")]
         if not values:
@@ -192,13 +240,15 @@ def extract(filename: str, content: bytes, qr_payloads: Optional[list[str]] = No
         xml = pdf_embedded_xml(content)
         try:
             text = pdf_text(content)
-            if text.strip():
-                sources["text"] = parse_text(text)
+            layer = parse_text(text) if text.strip() else None
+            if layer and has_invoice_fields(layer):
+                sources["text"] = layer
             else:
+                # no text layer, or one without a single invoice field (scanner apps add such layers): read the page image
                 text_from_ocr = _ocr_pdf(content, notes, ocr_info)
                 parsed = _ocr_source(text_from_ocr, notes) if text_from_ocr else None
-                if parsed:
-                    sources["text"] = parsed
+                if parsed or layer and len(layer) > 2:
+                    sources["text"] = parsed or layer
         except Exception as exc:
             notes.append(f"PDF text could not be read: {exc}")
     elif name.endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif")):

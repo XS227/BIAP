@@ -7,7 +7,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
 import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
-import { accountChoices, approveBlockers, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartVatCodes } from '@/lib/accounting-format';
+import { approveBlockers, netSuggestion, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartDefaults, type ChartVatCodes } from '@/lib/accounting-format';
+import { AccountPicker } from '@/components/accounting-account-picker';
 
 type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
 const TONE: Record<string, string> = { ok: Brand.positive, needs_review: Brand.warning, blocked: Brand.negative, error: Brand.negative, warn: Brand.warning, info: '#64748b' };
@@ -20,6 +21,7 @@ export default function AccountingScreen() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [chart, setChart] = useState<ChartAccounts>({});
   const [vatCodes, setVatCodes] = useState<ChartVatCodes>({});
+  const [defaults, setDefaults] = useState<ChartDefaults>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [payloads, setPayloads] = useState<string[]>([]);
@@ -32,7 +34,7 @@ export default function AccountingScreen() {
   const [edits, setEdits] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
-    try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setVatCodes(c.vatCodes || {}); setMsg(''); }
+    try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setVatCodes(c.vatCodes || {}); setDefaults({ inputVatAccount: c.inputVatAccount, fixedAssetAccount: c.fixedAssetAccount }); setMsg(''); }
     catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load the accounting module.'); }
   }, []);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
@@ -52,7 +54,7 @@ export default function AccountingScreen() {
   const reload = async (id: string) => setDoc(await getDocument(id));
 
   const entry: Entry | undefined = doc?.entries.find((e) => e.status !== 'rejected');
-  const setLineAccount = (i: number, account: string) => entry && run(async () => { const lines = entry.lines.map((l, k) => k === i ? { ...l, account, reasoning: `${l.reasoning} | account ${account} chosen by you` } : l); await editEntry(entry.id, lines); await reload(doc!.id); });
+  const patchLine = (i: number, patch: Partial<Entry['lines'][number]>, note: string) => entry && run(async () => { const lines = entry.lines.map((l, k) => k === i ? { ...l, ...patch, reasoning: `${l.reasoning} | ${note}` } : l); await editEntry(entry.id, lines); await reload(doc!.id); });
 
   const Btn = ({ label, onPress, tone = Brand.primary, disabled = false }: { label: string; onPress: () => void; tone?: string; disabled?: boolean }) =>
     <Pressable disabled={disabled || busy} onPress={onPress} style={[styles.btn, { backgroundColor: disabled ? '#94a3b8' : tone }]}><Text style={styles.btnText}>{label}</Text></Pressable>;
@@ -108,6 +110,8 @@ export default function AccountingScreen() {
                 <TextInput value={edits[r.path] ?? r.value} onChangeText={(v) => setEdits((x) => ({ ...x, [r.path]: v }))} placeholder={r.missing ? 'Type it here' : ''} placeholderTextColor="#94a3b8" autoCapitalize="none"
                   accessibilityLabel={r.label} style={[styles.input, { color: colors.text, borderColor: r.missing ? Brand.negative : colors.backgroundSelected }]} />}
             </View>)}
+            {(() => { const n = locked ? null : netSuggestion(doc.invoice); return n ? <Btn tone="#0ea5e9" label={`Net = gross ${n.gross} − VAT ${n.vat} = ${n.net}. Confirm?`}
+              onPress={() => run(async () => { setDoc(await completeFields(doc.id, { 'totals.net': n.net })); setEdits({}); void refresh(); })} /> : null; })()}
             {!locked ? <Btn label={Object.keys(changed).length ? `Save ${Object.keys(changed).length} field(s) and create the proposal` : 'Edit a field to save'} disabled={!Object.keys(changed).length}
               onPress={() => run(async () => { setDoc(await completeFields(doc.id, changed)); setEdits({}); void refresh(); })} /> : null}
             <T c={colors.textSecondary} s={{ fontSize: 10 }}>Read from: {doc.sources.join(', ')}. Nothing is filled in for you: a missing field stays empty until you type it. What you type is checked like extracted data and recorded in the audit trail.</T>
@@ -121,11 +125,17 @@ export default function AccountingScreen() {
         {entry.lines.map((l, i) => <View key={i} style={[styles.line, { borderColor: colors.backgroundSelected }]}>
           <View style={styles.rowBetween}><T s={styles.bold}>{l.side === 'debit' ? 'Debit' : 'Credit'} · {l.account ? `${l.account} ${chart[l.account]?.name || ''}` : 'choose account'}</T><T s={styles.bold}>{l.amount}</T></View>
           <T c={colors.textSecondary} s={{ fontSize: 10 }}>{l.vatCode ? `VAT code ${l.vatCode} · ` : ''}{l.reasoning}</T>
-          {!l.account && entry.status === 'draft' ? <ScrollView horizontal>{accountChoices(l, chart, vatCodes).map(([code, a]) => <Pressable key={code} onPress={() => setLineAccount(i, code)} style={styles.chip}><Text style={styles.chipText}>{code} {a.name}</Text></Pressable>)}</ScrollView> : null}
+          {l.assetReview ? <T c={Brand.warning} s={styles.bold}>Fixed asset? {l.assetReview}</T> : null}
+          {entry.status === 'draft' && (l.kind !== 'payable' || !l.account) ? <>
+            <AccountPicker line={l} accounts={chart} vatCodes={vatCodes} inputVatAccount={defaults.inputVatAccount} colors={colors} disabled={busy} onPick={(code) => patchLine(i, { account: code }, `account ${code} chosen by you`)} />
+            {l.kind === 'vat' ? <View style={styles.chips}>{Object.entries(vatCodes).filter(([, v]) => v.kind === 'input').map(([code, v]) => <Pressable key={code} disabled={busy} onPress={() => patchLine(i, { vatCode: code }, `VAT code ${code} chosen by you`)} style={[styles.chip, l.vatCode === code && styles.chipOn]}><Text style={styles.chipText}>VAT code {code} · {v.rate}%{v.verified === true ? '' : ' · UNVERIFIED'}</Text></Pressable>)}</View> : null}
+            {l.assetReview && l.account && l.assetReviewed !== l.account ? <Btn label={`Accountant review done: keep ${l.account}`} tone="#b45309" onPress={() => patchLine(i, { assetReviewed: l.account! }, `fixed-asset review confirmed for ${l.account}`)} /> : null}
+            {l.kind === 'expense' && !l.assetReview && !l.usefulLifeYears && defaults.fixedAssetAccount && (!l.account || chart[l.account]?.capitalCandidate) ? <Pressable disabled={busy} onPress={() => patchLine(i, { usefulLifeYears: 3, account: defaults.fixedAssetAccount!, expenseAccount: l.account }, 'marked as long-lived (3+ years) by you')} style={styles.chip}><Text style={styles.chipText}>Mark as long-lived (3+ years)</Text></Pressable> : null}
+          </> : null}
         </View>)}
         <View style={styles.rowBetween}><T s={styles.bold}>Debit {entry.debitTotal}</T><T s={styles.bold}>Credit {entry.creditTotal}</T></View>
         {(() => { const t = totals(entry.lines); return <T c={t.balanced ? Brand.positive : Brand.negative}>{t.balanced ? 'Balanced' : 'Not balanced'}</T>; })()}
-        {entry.status === 'draft' ? (() => { const why = approveBlockers(entry, doc.status); return <>
+        {entry.status === 'draft' ? (() => { const why = approveBlockers(entry, doc.status, vatCodes); return <>
           {why.map((w, i) => <T key={i} c={Brand.warning}>• {w}</T>)}
           <Btn label="Approve and save in BIAP ledger" tone={Brand.positive} disabled={why.length > 0} onPress={() => run(async () => { await approveEntry(entry.id, entry.version); await reload(doc.id); void refresh(); })} />
           <Btn label="Reject draft" tone={Brand.negative} onPress={() => run(async () => { await rejectEntry(entry.id); await reload(doc.id); })} />
@@ -156,5 +166,5 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 }, rowGap: { flexDirection: 'row', gap: 8 }, line: { borderTopWidth: 1, paddingTop: 6, gap: 3 },
   btn: { borderRadius: Radius.sm, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center', flexGrow: 1 }, btnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   fieldRow: { gap: 3, paddingVertical: 2 }, fieldMissing: { backgroundColor: 'rgba(220,38,38,0.08)', borderRadius: Radius.sm, padding: 6 },
-  input: { borderWidth: 1, borderRadius: Radius.sm, padding: 10, minHeight: 44, fontSize: 12 }, chip: { backgroundColor: '#e2e8f0', borderRadius: 14, paddingVertical: 5, paddingHorizontal: 10, marginRight: 6 }, chipText: { fontSize: 10.5, color: '#0f172a', fontWeight: '700' },
+  input: { borderWidth: 1, borderRadius: Radius.sm, padding: 10, minHeight: 44, fontSize: 12 }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, chipOn: { backgroundColor: '#86efac' }, chip: { backgroundColor: '#e2e8f0', borderRadius: 14, paddingVertical: 7, paddingHorizontal: 10, alignSelf: 'flex-start' }, chipText: { fontSize: 10.5, color: '#0f172a', fontWeight: '700' },
 });

@@ -197,7 +197,7 @@ def test_entry_is_balanced_with_reasoning(led):
     e = doc["entries"][0]
     assert e["status"] == "draft" and e["balanced"] and e["debitTotal"] == e["creditTotal"] == "1250.00" and e["period"] == "2026-11"
     by = {l["kind"]: l for l in e["lines"]}
-    assert by["expense"]["account"] == "6540" and by["expense"]["side"] == "debit" and by["expense"]["vatCode"] == "1"
+    assert by["expense"]["account"] == "6800" and by["expense"]["side"] == "debit" and by["expense"]["vatCode"] == "1"
     assert by["vat"]["account"] == "2710" and by["vat"]["amount"] == "250.00" and by["payable"]["account"] == "2400" and by["payable"]["side"] == "credit"
     assert all(l["reasoning"] for l in e["lines"])
 
@@ -353,7 +353,7 @@ def test_matrix_is_honest_and_interface_has_no_post():
 # ---------------------------------------------------------------- advisor
 def test_advisor_cites_rule_and_states_uncertainty(led):
     r = advisor.answer("Can I deduct VAT on a client dinner (representation)?", documents=[], entries=[], chart=led.chart())
-    assert r["posted"] is False and any("8-4" in c["ref"] for c in r["citations"]) and "verify" in r["answer"].lower() and r["confidence"] == "medium"
+    assert r["posted"] is False and any("8-3 (1) e" in c["ref"] for c in r["citations"]) and "verify" in r["answer"].lower() and r["confidence"] == "medium"
     r = advisor.answer("Should we capitalise this equipment?", documents=[], entries=[], chart=led.chart())
     assert r["citations"][0]["standard"].startswith("IAS 16") and r["confidence"] == "high"
 
