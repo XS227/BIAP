@@ -160,3 +160,12 @@ def test_fields_over_http(client):
     e = r.json()["entries"][0]
     rej = client.post(f"/global/accounting/entries/{e['id']}/reject", headers=A, json={})
     assert rej.status_code == 200 and rej.json()["status"] == "rejected"
+
+
+def test_vat_line_of_a_totals_only_document_can_be_booked_on_2710_and_approved(led):
+    d = register_ocr(led, OCR_TEXT)
+    e = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1000.00"})["entries"][0]
+    lines = [{**l, "account": {"expense": "6540", "vat": "2710"}.get(l["kind"], l["account"])} for l in e["lines"]]
+    e = led.edit_entry("user-a", e["id"], lines)
+    assert [l["kind"] for l in e["lines"]] == ["expense", "vat", "payable"] and e["openLines"] == []
+    assert led.approve_entry("user-a", e["id"], confirm=True, expected_version=e["version"])["status"] == "approved"

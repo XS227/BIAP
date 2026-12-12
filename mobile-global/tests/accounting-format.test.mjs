@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields } = await import('../src/lib/accounting-format.ts');
+const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices } = await import('../src/lib/accounting-format.ts');
 
 const entry = (over = {}) => ({ id: 'je_1', docId: 'd', status: 'draft', period: '2026-11', version: 1, balanced: true, openLines: [], problems: [], reasoning: '', debitTotal: '1250.00', creditTotal: '1250.00',
   lines: [{ side: 'debit', account: '6540', amount: '1000.00', vatCode: '1', reasoning: 'r', kind: 'expense' }, { side: 'debit', account: '2710', amount: '250.00', vatCode: '1', reasoning: 'r', kind: 'vat' }, { side: 'credit', account: '2400', amount: '1250.00', vatCode: null, reasoning: 'r', kind: 'payable' }], ...over });
@@ -30,4 +30,13 @@ test('only real changes are sent', () => {
   const rows = [{ path: 'supplier.name', value: '' }, { path: 'invoiceId', value: 'INV-1' }, { path: 'currency', value: 'NOK' }];
   assert.deepEqual(changedFields(rows, { 'supplier.name': '  Test Supplier AS ', invoiceId: 'INV-1', currency: '   ' }), { 'supplier.name': 'Test Supplier AS' });
   assert.deepEqual(changedFields(rows, {}), {});
+});
+
+test('a VAT line offers the input-VAT account whatever its account type; other lines do not', () => {
+  const accounts = { 2400: { name: 'Payable', type: 'liability' }, 2710: { name: 'Input VAT', type: 'liability' }, 6540: { name: 'Office supplies', type: 'expense' } };
+  const vatCodes = { 1: { kind: 'input', account: '2710' }, 11: { kind: 'input', account: '2710' }, 0: { kind: 'none', account: null } };
+  const codes = (kind, v = vatCodes) => accountChoices({ kind }, accounts, v).map(([c]) => c);
+  assert.deepEqual(codes('vat'), ['2710', '6540']);
+  assert.deepEqual(codes('expense'), ['6540']);
+  assert.deepEqual(codes('vat', {}), ['6540']);
 });

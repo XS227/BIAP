@@ -25,6 +25,17 @@ export function approveBlockers(e: Entry, docStatus: string): string[] {
   return why;
 }
 
+export type ChartAccounts = Record<string, { name: string; type: string }>;
+export type ChartVatCodes = Record<string, { kind?: string; account?: string | null }>;
+
+/** Accounts offered for an open line. A VAT line always offers the accounts of the input-VAT codes, whatever their account type. */
+export function accountChoices(line: { kind?: string }, accounts: ChartAccounts, vatCodes: ChartVatCodes = {}): [string, { name: string; type: string }][] {
+  const usual = Object.entries(accounts).filter(([, a]) => a.type === 'expense' || a.type === 'asset');
+  if (line.kind !== 'vat') return usual;
+  const vat = [...new Set(Object.values(vatCodes).filter((v) => v.kind === 'input' && v.account && accounts[v.account]).map((v) => v.account as string))].sort();
+  return [...vat.map((c): [string, { name: string; type: string }] => [c, accounts[c]]), ...usual.filter(([c]) => !vat.includes(c))];
+}
+
 /** Header fields a person may type (mirrors the server's /field-spec). */
 export const EDITABLE_FIELDS: [string, string][] = [
   ['supplier.name', 'Supplier name'], ['supplier.orgNumber', 'Organisation number'], ['supplier.country', 'Supplier country'], ['invoiceId', 'Invoice number'],

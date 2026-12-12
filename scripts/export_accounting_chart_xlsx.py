@@ -117,6 +117,7 @@ def build(path: Path) -> None:
         [5, "FIXED in code: keywords match whole words only ('rent' no longer matches 'apparent'). Compound words are not split, so 'husleie' must be listed as its own keyword if wanted. Which words does the tenant actually use?", "Chart of accounts", None],
         [6, "No codes for reverse charge, import VAT, 0% with deduction right, or non-deductible VAT. Invoices with such VAT get a warning 'the tenant has no VAT code for x%' and must be handled by a person.", "VAT codes", None],
         [7, "Only purchase invoices (supplier ledger) are modelled. Sales invoices, payments, bank reconciliation and VAT returns are not.", "Scope", None],
+        [8, "2710 (Input VAT) is typed 'liability' in the sample chart. Should it stay so, or be typed differently? The app offers it on input-VAT lines whatever the type; the type is unchanged.", "Chart of accounts", None],
     ], [5, 110, 20, 50], (4,))
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)

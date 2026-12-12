@@ -33,6 +33,6 @@ export const editEntry = (id: string, lines: EntryLine[]) => call<Entry>(`/entri
 export const approveEntry = (id: string, expectedVersion: number) => call<Entry>(`/entries/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm: true, expectedVersion }) });
 export const rejectEntry = (id: string) => call<Entry>(`/entries/${id}/reject`, { method: 'POST' });
 export const submitDraft = (id: string, idempotencyKey: string) => call<any>(`/entries/${id}/submit`, { method: 'POST', body: JSON.stringify({ provider: 'sandbox', idempotencyKey, externalApproval: true }) });
-export const getChart = () => call<{ accounts: Record<string, { name: string; type: string }>; isSample?: boolean }>('/chart');
+export const getChart = () => call<{ accounts: Record<string, { name: string; type: string }>; vatCodes?: Record<string, { kind?: string; account?: string | null }>; isSample?: boolean }>('/chart');
 export const askAdvisor = (question: string) => call<Advice>('/advisor', { method: 'POST', body: JSON.stringify({ question }) });
 export const getAudit = () => call<{ verified: boolean; log: { seq: number; ts: string; actor: string; action: string; subject: string }[] }>('/audit');

@@ -7,7 +7,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
 import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
-import { approveBlockers, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals } from '@/lib/accounting-format';
+import { accountChoices, approveBlockers, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartVatCodes } from '@/lib/accounting-format';
 
 type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
 const TONE: Record<string, string> = { ok: Brand.positive, needs_review: Brand.warning, blocked: Brand.negative, error: Brand.negative, warn: Brand.warning, info: '#64748b' };
@@ -18,7 +18,8 @@ export default function AccountingScreen() {
   const [view, setView] = useState<View_>('home');
   const [rows, setRows] = useState<DocRow[]>([]);
   const [doc, setDoc] = useState<Doc | null>(null);
-  const [chart, setChart] = useState<Record<string, { name: string }>>({});
+  const [chart, setChart] = useState<ChartAccounts>({});
+  const [vatCodes, setVatCodes] = useState<ChartVatCodes>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [payloads, setPayloads] = useState<string[]>([]);
@@ -31,7 +32,7 @@ export default function AccountingScreen() {
   const [edits, setEdits] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
-    try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setMsg(''); }
+    try { const [s, d, c] = await Promise.all([accountingStatus(), listDocuments(), getChart()]); setStatus(s); setRows(d.documents); setChart(c.accounts); setVatCodes(c.vatCodes || {}); setMsg(''); }
     catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load the accounting module.'); }
   }, []);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
@@ -120,7 +121,7 @@ export default function AccountingScreen() {
         {entry.lines.map((l, i) => <View key={i} style={[styles.line, { borderColor: colors.backgroundSelected }]}>
           <View style={styles.rowBetween}><T s={styles.bold}>{l.side === 'debit' ? 'Debit' : 'Credit'} · {l.account ? `${l.account} ${chart[l.account]?.name || ''}` : 'choose account'}</T><T s={styles.bold}>{l.amount}</T></View>
           <T c={colors.textSecondary} s={{ fontSize: 10 }}>{l.vatCode ? `VAT code ${l.vatCode} · ` : ''}{l.reasoning}</T>
-          {!l.account && entry.status === 'draft' ? <ScrollView horizontal>{Object.entries(chart).filter(([, a]: any) => a.type === 'expense' || a.type === 'asset').map(([code, a]) => <Pressable key={code} onPress={() => setLineAccount(i, code)} style={styles.chip}><Text style={styles.chipText}>{code} {a.name}</Text></Pressable>)}</ScrollView> : null}
+          {!l.account && entry.status === 'draft' ? <ScrollView horizontal>{accountChoices(l, chart, vatCodes).map(([code, a]) => <Pressable key={code} onPress={() => setLineAccount(i, code)} style={styles.chip}><Text style={styles.chipText}>{code} {a.name}</Text></Pressable>)}</ScrollView> : null}
         </View>)}
         <View style={styles.rowBetween}><T s={styles.bold}>Debit {entry.debitTotal}</T><T s={styles.bold}>Credit {entry.creditTotal}</T></View>
         {(() => { const t = totals(entry.lines); return <T c={t.balanced ? Brand.positive : Brand.negative}>{t.balanced ? 'Balanced' : 'Not balanced'}</T>; })()}
