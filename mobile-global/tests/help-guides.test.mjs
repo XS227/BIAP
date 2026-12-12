@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const { HELP_GUIDES, guideForPath, AI_ANALYSIS_SERVER_ROUTE_AVAILABLE, NO_INVENTED_NUMBERS } = await import('../src/lib/help-guides.ts');
 const fs = await import('node:fs');
 
-const SCREENS = ['/', '/global', '/market', '/kiasha', '/portfolio', '/stock/', '/modules', '/module', '/data-connect', '/orders', '/track-record', '/audit', '/broker', '/credit-lab', '/favorites', '/profile', '/more', '/ai-analysis'];
+const SCREENS = ['/', '/global', '/market', '/kiasha', '/portfolio', '/stock/', '/modules', '/module', '/data-connect', '/orders', '/track-record', '/audit', '/broker', '/credit-lab', '/favorites', '/profile', '/more', '/ai-analysis', '/accounting'];
 const PERSIAN = /[؀-ۿ]/;
 
 test('every Global screen has the three-part English guide', () => {
@@ -44,6 +44,7 @@ const SCREEN_FILES = {
   '/track-record': ['src/app/track-record.tsx', 'src/lib/agent-i18n.ts'], '/audit': ['src/app/audit.tsx', 'src/lib/audit-analysis.ts'],
   '/broker': ['src/app/broker.tsx'], '/credit-lab': ['src/app/credit-lab.tsx'], '/favorites': ['src/app/favorites.tsx'],
   '/profile': ['src/app/profile.tsx'], '/more': ['src/app/more.tsx'], '/ai-analysis': ['src/app/ai-analysis.tsx'],
+  '/accounting': ['src/app/accounting.tsx'],
 };
 test('every help label is a label the screen shows', () => {
   assert.deepEqual(Object.keys(SCREEN_FILES).sort(), SCREENS.slice().sort());

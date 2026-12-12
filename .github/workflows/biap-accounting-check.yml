@@ -1,0 +1,62 @@
+name: BIAP Accounting check
+
+# Accounting & ERP agent (issue #141). Installs Tesseract (English + Norwegian) and zbar so the OCR and image-barcode tests RUN,
+# and fails if any accounting test is skipped. Sandbox/synthetic data only; no secrets, no deploy.
+on:
+  push:
+    paths:
+      - 'analysis/global_markets/accounting/**'
+      - 'analysis/global_accounting_routes.py'
+      - 'analysis/tests/test_accounting_*.py'
+      - 'analysis/tests/accounting_owner_cases.py'
+      - 'analysis/tests/fixtures/accounting/**'
+      - 'analysis/requirements.txt'
+      - 'scripts/export_accounting_chart_xlsx.py'
+      - '.github/workflows/biap-accounting-check.yml'
+  pull_request:
+    paths:
+      - 'analysis/global_markets/accounting/**'
+      - 'analysis/global_accounting_routes.py'
+      - 'analysis/tests/test_accounting_*.py'
+      - 'analysis/tests/accounting_owner_cases.py'
+      - 'analysis/tests/fixtures/accounting/**'
+      - 'analysis/requirements.txt'
+      - 'scripts/export_accounting_chart_xlsx.py'
+      - '.github/workflows/biap-accounting-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: analysis
+    env:
+      PYTHONPATH: .
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OCR and barcode programs
+        working-directory: .
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-nor zbar-tools fonts-dejavu-core
+          tesseract --list-langs
+          zbarimg --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt "segno>=1.6,<2"
+      - name: Compile accounting modules
+        run: python -m compileall -q global_markets/accounting global_accounting_routes.py
+      - name: Run accounting tests (none may be skipped)
+        run: |
+          pytest -q -rs -p no:cacheprovider tests/test_accounting_*.py 2>&1 | tee /tmp/accounting-pytest.txt
+          if grep -q "SKIPPED" /tmp/accounting-pytest.txt; then echo "::error::accounting tests were skipped (tools missing?)"; exit 1; fi
+      - name: Accountant export builds
+        working-directory: .
+        run: python scripts/export_accounting_chart_xlsx.py "$RUNNER_TEMP/chart.xlsx"
