@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices, netSuggestion, errorMessage } = await import('../src/lib/accounting-format.ts');
+const { cents, totals, approveBlockers, sortIssues, entryStatusLabel, fieldRows, changedFields, accountChoices, netSuggestion, errorMessage, vatGrossError } = await import('../src/lib/accounting-format.ts');
 
 const entry = (over = {}) => ({ id: 'je_1', docId: 'd', status: 'draft', period: '2026-11', version: 1, balanced: true, openLines: [], problems: [], reasoning: '', debitTotal: '1250.00', creditTotal: '1250.00',
   lines: [{ side: 'debit', account: '6540', amount: '1000.00', vatCode: '1', reasoning: 'r', kind: 'expense' }, { side: 'debit', account: '2710', amount: '250.00', vatCode: '1', reasoning: 'r', kind: 'vat' }, { side: 'credit', account: '2400', amount: '1250.00', vatCode: null, reasoning: 'r', kind: 'payable' }], ...over });
@@ -69,4 +69,14 @@ test('no net is suggested when the VAT cannot be right', () => {
   assert.equal(netSuggestion({ totals: { gross: '1200.00', vat: '1200.00' } }), null);
   assert.equal(netSuggestion({ totals: { gross: '1500.00', vat: '500.00' } }), null);
   assert.deepEqual(netSuggestion({ totals: { gross: '1500.00', vat: '300.00' } }), { net: '1200.00', gross: '1500.00', vat: '300.00' });
+});
+
+test('no net suggestion when VAT >= gross or the result would be 0 or less; the error is shown instead', () => {
+  for (const totals of [{ gross: '1200.00', vat: '1200.00' }, { gross: '1200.00', vat: '1500.00' }, { gross: '0.00', vat: '0.00' }, { gross: '-1500.00', vat: '-300.00' }]) {
+    assert.equal(netSuggestion({ totals }), null, JSON.stringify(totals));
+  }
+  assert.equal(vatGrossError({ totals: { gross: '1200.00', vat: '1200.00' } }), 'VAT cannot equal or exceed gross');
+  assert.equal(vatGrossError({ totals: { gross: '1200.00', vat: '1500.00' } }), 'VAT cannot equal or exceed gross');
+  assert.equal(vatGrossError({ totals: { gross: '1500.00', vat: '300.00' } }), null);
+  assert.equal(vatGrossError({ totals: { gross: '100.00', vat: '0.00' } }), null);
 });

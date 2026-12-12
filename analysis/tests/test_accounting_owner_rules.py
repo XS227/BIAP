@@ -77,6 +77,16 @@ def actual(kind, inp, expected, tmp, monkeypatch):
         return {"account": journal._classify(inp["text"], chart["accounts"])[0]}
     if kind == "names":
         return {"names": [(chart["accounts"].get(c) or {}).get("name") for c in inp["codes"]]}
+    if kind == "vat_gross":
+        led = _ledger(tmp, chart)
+        try:
+            inv = _doc("0.00", "0.00")
+            inv["totals"] = {k: v for k, v in inp.items()}
+            d = led.register_document("u", hashlib.sha256(repr(inv).encode()).hexdigest(), {"invoice": inv, "differences": [], "sourcesPresent": ["text"]}, ["text"])
+            return {"error": any(i["severity"] == "error" and i["message"].startswith("VAT cannot equal or exceed gross") for i in d["validation"]["issues"]),
+                    "blocked": d["status"] == "blocked", "proposal": bool(d["entries"])}
+        finally:
+            led.close()
     if kind == "codes_present":
         return {"present": [c for c in inp["codes"] if c in chart["vatCodes"]]}
     if kind == "sales_codes":
