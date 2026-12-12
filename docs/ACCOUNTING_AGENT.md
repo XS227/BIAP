@@ -72,7 +72,7 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 
 ## Tests
 
-`analysis/tests/test_accounting_complete.py` (24; typed fields, validation, audit, HTTP), `analysis/tests/test_accounting_vat_keywords.py` (VAT code by rate + direction, whole-word keywords) and `analysis/tests/test_accounting_ocr.py` (18; OCR, zbar, scanned PDF, safety; needs Tesseract/zbar for 12 of them, which otherwise skip) and `analysis/tests/test_accounting_agent.py` (43, synthetic fixtures: extraction, QR/barcode, priority and differences, duplicates, VAT, balanced entries, credit notes, approval, audit chain, tenant isolation, adapter retries/idempotency, advisor, HTTP flow) and `mobile-global/tests/accounting-format.test.mjs` (5).
+`analysis/tests/test_accounting_*.py` (extraction, amounts and country per layout, owner cases, VAT consistency, approval, audit chain, tenant isolation, OCR; OCR tests need Tesseract/zbar and otherwise skip) and `mobile-global/tests/accounting-format.test.mjs`. Full validation report with invoices: `python scripts/accounting_validation_report.py <new dir> --phone <files> --phone2 <files>`. User guide: `docs/ACCOUNTING_USER_GUIDE.md`.
 
 ## Screenshots
 
@@ -89,3 +89,12 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 - Blocked, no proposal: missing net (without line items), VAT without supplier country, impossible or unsupported VAT, VAT not matching the printed rate, VAT of another country than the tenant's `jurisdiction`.
 - Stored documents are validated again on every read and at approval. An entry must match the document's net, VAT and gross; being balanced is not enough.
 - A document reports `extraction`, `validation` and `approval` separately.
+
+## How a document moves through the checks
+
+1. `docextract.py` reads each source (XML, QR/barcode, PDF text, OCR) and merges by priority. `amounts.py` reads net, VAT, gross, the VAT rate and the supplier country from labelled text; `€`/`£` give the currency when no code is printed.
+2. `validate.py` returns `ok`, `needs_review` or `blocked`. Blocked means no journal proposal.
+3. `journal.py` proposes a draft; `check_entry` and `check_against_document` must both be empty before approval.
+4. `ledger.py` re-validates on every read and at approval, so records saved under older rules are judged by the current ones.
+
+Not date-dependent and partly unverified: the VAT rate tables. Finland's 13.5% (from 1 January 2026) is missing.

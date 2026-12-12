@@ -129,6 +129,39 @@ def verdict(ok):
     return "PASS" if ok else "FAIL"
 
 
+# ------------------------------------------------------------------ rules, sources, limits
+FI_URL = "https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/the-changes-to-VAT-rates/"
+SE_URL = "https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/"
+LIMITS = [
+    "No real client document and no phone run is part of this report. Invoices are synthetic.",
+    "The INV-5202 files reproduce the layout in the bug report; the original file was not available.",
+    "OCR language data installed: English and Norwegian only. German, Finnish, Swedish and Danish photos are tested on clean rendered images only.",
+    "Text and OCR give header fields and totals, not line items.",
+    "The tenant is Norwegian: any VAT from another country is blocked, also from structured XML. How to book it is an open owner decision.",
+    "Rate tables for SE, DK, DE, FI, GB are samples, not verified rule by rule. Rates are not date-dependent.",
+    "Known gap: Finland's reduced rate is 13.5% from 1 January 2026; the table still lists 14% only, so a 13.5% invoice gets 'unsupported rate' (it is blocked anyway as foreign VAT).",
+    "Sweden's temporary 6% food rate (1 April 2026 to 31 December 2027) is in the table, but without its dates.",
+    "Code 32 (raw fish, 11.11%): the code is in the SAF-T list, the percentage is not confirmed. It blocks approval.",
+    "The installed test app 0.3.28-b2 predates the status card, the 'VAT cannot equal or exceed gross' screen message and the navigation fixes.",
+    "An accountant has not reviewed or signed off the rules.",
+]
+
+
+def rule_rows():
+    rows = []
+    for code, v in coa.SAMPLE_CHART["vatCodes"].items():
+        rows.append([f"VAT code {code} (NO)", f"{v['rate']}% {v['kind']}: {v['note']}", "verified" if v["verified"] else "UNVERIFIED", v["source"]])
+    for c in coa.SAMPLE_CHART["capitalisation"]:
+        rows.append([f"Capitalisation from {c['from'] or 'before 2024'}", f"{c['threshold']} {c['currency']}, life at least {c['minLifeYears']} years", "verified" if c["verified"] else "UNVERIFIED", c["source"]])
+    rows.append(["VAT rates SE", "25, 12, 6, 0 (6% on food is temporary)", "sample; food change checked by web search", SE_URL])
+    rows.append(["VAT rates FI", "25.5, 14, 10, 0 (13.5% missing)", "OUT OF DATE", FI_URL])
+    for cc in ("NO", "DK", "DE", "GB"):
+        rows.append([f"VAT rate table {cc}", ", ".join(map(str, val.VAT_RATES[cc])), "codes verified, table not re-checked" if cc == "NO" else "sample, UNVERIFIED", ""])
+    rows += [["Check: VAT smaller than gross", "arithmetic", "rule of the system", ""], ["Check: net + VAT = gross; VAT = net x printed rate", "arithmetic, 0.02 tolerance", "rule of the system", ""],
+             ["Check: foreign VAT not booked as Norwegian input VAT", "blocks for an accountant", "owner safety rule", ""]]
+    return rows
+
+
 # ------------------------------------------------------------------ test suites
 def backend_tests():
     with tempfile.TemporaryDirectory() as tmp:
@@ -352,6 +385,8 @@ def main():
     sheet(wb, "Countries", ["ID", "Country", "Format", "Check", "Expected", "Actual", "Result", "Explanation"], countries, [11, 8, 8, 14, 52, 70, 8, 60], 6)
     sheet(wb, "VAT rates", ["ID", "Country", "Rate %", "Expected", "Actual", "Result", "Note"], rates, [12, 8, 8, 10, 10, 8, 70], 5)
     sheet(wb, "Workflow checks", ["ID", "Area", "Check", "Expected", "Actual", "Result"], flow, [6, 18, 60, 30, 30, 8], 5)
+    sheet(wb, "VAT rules and sources", ["Rule", "Content", "Status", "Source"], rule_rows(), [44, 56, 34, 100])
+    sheet(wb, "Limitations", ["Limitation"], [[x] for x in LIMITS], [150])
     wb.save(a.out / "ACCOUNTING_VALIDATION_REPORT.xlsx")
     meta = {"commit": commit, "date": when, "summary": summary, "auditChainStaging": chain,
             "failed": [x[0] for n, r, i in groups for x in r if x[i] != "PASS"],
