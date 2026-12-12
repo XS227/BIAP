@@ -156,6 +156,10 @@ def parse_text(text: str, fmt: str = "text-layer") -> dict:
         elif path == "currency":
             v = v.upper().replace("0", "O")
         _set(out, path, v)
+    if not out.get("currency"):                                   # no code printed: € and £ name one currency each ($ and kr do not)
+        symbols = {c for sign, c in (("€", "EUR"), ("£", "GBP")) if sign in text}
+        if len(symbols) == 1:
+            out["currency"] = symbols.pop()
     name = supplier_name(text)
     if name:
         _set(out, "supplier.name", name)

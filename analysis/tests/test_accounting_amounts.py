@@ -163,3 +163,9 @@ def test_inv5202_as_a_worse_photo():
     from test_accounting_owner_rules import _degrade
     inv = docextract.extract("i.jpg", _degrade(L.jpg()))["invoice"]
     assert {k: got(inv, k) for k in ("supplier.country", "totals.net", "totals.vat", "totals.gross")} == {k: EXPECT[k] for k in ("supplier.country", "totals.net", "totals.vat", "totals.gross")}
+
+
+@pytest.mark.parametrize("text,currency", [("Gesamtbetrag: 1.428,00 €", "EUR"), ("Total due: £1,440.00", "GBP"), ("Sum å betale (NOK): 1 500,00", "NOK"),
+                                           ("Total: €10.00\nTotal: £9.00", None), ("Total: 10.00", None)])
+def test_currency_from_code_or_unambiguous_symbol(text, currency):
+    assert docextract.parse_text(text).get("currency") == currency
