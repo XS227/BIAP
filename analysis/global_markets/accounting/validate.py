@@ -8,7 +8,29 @@ from typing import Any, Mapping, Optional
 from .money import D, q, s
 
 # Standard VAT rates (percent) by supplier country. Sample reference data: the tenant's own VAT-code table is authoritative.
-VAT_RATES = {"NO": {25, 15, 12, 0}, "SE": {25, 12, 6, 0}, "DK": {25, 0}, "DE": {19, 7, 0}, "FI": {25.5, 14, 10, 0}, "GB": {20, 5, 0}}
+VAT_RATES = {"NO": {25, 15, 12, 0}, "SE": {25, 12, 6, 0}, "DK": {25, 0}, "DE": {19, 7, 0}, "FI": {25.5, 10, 0}, "GB": {20, 5, 0}}
+# Rates that apply only in a period: (rate, from, to), ISO dates, inclusive, None = open. Law goes by the DELIVERY date; the invoice date is used.
+FI_SOURCE = "https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/the-changes-to-VAT-rates/"
+SE_SOURCE = "https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/"
+DATED_RATES = {"FI": ((14, None, "2025-12-31"), (13.5, "2026-01-01", None))}
+# Swedish FOOD only. 6% (books, transport) and 12% (restaurant service) stay valid for other supplies, so these never reject a rate.
+FOOD_RATES = {"SE": ((12, None, "2026-03-31"), (6, "2026-04-01", "2027-12-31"), (12, "2028-01-01", None))}
+
+
+def _in_period(date: Optional[str], start: Optional[str], end: Optional[str]) -> bool:
+    return date is None or ((start is None or date >= start) and (end is None or date <= end))
+
+
+def rates_for(country: str, date: Optional[str]) -> Optional[set]:
+    """Accepted rates for a supplier country on a date; None when there is no table for the country."""
+    base = VAT_RATES.get(country)
+    return None if base is None else base | {r for r, a, b in DATED_RATES.get(country, ()) if _in_period(date, a, b)}
+
+
+def food_rate(country: str, date: str) -> Optional[float]:
+    return next((r for r, a, b in FOOD_RATES.get(country, ()) if _in_period(date, a, b)), None)
+
+
 REQUIRED = ("invoiceId", "issueDate", "currency", "supplier.name", "totals.gross")
 TOL = Decimal("0.02")
 
@@ -50,14 +72,15 @@ def _vat_checks(inv: Mapping[str, Any], jurisdiction: str) -> list[dict]:
     charged = vat is not None and vat != 0
     if charged and not country:
         out.append(issue("error", "missing_field", "supplier.country is missing: VAT treatment cannot be determined without it", "supplier.country"))
-    rates = VAT_RATES.get(country or jurisdiction)
+    date = inv.get("deliveryDate") or inv.get("issueDate")
+    rates = rates_for(country or jurisdiction, date)
     for r in [r for r in ([printed] if printed is not None else []) + breakdown_rates if r is not None]:
         if rates is not None and float(r) not in rates:
             out.append(issue("error", "vat_rate_unsupported", f"{r}% is not a supported {country or jurisdiction} VAT rate ({sorted(rates)})", "totals.vat"))
     if charged and gross is not None and abs(vat) >= abs(gross):
         out.append(issue("error", "vat_impossible", f"VAT cannot equal or exceed gross (VAT {s(vat)}, gross {s(gross)})", "totals.vat"))
     elif charged and gross is not None:
-        top = Decimal(str(max(rates or VAT_RATES[jurisdiction])))
+        top = Decimal(str(max(rates or rates_for(jurisdiction, date))))
         base = gross - vat if net is None else net
         if abs(vat) > abs(base) * top / 100 + TOL or abs(vat) > abs(gross) * top / (100 + top) + TOL:
             out.append(issue("error", "vat_impossible", f"VAT {s(vat)} is impossible for a gross amount of {s(gross)}" + (f" and net {s(net)}" if net is not None else "")
@@ -103,7 +126,14 @@ def validate(inv: Mapping[str, Any], *, differences: list, known: Optional[Mappi
         if abs(tot - vat) > TOL:
             out.append(issue("error", "vat_breakdown_vs_total", f"VAT breakdown sums to {s(tot)} but the total VAT is {s(vat)}", "totals.vat"))
     country = (_get(inv, "supplier.country") or "").upper() or None
-    rates = VAT_RATES.get(country or "")
+    rates = rates_for(country or "", inv.get("deliveryDate") or inv.get("issueDate"))
+    date = inv.get("deliveryDate") or inv.get("issueDate")
+    if date and country in FOOD_RATES:                                # a reminder, not a judgement: the goods are not known to be food
+        used = {float(r) for r in [D(inv.get("vatRate"))] + [D(b.get("rate")) for b in inv.get("vatBreakdown") or []] if r is not None}
+        expected = food_rate(country, date)
+        other = 6 if expected == 12 else 12
+        if other in used:
+            out.append(issue("warn", "vat_rate_food_period", f"{other}% on an invoice dated {date}: food was at {expected}% then; confirm what was bought", "totals.vat"))
     for b in inv.get("vatBreakdown") or []:
         r = D(b.get("rate"))
         if r is None:

@@ -57,7 +57,7 @@ COUNTRIES = {
     "FI": (["Maa: Suomi", "Veroton: 1 200,00", "ALV 25,5 %: 306,00", "Maksettava: 1 506,00 EUR"], "EUR", "1200.00", "306.00", "1506.00", "25.5"),
     "GB": (["Country: United Kingdom", "Subtotal (excl. VAT): £1,200.00", "VAT @ 20%: £240.00", "Total due (incl. VAT): £1,440.00"], "GBP", "1200.00", "240.00", "1440.00", "20"),
 }
-RATES = {"NO": [25, 15, 12, 0], "SE": [25, 12, 6, 0], "DK": [25, 0], "DE": [19, 7, 0], "FI": [25.5, 14, 10, 0], "GB": [20, 5, 0]}
+RATES = {"NO": [25, 15, 12, 0], "SE": [25, 12, 6, 0], "DK": [25, 0], "DE": [19, 7, 0], "FI": [25.5, 13.5, 10, 0], "GB": [20, 5, 0]}
 
 
 def xml_invoice(number, cc="NO", currency="NOK", net="1200.00", vat="300.00", gross="1500.00", rate="25"):
@@ -130,19 +130,20 @@ def verdict(ok):
 
 
 # ------------------------------------------------------------------ rules, sources, limits
-FI_URL = "https://vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/rates-of-vat/the-changes-to-VAT-rates/"
-SE_URL = "https://www.riksdagen.se/en/news/articles/2026/feb/25/temporarily-reduced-vat-on-food_cmsd274f5ec-c794-4c1f-8eaf-7811a27dfcb5en/"
+NOT_TESTED = ["credit notes", "reverse charge", "import VAT", "non-deductible VAT", "partial deduction", "mixed rates", "exempt/zero-rated invoices",
+              "place-of-supply and buyer-VAT-registration logic"]
 LIMITS = [
     "No real client document and no phone run is part of this report. Invoices are synthetic.",
     "The INV-5202 files reproduce the layout in the bug report; the original file was not available.",
     "OCR language data installed: English and Norwegian only. German, Finnish, Swedish and Danish photos are tested on clean rendered images only.",
     "Text and OCR give header fields and totals, not line items.",
     "The tenant is Norwegian: any VAT from another country is blocked, also from structured XML. How to book it is an open owner decision.",
-    "Rate tables for SE, DK, DE, FI, GB are samples, not verified rule by rule. Rates are not date-dependent.",
-    "Known gap: Finland's reduced rate is 13.5% from 1 January 2026; the table still lists 14% only, so a 13.5% invoice gets 'unsupported rate' (it is blocked anyway as foreign VAT).",
-    "Sweden's temporary 6% food rate (1 April 2026 to 31 December 2027) is in the table, but without its dates.",
+    "Rate tables for SE, DK, DE, FI (except the 13.5/14 change) and GB are samples, not verified rule by rule.",
+    "Date-dependent rates use the invoice date; the law goes by the delivery date, which is not read from documents.",
+    "Sweden's food rate gives a warning only: the system does not know whether the goods are food.",
+    "NOT YET TESTED: " + "; ".join(NOT_TESTED) + ".",
     "Code 32 (raw fish, 11.11%): the code is in the SAF-T list, the percentage is not confirmed. It blocks approval.",
-    "The installed test app 0.3.28-b2 predates the status card, the 'VAT cannot equal or exceed gross' screen message and the navigation fixes.",
+    "Test app 0.3.28-b3 has not yet been checked on a phone.",
     "An accountant has not reviewed or signed off the rules.",
 ]
 
@@ -153,8 +154,10 @@ def rule_rows():
         rows.append([f"VAT code {code} (NO)", f"{v['rate']}% {v['kind']}: {v['note']}", "verified" if v["verified"] else "UNVERIFIED", v["source"]])
     for c in coa.SAMPLE_CHART["capitalisation"]:
         rows.append([f"Capitalisation from {c['from'] or 'before 2024'}", f"{c['threshold']} {c['currency']}, life at least {c['minLifeYears']} years", "verified" if c["verified"] else "UNVERIFIED", c["source"]])
-    rows.append(["VAT rates SE", "25, 12, 6, 0 (6% on food is temporary)", "sample; food change checked by web search", SE_URL])
-    rows.append(["VAT rates FI", "25.5, 14, 10, 0 (13.5% missing)", "OUT OF DATE", FI_URL])
+    rows.append(["SE food 6%", "2026-04-01 to 2027-12-31, otherwise 12%. Warning only: 6% and 12% also apply to other supplies", "dates verified (Riksdag)", val.SE_SOURCE])
+    rows.append(["SE rate table", "25, 12, 6, 0", "sample, UNVERIFIED", ""])
+    rows.append(["FI reduced rate", "14% up to 2025-12-31, 13.5% from 2026-01-01", "verified (Vero), approved by the owner", val.FI_SOURCE])
+    rows.append(["FI other rates", "25.5, 10, 0", "sample, UNVERIFIED (not date-dependent)", ""])
     for cc in ("NO", "DK", "DE", "GB"):
         rows.append([f"VAT rate table {cc}", ", ".join(map(str, val.VAT_RATES[cc])), "codes verified, table not re-checked" if cc == "NO" else "sample, UNVERIFIED", ""])
     rows += [["Check: VAT smaller than gross", "arithmetic", "rule of the system", ""], ["Check: net + VAT = gross; VAT = net x printed rate", "arithmetic, 0.02 tolerance", "rule of the system", ""],
@@ -239,6 +242,15 @@ def rate_rows():
             act = "vat_rate_unsupported" not in codes
             rows.append([f"RT-{cc}-{rate}", cc, rate, "accepted" if ok else "rejected", "accepted" if act else "rejected", verdict(act == ok),
                          "Rate table check." if cc == "NO" else "Sample rate table for this country: NOT verified against an official source."])
+    dated = [("FI", 14, "2025-12-31", True), ("FI", 14, "2026-01-01", False), ("FI", 13.5, "2025-12-31", False), ("FI", 13.5, "2026-01-01", True)]
+    for cc, rate, date, ok in dated:
+        inv = {"invoiceId": "R", "issueDate": date, "currency": "EUR", "supplier": {"name": "T", "country": cc}, "vatRate": str(rate),
+               "totals": {"net": "1000.00", "vat": f"{rate * 10:.2f}", "gross": f"{1000 + rate * 10:.2f}"}}
+        act = "vat_rate_unsupported" not in {i["code"] for i in val.validate(inv, differences=[])["issues"]}
+        rows.append([f"RT-{cc}-{rate}-{date}", cc, rate, "accepted" if ok else "rejected", "accepted" if act else "rejected", verdict(act == ok), f"Invoice date {date}."])
+    for date, want in (("2026-03-31", 12), ("2026-04-01", 6), ("2027-12-31", 6), ("2028-01-01", 12)):
+        got = val.food_rate("SE", date)
+        rows.append([f"RT-SE-food-{date}", "SE", want, f"food rate {want}", f"food rate {got}", verdict(got == want), f"Swedish food, invoice date {date}."])
     return rows
 
 

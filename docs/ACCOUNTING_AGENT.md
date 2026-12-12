@@ -97,4 +97,4 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 3. `journal.py` proposes a draft; `check_entry` and `check_against_document` must both be empty before approval.
 4. `ledger.py` re-validates on every read and at approval, so records saved under older rules are judged by the current ones.
 
-Not date-dependent and partly unverified: the VAT rate tables. Finland's 13.5% (from 1 January 2026) is missing.
+Rate tables are partly unverified. Date-dependent rows (by invoice date): Finland 14% up to 2025-12-31 and 13.5% from 2026-01-01 (vero.fi); Swedish food 12% / 6% (2026-04-01 to 2027-12-31, riksdagen.se), a warning only.
