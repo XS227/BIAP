@@ -64,8 +64,9 @@ wb = Workbook()
 ws = wb.active
 ws.title = "Summary"
 table(ws, ["Set", "Total", "Passed", "Not passed", "Result"],
-      [[n, len(r), sum(x[-1] == "PASS" for x in r), sum(x[-1] != "PASS" for x in r), "PASS" if all(x[-1] == "PASS" for x in r) else "FAIL"]
-       for n, r in (("Hand-written owner cases", owner), ("All accounting server tests (includes the owner cases)", server), ("App tests: accounting screen logic", app))], [58, 9, 9, 12, 9], 4)
+      [[n, len(r), sum(x[i] == "PASS" for x in r), sum(x[i] != "PASS" for x in r), "PASS" if all(x[i] == "PASS" for x in r) else "FAIL"]
+       for n, r, i in (("Hand-written owner cases", owner, 6), ("All accounting server tests (includes the owner cases)", server, 2), ("App tests: accounting screen logic", app, 1))],
+      [58, 9, 9, 12, 9], 4)
 for line in (f"Code: commit {commit} of feat/accounting-agent-141-20261211. Expected results were committed before the code (a50c50e; decisions: 4a1ac67).",
              "Run on the developer's server with Tesseract (eng+nor) and zbar. Synthetic data only. Not run on a phone."):
     ws.append([line])
@@ -100,4 +101,4 @@ for cell in table2[1]:
 table2.append(["Also changed by the owner's decisions of 12 Dec (hand-written cases): V04 (12 % is now code 13, approvable), V08 (uses an unverified test code instead of 12), "
                "A07 (below the limit is expensed regardless of life)."])
 wb.save(sys.argv[1])
-print(sys.argv[1], "owner", sum(r[-1] == "PASS" for r in owner), "/", len(owner), "server", sum(r[-1] == "PASS" for r in server), "/", len(server), "app", sum(r[-1] == "PASS" for r in app), "/", len(app))
+print(sys.argv[1], "owner", sum(r[6] == "PASS" for r in owner), "/", len(owner), "server", sum(r[-1] == "PASS" for r in server), "/", len(server), "app", sum(r[-1] == "PASS" for r in app), "/", len(app))
