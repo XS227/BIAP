@@ -54,10 +54,12 @@ def _vat_checks(inv: Mapping[str, Any], jurisdiction: str) -> list[dict]:
     for r in [r for r in ([printed] if printed is not None else []) + breakdown_rates if r is not None]:
         if rates is not None and float(r) not in rates:
             out.append(issue("error", "vat_rate_unsupported", f"{r}% is not a supported {country or jurisdiction} VAT rate ({sorted(rates)})", "totals.vat"))
-    if charged and gross is not None:
+    if charged and gross is not None and abs(vat) >= abs(gross):
+        out.append(issue("error", "vat_impossible", f"VAT cannot equal or exceed gross (VAT {s(vat)}, gross {s(gross)})", "totals.vat"))
+    elif charged and gross is not None:
         top = Decimal(str(max(rates or VAT_RATES[jurisdiction])))
         base = gross - vat if net is None else net
-        if abs(vat) >= abs(gross) or abs(vat) > abs(base) * top / 100 + TOL or abs(vat) > abs(gross) * top / (100 + top) + TOL:
+        if abs(vat) > abs(base) * top / 100 + TOL or abs(vat) > abs(gross) * top / (100 + top) + TOL:
             out.append(issue("error", "vat_impossible", f"VAT {s(vat)} is impossible for a gross amount of {s(gross)}" + (f" and net {s(net)}" if net is not None else "")
                              + f": no supported rate is above {top}%", "totals.vat"))
     if printed is not None and None not in (net, vat) and not breakdown_rates and abs(q(net * printed / 100) - vat) > TOL:

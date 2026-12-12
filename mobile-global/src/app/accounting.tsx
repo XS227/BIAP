@@ -7,7 +7,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import AccountingScanner from '@/components/accounting-scanner';
 import { ACCOUNTING_TEST_BUILD, accountingStatus, approveEntry, completeFields, askAdvisor, editEntry, getAudit, reproposeEntry, getChart, getDocument, listDocuments, rejectEntry, submitDraft, uploadDocument, type Advice, type Doc, type DocRow, type Entry } from '@/lib/accounting-api';
-import { approveBlockers, netSuggestion, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartDefaults, type ChartVatCodes } from '@/lib/accounting-format';
+import { approveBlockers, netSuggestion, vatGrossError, changedFields, entryStatusLabel, fieldRows, sortIssues, STATUS_LABEL, totals, type ChartAccounts, type ChartDefaults, type ChartVatCodes } from '@/lib/accounting-format';
 import { AccountPicker } from '@/components/accounting-account-picker';
 
 type View_ = 'home' | 'scan' | 'review' | 'advisor' | 'audit';
@@ -116,6 +116,7 @@ export default function AccountingScreen() {
                 <TextInput value={edits[r.path] ?? r.value} onChangeText={(v) => setEdits((x) => ({ ...x, [r.path]: v }))} placeholder={r.missing ? 'Type it here' : ''} placeholderTextColor="#94a3b8" autoCapitalize="none"
                   accessibilityLabel={r.label} style={[styles.input, { color: colors.text, borderColor: r.missing ? Brand.negative : colors.backgroundSelected }]} />}
             </View>)}
+            {vatGrossError(doc.invoice) ? <T c={Brand.negative} s={styles.bold}>{vatGrossError(doc.invoice)}</T> : null}
             {(() => { const n = locked ? null : netSuggestion(doc.invoice); return n ? <Btn tone="#0ea5e9" label={`Net = gross ${n.gross} − VAT ${n.vat} = ${n.net}. Confirm?`}
               onPress={() => run(async () => { setDoc(await completeFields(doc.id, { 'totals.net': n.net })); setEdits({}); void refresh(); })} /> : null; })()}
             {!locked ? <Btn label={Object.keys(changed).length ? `Save ${Object.keys(changed).length} field(s) and create the proposal` : 'Edit a field to save'} disabled={!Object.keys(changed).length}

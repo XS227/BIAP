@@ -67,7 +67,7 @@ table(ws, ["Set", "Total", "Passed", "Not passed", "Result"],
       [[n, len(r), sum(x[i] == "PASS" for x in r), sum(x[i] != "PASS" for x in r), "PASS" if all(x[i] == "PASS" for x in r) else "FAIL"]
        for n, r, i in (("Hand-written owner cases", owner, 6), ("All accounting server tests (includes the owner cases)", server, 2), ("App tests: accounting screen logic", app, 1))],
       [58, 9, 9, 12, 9], 4)
-for line in (f"Code: commit {commit} of feat/accounting-agent-141-20261211. Expected results were committed before the code (a50c50e; decisions: 4a1ac67).",
+for line in (f"Code: commit {commit} of feat/accounting-agent-141-20261211. Expected results were committed before the code (a50c50e; decisions: 4a1ac67; VAT >= gross: see the branch history).",
              "Run on the developer's server with Tesseract (eng+nor) and zbar. Synthetic data only. Not run on a phone."):
     ws.append([line])
 table(wb.create_sheet("Owner cases"), ["ID", "Area", "Case", "Input", "Expected (written by hand)", "Actual", "Result", "Explanation"], owner, [6, 12, 52, 36, 50, 50, 8, 70], 6)
@@ -86,6 +86,11 @@ CHANGED = [  # older tests edited when the owner's rules replaced the earlier sa
     ("keywords[Papir A4]", "6540", "6800", "Owner chart: office supplies.", "Same strength"),
     ("test_ambiguous_vat_goes_to_human_review_and_blocks_approval_until_chosen", "Test VAT codes without a verification mark", "Test VAT codes marked verified",
      "Unmarked codes are now blocked; the test is about ambiguity. Assertions unchanged.", "Setup only; assertions unchanged"),
+    ("INV-5202 round: typing the supplier name", "Supplier name alone gives a proposal", "Stays blocked until net and country are typed", "Net and country are now required.", "Stricter"),
+    ("INV-5202 round: full path from blocked to approved", "Types supplier and net", "Also types country", "VAT needs a supplier country.", "Stricter"),
+    ("INV-5202 round: other missing fields can be typed", "Proposal after number, date, supplier", "Blocked until net is typed too", "Net is required.", "Stricter"),
+    ("INV-5202 round: fields over HTTP (QR)", "Proposal after number and date", "Blocked until net is typed too", "A QR code has no net.", "Stricter"),
+    ("INV-5202 round: VAT line booked on 2710", "Types supplier and net", "Also types country", "VAT needs a supplier country.", "Stricter"),
 ]
 table2 = wb.create_sheet("Changed old tests")
 table2.append(["Test", "Before", "After", "Why", "Looser or not"])

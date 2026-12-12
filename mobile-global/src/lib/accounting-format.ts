@@ -44,12 +44,18 @@ export function accountChoices(line: { kind?: string }, accounts: ChartAccounts,
     .sort(([c1, a1], [c2, a2]) => Number(first(c2, a2.type)) - Number(first(c1, a1.type)) || c1.localeCompare(c2));
 }
 
+/** VAT is part of the gross amount, so it can never be as large as the gross. */
+export function vatGrossError(invoice: any): string | null {
+  const gross = cents(invoice?.totals?.gross), vat = cents(invoice?.totals?.vat);
+  return gross != null && vat != null && vat !== 0 && Math.abs(vat) >= Math.abs(gross) ? 'VAT cannot equal or exceed gross' : null;
+}
+
 /** "net = gross - VAT" when the net amount was not read. A suggestion the person confirms with one tap; it is never filled in. */
 export function netSuggestion(invoice: any): { net: string; gross: string; vat: string } | null {
   const t = invoice?.totals || {};
   const gross = cents(t.gross), vat = cents(t.vat);
   // never suggest a net that no supported rate could give (25.5 % is the highest), e.g. 0 when VAT was read as the whole amount
-  if (cents(t.net) != null || gross == null || vat == null || Math.abs(vat) >= Math.abs(gross) || Math.abs(vat) > Math.abs(gross - vat) * 0.255 + 2) return null;
+  if (cents(t.net) != null || gross == null || vat == null || gross - vat <= 0 || Math.abs(vat) > Math.abs(gross - vat) * 0.255 + 2) return null;
   return { net: ((gross - vat) / 100).toFixed(2), gross: (gross / 100).toFixed(2), vat: (vat / 100).toFixed(2) };
 }
 
