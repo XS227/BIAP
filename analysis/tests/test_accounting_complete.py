@@ -33,20 +33,23 @@ def test_ocr_document_without_supplier_name_is_blocked_with_no_entry(led):
 
 def test_typing_the_supplier_name_unblocks_and_creates_a_draft_proposal(led):
     d = register_ocr(led)
-    d2 = led.complete_document("user-a", d["id"], {"supplier.name": "  Test Supplier AS "})
-    assert d2["status"] != "blocked" and d2["invoice"]["supplier"]["name"] == "Test Supplier AS"
-    assert d2["invoice"]["userEntered"] == ["supplier.name"] and "user" in d2["sources"]
+    d1 = led.complete_document("user-a", d["id"], {"supplier.name": "  Test Supplier AS "})
+    assert d1["status"] == "blocked" and d1["entries"] == []                         # net and country are still unknown: no proposal
+    assert {i["field"] for i in d1["validation"]["issues"] if i["severity"] == "error"} == {"totals.net", "supplier.country"}
+    assert d1["invoice"]["supplier"]["name"] == "Test Supplier AS" and d1["invoice"]["userEntered"] == ["supplier.name"] and "user" in d1["sources"]
+    d2 = led.complete_document("user-a", d["id"], {"totals.net": "1000.00", "supplier.country": "no"})
+    assert d2["status"] != "blocked" and d2["invoice"]["supplier"]["country"] == "NO"
     e = d2["entries"][0]
     vat = next(l for l in e["lines"] if l["kind"] == "vat")
-    assert e["status"] == "draft" and e["openLines"] == [] and not e["balanced"]     # net not read: no expense line yet
+    assert e["status"] == "draft" and e["openLines"] == [0] and e["balanced"]        # the expense account is still the person's choice
     assert vat["account"] == "2710" and vat["vatCode"] is None                       # default account only; the VAT code is never guessed
-    with pytest.raises(LedgerError, match="choose a VAT code"):
+    with pytest.raises(LedgerError, match="account not chosen(.|\n)*choose a VAT code"):
         led.approve_entry("user-a", e["id"], confirm=True, expected_version=e["version"])
 
 
 def test_full_path_from_blocked_to_approved(led):
     d = register_ocr(led)
-    d = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1 000,00"})
+    d = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1 000,00", "supplier.country": "NO"})
     e = d["entries"][0]
     lines = [{**l, "account": {"expense": "6800", "vat": "2710"}.get(l["kind"], l["account"]), "vatCode": "1" if l["kind"] == "vat" else l["vatCode"]} for l in e["lines"]]
     e2 = led.edit_entry("user-a", e["id"], lines)
@@ -58,8 +61,11 @@ def test_other_missing_required_fields_can_be_typed_too(led):
     d = register_ocr(led, "Sum å betale: NOK 500,00")
     missing = {i["field"] for i in d["validation"]["issues"] if i["code"] == "missing_field"}
     assert {"invoiceId", "issueDate", "supplier.name"} <= missing and d["status"] == "blocked"
-    d2 = led.complete_document("user-a", d["id"], {"invoiceId": "A-77", "issueDate": "05.11.2026", "supplier.name": "Test Supplier AS"})
-    assert d2["status"] != "blocked" and d2["invoice"]["issueDate"] == "2026-11-05" and d2["entries"]
+    typed = {"invoiceId": "A-77", "issueDate": "05.11.2026", "supplier.name": "Test Supplier AS"}
+    d1 = led.complete_document("user-a", d["id"], typed)
+    assert d1["status"] == "blocked" and d1["entries"] == [] and d1["invoice"]["issueDate"] == "2026-11-05"      # net is still unknown
+    d2 = led.complete_document("user-a", d["id"], {"totals.net": "500.00"})
+    assert d2["status"] != "blocked" and d2["entries"]
 
 
 def test_still_blocked_when_a_required_field_remains_missing(led):
@@ -158,6 +164,8 @@ def test_fields_over_http(client):
     assert client.put(f"/global/accounting/documents/{d['id']}/fields", headers=A, json={"fields": {"issueDate": "nope"}}).status_code == 409
     assert client.put(f"/global/accounting/documents/{d['id']}/fields", headers={}, json={"fields": {"invoiceId": "X"}}).status_code == 401
     r = client.put(f"/global/accounting/documents/{d['id']}/fields", headers=A, json={"fields": {"invoiceId": "QR-1", "issueDate": "2026-11-20"}})
+    assert r.status_code == 200 and r.json()["status"] == "blocked" and r.json()["entries"] == []                 # a QR code has no net amount
+    r = client.put(f"/global/accounting/documents/{d['id']}/fields", headers=A, json={"fields": {"totals.net": "1250.00"}})
     assert r.status_code == 200 and r.json()["status"] != "blocked" and r.json()["entries"][0]["status"] == "draft"
     e = r.json()["entries"][0]
     rej = client.post(f"/global/accounting/entries/{e['id']}/reject", headers=A, json={})
@@ -166,7 +174,7 @@ def test_fields_over_http(client):
 
 def test_vat_line_of_a_totals_only_document_can_be_booked_on_2710_and_approved(led):
     d = register_ocr(led, OCR_TEXT)
-    e = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1000.00"})["entries"][0]
+    e = led.complete_document("user-a", d["id"], {"supplier.name": "Test Supplier AS", "totals.net": "1000.00", "supplier.country": "NO"})["entries"][0]
     lines = [{**l, "account": {"expense": "6800", "vat": "2710"}.get(l["kind"], l["account"]), "vatCode": "1" if l["kind"] == "vat" else l["vatCode"]} for l in e["lines"]]
     e = led.edit_entry("user-a", e["id"], lines)
     assert [l["kind"] for l in e["lines"]] == ["expense", "vat", "payable"] and e["openLines"] == []

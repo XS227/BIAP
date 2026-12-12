@@ -48,7 +48,8 @@ export function accountChoices(line: { kind?: string }, accounts: ChartAccounts,
 export function netSuggestion(invoice: any): { net: string; gross: string; vat: string } | null {
   const t = invoice?.totals || {};
   const gross = cents(t.gross), vat = cents(t.vat);
-  if (cents(t.net) != null || gross == null || vat == null || Math.abs(vat) > Math.abs(gross)) return null;
+  // never suggest a net that no supported rate could give (25.5 % is the highest), e.g. 0 when VAT was read as the whole amount
+  if (cents(t.net) != null || gross == null || vat == null || Math.abs(vat) >= Math.abs(gross) || Math.abs(vat) > Math.abs(gross - vat) * 0.255 + 2) return null;
   return { net: ((gross - vat) / 100).toFixed(2), gross: (gross / 100).toFixed(2), vat: (vat / 100).toFixed(2) };
 }
 

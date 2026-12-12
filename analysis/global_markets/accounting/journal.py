@@ -189,6 +189,22 @@ def propose(inv: Mapping[str, Any], chart: Mapping[str, Any], *, period: Optiona
             "reasoning": "Purchase invoice: expense and input VAT debited, supplier liability credited (reversed for a credit note)."}
 
 
+def check_against_document(entry: Mapping[str, Any], inv: Mapping[str, Any]) -> list[str]:
+    """A balanced entry can still be wrong: its amounts must be the document's amounts."""
+    totals = inv.get("totals") or {}
+    def total(kind):
+        return sum((abs(D(l["amount"]) or Decimal(0)) for l in entry.get("lines") or [] if l.get("kind") == kind), Decimal(0))
+    why = []
+    for kind, key, name in (("expense", "net", "net"), ("vat", "vat", "VAT"), ("payable", "gross", "gross")):
+        want = D(totals.get(key))
+        if want is None:
+            if key != "vat" or total(kind) != 0:
+                why.append(f"the document has no {name} amount")
+        elif abs(total(kind) - abs(want)) > Decimal("0.05"):
+            why.append(f"the {name} booked ({s(total(kind))}) does not match the document ({s(abs(want))})")
+    return why
+
+
 def check_entry(entry: Mapping[str, Any], chart: Mapping[str, Any]) -> list[str]:
     """Blocking reasons for approval (empty list = may be approved by the user)."""
     why = []

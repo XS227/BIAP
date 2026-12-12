@@ -147,3 +147,19 @@ def test_a_draft_stored_before_these_checks_cannot_be_approved(led, monkeypatch)
     assert d["status"] == "blocked" and d["approval"]["eligible"] is False
     with pytest.raises(LedgerError, match="blocked"):
         led.approve_entry("u", d["entries"][0]["id"], confirm=True, expected_version=1)
+
+
+@pytest.mark.parametrize("cc", sorted(COUNTRIES))
+def test_each_supported_country_from_a_column_pdf(cc):
+    lines, net, vat, gross, rate = COUNTRIES[cc]
+    head = ["Test Supplier AS", lines[0]]
+    totals = [(a.split(": ", 1)[0] + ":", a.split(": ", 1)[1]) for a in lines[1:]]
+    inv = docextract.extract("i.pdf", L.pdf(head, totals, columns_apart=True))["invoice"]
+    assert (inv["supplier"]["country"], inv["totals"], inv["vatRate"]) == (cc, {"net": net, "vat": vat, "gross": gross}, rate)
+
+
+@pytest.mark.skipif(not ocr.status()["ocrAvailable"], reason="OCR tools not installed")
+def test_inv5202_as_a_worse_photo():
+    from test_accounting_owner_rules import _degrade
+    inv = docextract.extract("i.jpg", _degrade(L.jpg()))["invoice"]
+    assert {k: got(inv, k) for k in ("supplier.country", "totals.net", "totals.vat", "totals.gross")} == {k: EXPECT[k] for k in ("supplier.country", "totals.net", "totals.vat", "totals.gross")}

@@ -31,6 +31,7 @@ SAMPLE_CHART = {
         "7790": _exp("Annen kostnad", capital=True),
     },
     "payableAccount": "2400", "roundingAccount": "7740", "fixedAssetAccount": "1250",
+    "jurisdiction": "NO",           # VAT of a supplier in another country is never booked as input VAT automatically
     "inputVatAccount": "2710",   # tenant default; VAT codes themselves carry no ledger account (a code may override with "account")
     "vatCodes": {
         "1": {"rate": 25, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, regular rate"},

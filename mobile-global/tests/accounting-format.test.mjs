@@ -64,3 +64,9 @@ test('errors are told apart: expired access, missing document, module off, extra
   assert.equal(errorMessage(422, { detail: { message: 'nothing could be extracted', notes: ['OCR found no text'] } }, true), 'nothing could be extracted · OCR found no text');
   assert.equal(errorMessage(500, {}, true), 'HTTP 500');
 });
+
+test('no net is suggested when the VAT cannot be right', () => {
+  assert.equal(netSuggestion({ totals: { gross: '1200.00', vat: '1200.00' } }), null);
+  assert.equal(netSuggestion({ totals: { gross: '1500.00', vat: '500.00' } }), null);
+  assert.deepEqual(netSuggestion({ totals: { gross: '1500.00', vat: '300.00' } }), { net: '1200.00', gross: '1500.00', vat: '300.00' });
+});

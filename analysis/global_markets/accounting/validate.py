@@ -35,8 +35,41 @@ def no_org_valid(org: str) -> bool:
     return check != 10 and check == int(org[8])
 
 
+def _vat_checks(inv: Mapping[str, Any], jurisdiction: str) -> list[dict]:
+    """Can these amounts and this VAT exist at all? A balanced journal entry says nothing about that."""
+    out: list[dict] = []
+    net, vat, gross = (D(_get(inv, "totals.net")), D(_get(inv, "totals.vat")), D(_get(inv, "totals.gross")))
+    lines = inv.get("lines") or []
+    country = (_get(inv, "supplier.country") or "").upper() or None
+    breakdown_rates = [D(b.get("rate")) for b in inv.get("vatBreakdown") or []]
+    printed = D(inv.get("vatRate"))
+    if not lines and net is None:
+        out.append(issue("error", "missing_field", "totals.net is missing in the document; it was not guessed", "totals.net"))
+    if vat is None and None not in (net, gross) and abs(net - gross) > TOL:
+        out.append(issue("error", "missing_field", "totals.vat is missing although net and gross differ; it was not guessed", "totals.vat"))
+    charged = vat is not None and vat != 0
+    if charged and not country:
+        out.append(issue("error", "missing_field", "supplier.country is missing: VAT treatment cannot be determined without it", "supplier.country"))
+    rates = VAT_RATES.get(country or jurisdiction)
+    for r in [r for r in ([printed] if printed is not None else []) + breakdown_rates if r is not None]:
+        if rates is not None and float(r) not in rates:
+            out.append(issue("error", "vat_rate_unsupported", f"{r}% is not a supported {country or jurisdiction} VAT rate ({sorted(rates)})", "totals.vat"))
+    if charged and gross is not None:
+        top = Decimal(str(max(rates or VAT_RATES[jurisdiction])))
+        base = gross - vat if net is None else net
+        if abs(vat) >= abs(gross) or abs(vat) > abs(base) * top / 100 + TOL or abs(vat) > abs(gross) * top / (100 + top) + TOL:
+            out.append(issue("error", "vat_impossible", f"VAT {s(vat)} is impossible for a gross amount of {s(gross)}" + (f" and net {s(net)}" if net is not None else "")
+                             + f": no supported rate is above {top}%", "totals.vat"))
+    if printed is not None and None not in (net, vat) and not breakdown_rates and abs(q(net * printed / 100) - vat) > TOL:
+        out.append(issue("error", "vat_vs_rate", f"the document prints {inv['vatRate']}% but VAT {s(vat)} is not that share of net {s(net)} (expected {s(net * printed / 100)})", "totals.vat"))
+    if charged and country and country != jurisdiction:
+        out.append(issue("error", "vat_treatment_undetermined", f"supplier country {country}: its VAT is not {jurisdiction} input VAT and the treatment is not determined; "
+                         "an accountant must handle this document", "supplier.country"))
+    return out
+
+
 def validate(inv: Mapping[str, Any], *, differences: list, known: Optional[Mapping[str, Any]] = None, periods: Optional[Mapping[str, str]] = None,
-             accounts: Optional[Mapping[str, Any]] = None, vat_codes: Optional[Mapping[str, Any]] = None) -> dict:
+             accounts: Optional[Mapping[str, Any]] = None, vat_codes: Optional[Mapping[str, Any]] = None, jurisdiction: str = "NO") -> dict:
     """known: {'duplicates': [doc ids], 'supplierNames': [names seen for this org]}; periods: {'2026-11': 'closed'}; accounts/vat_codes: the tenant chart."""
     known, periods = known or {}, periods or {}
     out: list[dict] = []
@@ -48,6 +81,7 @@ def validate(inv: Mapping[str, Any], *, differences: list, known: Optional[Mappi
                          f"{d['other']['value']} (the {d['kept']['source']} value is used)", d["field"]))
     net, vat, gross = (D(_get(inv, "totals.net")), D(_get(inv, "totals.vat")), D(_get(inv, "totals.gross")))
     lines = inv.get("lines") or []
+    out += _vat_checks(inv, jurisdiction)
     if lines:
         nets = [D(ln.get("net")) for ln in lines]
         if any(n is None for n in nets):

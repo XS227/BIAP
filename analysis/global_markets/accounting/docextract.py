@@ -8,6 +8,7 @@ import io
 import re
 from typing import Any, Optional
 
+from .amounts import labelled
 from .barcode import parse_payload
 from .invoice import InvoiceFormatError, parse_ubl
 from .money import D, parse_amount, s
@@ -91,9 +92,6 @@ _PATTERNS = {
     "issueDate": r"(?:invoice date|fakturadato|rechnungsdatum|date)\s*[:]?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./]\d{2}[./]\d{4})",
     "dueDate": r"(?:due date|forfallsdato|förfallodatum|fälligkeitsdatum)\s*[:]?\s*(\d{4}-\d{2}-\d{2}|\d{2}[./]\d{2}[./]\d{4})",
     "supplier.orgNumber": r"(?:org\.?\s*(?:nr|no|number)|organisasjonsnummer)\.?\s*[:]?\s*(\d{3}\s?\d{3}\s?\d{3})",
-    # tolerant of common OCR misreads on photos: å read as a, ':' as ';', NOK as N0K
-    "totals.gross": r"(?:sum\s*[åaà]\s*betale|å\s*betale|total(?: incl\.? (?:vat|mva))?|to pay|amount due)[ \t]*[:;.\-]?[ \t]*(?:(?:N[O0]K|SEK|DKK|EUR|USD|GBP|CHF|KR)\.?[ \t]*)?(\d(?:[\d.,  ]*\d)?)",
-    "totals.vat": r"(?:vat|mva|moms)\s*(?:\d+\s*%)?\s*[:]?\s*(?:[A-Z]{3}\s*)?([\d.,\s]+\d)",
     "currency": r"\b(N[O0]K|SEK|DKK|EUR|USD|GBP|CHF)\b",
 }
 
@@ -161,6 +159,13 @@ def parse_text(text: str, fmt: str = "text-layer") -> dict:
     name = supplier_name(text)
     if name:
         _set(out, "supplier.name", name)
+    found = labelled(text)
+    if found.get("totals"):
+        out["totals"] = found["totals"]
+    if found.get("vatRate"):
+        out["vatRate"] = found["vatRate"]
+    if found.get("country"):
+        _set(out, "supplier.country", found["country"])
     words = line_texts(text)
     if words:
         out["lineText"] = words
@@ -177,6 +182,9 @@ def merge(sources: dict[str, dict]) -> dict:
     for k in ("lines", "vatBreakdown", "documentType", "typeCode", "format", "customer", "buyerReference"):
         if k in base and base[k] not in (None, [], {}):
             merged[k] = base[k]
+    rate = next((sources[k]["vatRate"] for k in present if sources[k].get("vatRate")), None)
+    if rate and not merged.get("vatBreakdown"):
+        merged["vatRate"] = rate
     if not merged.get("lines"):
         words = next((sources[k]["lineText"] for k in present if sources[k].get("lineText")), None)
         if words:

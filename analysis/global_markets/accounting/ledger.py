@@ -133,7 +133,7 @@ class Ledger:
             return doc
         chart = self.chart()
         known = self._known(inv, sha256)
-        v = val.validate(inv, differences=merged.get("differences", []), known=known, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"))
+        v = val.validate(inv, differences=merged.get("differences", []), known=known, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"), jurisdiction=chart.get("jurisdiction", "NO"))
         did = "doc_" + uuid.uuid4().hex[:12]
         self.db.execute("INSERT INTO documents VALUES(?,?,?,?,?,?,?,?,NULL)", (did, sha256, v["status"], json.dumps(inv), json.dumps(v), json.dumps(merged.get("differences", [])), json.dumps(sources), now()))
         self.db.commit()
@@ -160,7 +160,7 @@ class Ledger:
             raise LedgerError("the values are the same as the extracted ones")
         chart = self.chart()
         known = self._known(inv, doc["sha256"] or "", exclude_id=doc_id)
-        v = val.validate(inv, differences=doc["differences"], known=known, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"))
+        v = val.validate(inv, differences=doc["differences"], known=known, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"), jurisdiction=chart.get("jurisdiction", "NO"))
         sources = doc["sources"] if "user" in doc["sources"] else doc["sources"] + ["user"]
         for e in doc["entries"]:
             if e["status"] == "draft":
@@ -173,19 +173,47 @@ class Ledger:
             self.propose_entry(actor, doc_id)
         return self.get_document(doc_id)
 
+    def _live_validation(self, inv: dict, differences: list, stored: dict) -> dict:
+        """Validate again with today's rules, so a record saved before a rule existed cannot slip past it. What depends on the other
+        documents at registration time (duplicates, changed supplier name) is carried over from the stored result."""
+        chart = self.chart()
+        v = val.validate(inv, differences=differences, known={}, periods=self.periods(), accounts=chart["accounts"], vat_codes=chart.get("vatCodes"),
+                         jurisdiction=chart.get("jurisdiction", "NO"))
+        v["issues"] += [i for i in stored.get("issues", []) if i["code"] in ("duplicate", "possible_duplicate", "supplier_name_changed")]
+        worst = {i["severity"] for i in v["issues"]}
+        v["status"] = "blocked" if "error" in worst else "needs_review" if "warn" in worst else "ok"
+        return v
+
     def get_document(self, doc_id: str) -> dict:
         r = self.db.execute("SELECT * FROM documents WHERE id=?", (doc_id,)).fetchone()
         if r is None or r["deleted_at"]:
             raise LedgerError("document not found")
         ents = [self._entry(e) for e in self.db.execute("SELECT * FROM entries WHERE doc_id=? ORDER BY created_at", (doc_id,))]
-        return {"id": r["id"], "sha256": r["sha256"], "status": r["status"], "invoice": json.loads(r["invoice"]), "validation": json.loads(r["validation"]),
-                "differences": json.loads(r["differences"]), "sources": json.loads(r["sources"]), "createdAt": r["created_at"], "entries": ents}
+        inv, differences = json.loads(r["invoice"]), json.loads(r["differences"])
+        v = self._live_validation(inv, differences, json.loads(r["validation"]))
+        # three separate things: was it read, do the figures and tax hold together, may the current draft be approved
+        missing = [f for f in ("invoiceId", "issueDate", "currency", "supplier.name", "supplier.country", "totals.net", "totals.vat", "totals.gross")
+                   if _path_get(inv, f) in (None, "")]
+        draft = next((e for e in ents if e["status"] == "draft"), None)
+        if any(e["status"] in ("approved", "submitted_draft") for e in ents):
+            reasons = ["already approved"]
+        elif v["status"] == "blocked":
+            reasons = [i["message"] for i in v["issues"] if i["severity"] == "error"]
+        elif draft is None:
+            reasons = ["there is no draft proposal"]
+        else:
+            reasons = journal.check_entry(draft, self.chart()) + journal.check_against_document(draft, inv)
+        return {"id": r["id"], "sha256": r["sha256"], "status": v["status"], "invoice": inv, "validation": v,
+                "extraction": {"status": "incomplete" if missing else "complete", "missing": missing},
+                "approval": {"eligible": not reasons, "reasons": reasons},
+                "differences": differences, "sources": json.loads(r["sources"]), "createdAt": r["created_at"], "entries": ents}
 
     def list_documents(self) -> list[dict]:
         out = []
-        for r in self.db.execute("SELECT id,status,invoice,created_at FROM documents WHERE deleted_at IS NULL ORDER BY created_at DESC"):
+        for r in self.db.execute("SELECT id,invoice,validation,differences,created_at FROM documents WHERE deleted_at IS NULL ORDER BY created_at DESC").fetchall():
             inv = json.loads(r["invoice"])
-            out.append({"id": r["id"], "status": r["status"], "invoiceId": inv.get("invoiceId"), "supplier": (inv.get("supplier") or {}).get("name"),
+            status = self._live_validation(inv, json.loads(r["differences"]), json.loads(r["validation"]))["status"]
+            out.append({"id": r["id"], "status": status, "invoiceId": inv.get("invoiceId"), "supplier": (inv.get("supplier") or {}).get("name"),
                         "gross": (inv.get("totals") or {}).get("gross"), "currency": inv.get("currency"), "issueDate": inv.get("issueDate"), "createdAt": r["created_at"]})
         return out
 
@@ -277,7 +305,7 @@ class Ledger:
         doc = self.get_document(e["docId"])
         if doc["status"] == "blocked":
             raise LedgerError("document is blocked by validation errors")
-        why = journal.check_entry(e, self.chart())
+        why = journal.check_entry(e, self.chart()) + journal.check_against_document(e, doc["invoice"])
         if why:
             raise LedgerError("cannot approve: " + "; ".join(why))
         self.db.execute("UPDATE entries SET status='approved', approved_by=?, approved_at=? WHERE id=?", (actor, now(), entry_id))

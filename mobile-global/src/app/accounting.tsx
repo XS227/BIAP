@@ -124,7 +124,11 @@ export default function AccountingScreen() {
           </>;
         })()}</Card>
       {doc.differences.length ? <Card><T s={styles.h} c={Brand.warning}>Sources disagree</T>{doc.differences.map((d, i) => <T key={i}>{d.field}: {d.kept.source} “{d.kept.value}” vs {d.other.source} “{d.other.value}” (using {d.kept.source})</T>)}</Card> : null}
-      <Card><T s={styles.h}>Validation</T>{doc.validation.issues.length === 0 ? <T c={Brand.positive}>No problems found.</T> : sortIssues(doc.validation.issues).map((i, k) => <T key={k} c={TONE[i.severity]}>{i.severity.toUpperCase()}: {i.message}</T>)}</Card>
+      {doc.extraction && doc.approval ? <Card><T s={styles.h}>Status</T>
+        <T c={doc.extraction.status === 'complete' ? Brand.positive : Brand.warning}>Reading the document: {doc.extraction.status}{doc.extraction.missing.length ? ` (not found: ${doc.extraction.missing.join(', ')})` : ''}</T>
+        <T c={TONE[doc.status]}>Accounting validation: {doc.status === 'ok' ? 'no problems found' : doc.status === 'blocked' ? 'blocked' : 'has warnings'}</T>
+        <T c={doc.approval.eligible ? Brand.positive : Brand.warning}>Approval: {doc.approval.eligible ? 'the draft may be approved' : 'not possible yet'}</T></Card> : null}
+      <Card><T s={styles.h}>Validation</T>{doc.validation.issues.length === 0 ? <T>No validation problems found. This does not confirm that the accounting treatment is right.</T> : sortIssues(doc.validation.issues).map((i, k) => <T key={k} c={TONE[i.severity]}>{i.severity.toUpperCase()}: {i.message}</T>)}</Card>
       {entry ? <Card><View style={styles.rowBetween}><T s={styles.h}>Proposed journal entry</T><T c={colors.textSecondary}>{entry.period || 'no period'}</T></View>
         <T c={entry.status === 'draft' ? Brand.warning : Brand.positive} s={styles.bold}>{entryStatusLabel(entry.status)}</T>
         {(entry.problems || []).map((p: string, i: number) => <T key={i} c={Brand.negative}>• {p}</T>)}
