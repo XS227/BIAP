@@ -239,9 +239,11 @@ class Ledger:
             if len(lines) == len(old):
                 row["kind"] = old[i].get("kind")               # the kind of a line is the system's, not the client's
             review, _ = journal.asset_check(row, chart, e["documentDate"], e["currency"])
-            row.pop("assetReview", None)
+            proposed = row.pop("assetReview", None)
             if review:
                 row["assetReview"] = review
+            elif proposed and row.get("account") == chart.get("fixedAssetAccount") and "expenseAccount" in row:
+                row["account"] = row.pop("expenseAccount")       # no longer a possible fixed asset: back to the expense account
             new.append(row)
         lines = body["lines"] = new
         deb = sum((D(l["amount"]) for l in lines if l.get("side") == "debit" and D(l.get("amount"))), Decimal(0))

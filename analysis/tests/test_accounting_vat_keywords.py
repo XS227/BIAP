@@ -26,6 +26,10 @@ def test_keyword_matches_whole_words_with_punctuation_and_norwegian_letters(text
     assert journal._classify(text, ACC)[0] == expected
 
 
+def test_a_generic_tool_word_is_not_guessed_between_hand_and_power_tools():
+    assert journal._classify("Verktøy", ACC)[0] is None
+
+
 def test_two_keywords_of_the_same_account_still_classify():
     assert journal._classify("Hotel and taxi", ACC)[0] == "7140"
 

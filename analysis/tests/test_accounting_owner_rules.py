@@ -77,6 +77,10 @@ def actual(kind, inp, expected, tmp, monkeypatch):
         return {"account": journal._classify(inp["text"], chart["accounts"])[0]}
     if kind == "names":
         return {"names": [(chart["accounts"].get(c) or {}).get("name") for c in inp["codes"]]}
+    if kind == "codes_present":
+        return {"present": [c for c in inp["codes"] if c in chart["vatCodes"]]}
+    if kind == "sales_codes":
+        return {"codes": {c: [v["rate"], "VERIFIED" if v.get("verified") is True else "UNVERIFIED"] for c, v in chart["vatCodes"].items() if v["kind"] == "output"}}
     if kind == "codes_without_account":
         return {"with_account": sorted(c for c, v in chart["vatCodes"].items() if v.get("account"))}
     if kind == "advisor":

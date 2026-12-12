@@ -72,33 +72,29 @@ def build(path: Path) -> None:
     ws.column_dimensions["A"].width = 130
 
     role = {SAMPLE_CHART["payableAccount"]: "Supplier payable (credited with the gross amount)", SAMPLE_CHART["roundingAccount"]: "Rounding (differences up to 0.05)",
-            SAMPLE_CHART["inputVatAccount"]: "Tenant default account for input VAT", SAMPLE_CHART["fixedAssetAccount"]: "Proposed for possible fixed assets (accountant confirms)"}
+            SAMPLE_CHART["inputVatAccount"]: "Tenant default account for input VAT", SAMPLE_CHART["fixedAssetAccount"]: "Proposed at or above the capitalisation limit (accountant confirms)"}
     rows = [[code, a["name"], a["type"], ", ".join(a.get("keywords", [])) or "(none: never chosen automatically)", role.get(code, "Expense (debited with the net amount)"),
-             "yes" if a.get("capitalCandidate") else "", "NOT APPROVED" if a.get("approved") is False else "", None, None] for code, a in sorted(acc.items())]
+             "yes" if a.get("capitalCandidate") else "", "DEFAULT: accountant review" if a.get("accountantReview") else "NOT APPROVED" if a.get("approved") is False else "", None, None] for code, a in sorted(acc.items())]
     sheet(wb, "Chart of accounts", ["Account", "Name", "Type", "Auto-classification keywords (whole words in the invoice line text)", "Role in the system",
                                      "Capital-asset rule applies", "Approval status", OWNER_ACC, "Comment"], rows, [10, 40, 11, 52, 40, 14, 16, 30, 36], (8, 9))
 
-    rows = [[code, v["rate"], v["kind"], v.get("account") or "(none: tenant default)" if v["kind"] == "input" else "(no VAT posting)",
+    rows = [[code, v["rate"], v["kind"], (v.get("account") or "(none: tenant default)") if v["kind"] == "input" else "(sales: not modelled)" if v["kind"] == "output" else "(no VAT posting)",
              "VERIFIED" if v.get("verified") is True else "UNVERIFIED: approval blocked", v.get("note"), v.get("source"), None, None] for code, v in vat.items()]
     ws3 = sheet(wb, "VAT codes", ["VAT code", "Rate %", "Direction (input / output / none)", "Ledger account", "Status", "Note", "Source", OWNER_CODE, "Comment"],
                 rows, [10, 9, 16, 24, 28, 56, 48, 30, 36], (8, 9))
     ws3.append([])
     ws3.append([f"VAT codes are independent of ledger accounts. The input VAT of a purchase goes to the tenant default input-VAT account ({SAMPLE_CHART['inputVatAccount']}) unless a code overrides it."])
     ws3.append(["The code is picked by RATE + DIRECTION (+ tax category when the table gives one); ambiguous or missing codes, and VAT lines without a code, need a person."])
-    ws3.append(["The official list names the codes; the percentages are the annual rates (25 / 15 / 12 %). Not modelled: import VAT, reverse charge, adjustments, output VAT."])
+    ws3.append(["The official list names the codes; 25 / 15 / 12 % are on skatteetaten.no/satser/merverdiavgift. Sales codes are listed for review only. Not modelled: import VAT, reverse-charge purchases, adjustments."])
 
     sheet(wb, "Capital-asset rule", ["In force from", "Limit", "Currency", "Minimum useful life (years)", "Status", "Source", "Owner check: OK / change to ___"],
           [[r.get("from") or "(earlier, through 2023)", r["threshold"], r["currency"], r["minLifeYears"], "VERIFIED" if r.get("verified") is True else "UNVERIFIED", r.get("source"), None]
            for r in SAMPLE_CHART["capitalisation"]], [22, 10, 10, 14, 12, 90, 30], (7,))
     ws5 = wb["Capital-asset rule"]
     ws5.append([])
-    ws5.append(["Owner rule in the agent: cost at or above the limit OR long-lived -> propose the fixed-asset account and ask the accountant. Never an automatic expense."])
-    ws5.append(["Tax law (skatteloven § 14-40) makes capitalising mandatory when BOTH apply: cost 30 000 or more AND life at least 3 years. Cost includes VAT where it is not deductible."])
-    ws5.append(["Limits of the agent: it compares the LINE amount excl. VAT (not the price per item); useful life is only known when the reviewer marks a line long-lived."])
-
-    sheet(wb, "VAT rates by country", ["Supplier country", "Standard rates accepted without warning (%)", "Accountant: OK?", "Comment"],
-          [[c, ", ".join(str(r).rstrip("0").rstrip(".") if isinstance(r, float) else str(r) for r in sorted(rs, reverse=True)), None, None] for c, rs in sorted(VAT_RATES.items())],
-          [18, 50, 14, 40], (3, 4))
+    ws5.append(["Rule in the agent (owner decision, law version): review only when the cost is at or above the limit. Below it: expense, whatever the life."])
+    ws5.append(["Skatteloven § 14-40: a durable and significant asset has a life of at least 3 years AND a cost of 30 000 or more (incl. VAT where not deductible)."])
+    ws5.append(["Limits of the agent: it compares the LINE amount excl. VAT (not the price per item); the reviewer judges the useful life."])
 
     sheet(wb, "Posting rules", ["Case", "Debit", "Credit", "Note"], [
         ["Purchase invoice", "Expense account(s): net per line; input-VAT account: VAT per rate", f"Supplier payable {SAMPLE_CHART['payableAccount']}: gross", "Balanced in exact decimal arithmetic"],
@@ -106,18 +102,17 @@ def build(path: Path) -> None:
         ["Rounding difference up to 0.05", f"Rounding account {SAMPLE_CHART['roundingAccount']} (or credit, depending on sign)", "", "Larger differences stay a problem and block approval"],
         ["No account derivable", "(line stays open)", "", "The entry cannot be approved until a person chooses the account"],
         ["Possible fixed asset", f"Account {SAMPLE_CHART['fixedAssetAccount']} proposed", "", "Blocked until the accountant confirms"],
-        ["UNVERIFIED VAT code or limit", "", "", "Approval is blocked"],
+        ["UNVERIFIED VAT code or limit, or a sales code on a purchase", "", "", "Approval is blocked"],
         ["Approval", "", "", "Only a person approves; the agent never posts or pays"],
     ], [30, 56, 56, 60])
 
-    sheet(wb, "Review notes", ["#", "Open point", "Where", "Accountant's answer"], [
-        [1, "VAT code 12 is 'raw fish' in the official SAF-T list; the low rate (12 %) is code 13. The sample table still has 12 = 12 %, marked UNVERIFIED so approval is blocked. Replace 12 with 13?", "VAT codes", None],
-        [2, "1250 is the developer's choice for the fixed-asset account (needed by the capital-asset rule). Which account should it be?", "Chart of accounts", None],
-        [3, "6300, 7140 and 7320 were not in your approved list. Keep, rename or remove?", "Chart of accounts", None],
-        [4, "Your rule asks for review when EITHER the limit or the long life applies; tax law requires capitalising only when both do. Keep the stricter review?", "Capital-asset rule", None],
-        [5, "2710 is typed 'liability' in the sample chart. Keep?", "Chart of accounts", None],
-        [6, "Keywords are whole words; compound words must be listed separately. 'Verktøy' alone suggests nothing (hand or power tool?). Which words do you use?", "Chart of accounts", None],
-        [7, "Only purchase invoices are modelled. Sales invoices, payments, bank reconciliation and VAT returns are not.", "Scope", None],
+    sheet(wb, "Review notes", ["#", "Point", "Where", "Accountant's answer"], [
+        [1, "1250 is a tenant-configurable default for fixed assets, pending your accountant review.", "Chart of accounts", None],
+        [2, "6300, 7140 and 7320 are kept and marked NOT APPROVED.", "Chart of accounts", None],
+        [3, "VAT code 32 (raw fish, sales): the code is in the official list, the percentage 11.11 is not confirmed, so it is UNVERIFIED.", "VAT codes", None],
+        [4, "2710 is typed 'liability' in the sample chart. Keep?", "Chart of accounts", None],
+        [5, "Keywords are whole words; compound words must be listed separately. 'Verktøy' alone suggests nothing (hand or power tool?). Which words do you use?", "Chart of accounts", None],
+        [6, "Only purchase invoices are modelled. Sales invoices, payments, bank reconciliation and VAT returns are not.", "Scope", None],
     ], [5, 110, 20, 50], (4,))
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)

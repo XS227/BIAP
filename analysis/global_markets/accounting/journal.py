@@ -68,8 +68,8 @@ def capital_setting(chart: Mapping[str, Any], date: Optional[str]) -> Optional[M
 def asset_check(line: Mapping[str, Any], chart: Mapping[str, Any], date: Optional[str], currency: Optional[str]) -> tuple[Optional[str], Optional[str]]:
     """Capital asset or current expense? -> (review reason | None, hard block | None). Amounts are excl. deductible VAT.
 
-    Owner rule (12 Dec 2026): at or above the limit OR long-lived -> propose the fixed-asset account and ask the accountant.
-    (Tax law makes capitalising mandatory when BOTH hold, so this asks in more cases than the law requires.)"""
+    Owner decision (12 Dec 2026), the law version: review only when the cost is at or above the limit; below it the purchase is expensed
+    whatever its life. At or above the limit, a stated useful life under the minimum also means expense."""
     if line.get("kind") != "expense":
         return None, None
     acct = line.get("account")
@@ -82,14 +82,11 @@ def asset_check(line: Mapping[str, Any], chart: Mapping[str, Any], date: Optiona
         return None, f"the capitalisation limit in force ({rule.get('threshold')} {rule.get('currency')}) is UNVERIFIED"
     limit, years = D(rule["threshold"]), rule["minLifeYears"]
     life, amount = line.get("usefulLifeYears"), D(line.get("amount"))
-    both = "tax law requires capitalising only when the cost is at or above the limit AND the life is at least " + f"{years} years"
     if currency and currency != rule.get("currency", "NOK"):
         return f"amount in {currency} cannot be compared with the {rule.get('currency')} limit; check whether this is a fixed asset", None
-    if amount is not None and amount >= limit:
-        return f"amount {s(amount)} is at or above the limit of {s(limit)} {rule.get('currency')}: possible fixed asset ({both})", None
-    if life is not None and float(life) >= years:
-        return f"useful life {life} years: long-lived, possible fixed asset ({both})", None
-    return None, None
+    if amount is None or amount < limit or (life is not None and float(life) < years):
+        return None, None
+    return f"amount {s(amount)} is at or above the limit of {s(limit)} {rule.get('currency')}: capitalise if its useful life is at least {years} years", None
 
 
 def _apply_asset_rule(row: dict, chart: Mapping[str, Any], date: Optional[str], currency: Optional[str]) -> None:
@@ -210,6 +207,8 @@ def check_entry(entry: Mapping[str, Any], chart: Mapping[str, Any]) -> list[str]
             why.append(f"line {i + 1}: VAT code {l['vatCode']} is not in the tenant table")
         elif l.get("vatCode") and chart["vatCodes"][l["vatCode"]].get("verified") is not True:
             why.append(f"line {i + 1}: VAT code {l['vatCode']} is UNVERIFIED; approval is blocked until the tenant table confirms it")
+        elif l.get("vatCode") and chart["vatCodes"][l["vatCode"]].get("kind") == "output":
+            why.append(f"line {i + 1}: VAT code {l['vatCode']} is a sales code; a purchase cannot use it")
         elif l.get("kind") == "vat" and not l.get("vatCode"):
             why.append(f"line {i + 1}: choose a VAT code")
         review, block = asset_check(l, chart, entry.get("documentDate"), entry.get("currency"))

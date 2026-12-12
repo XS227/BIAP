@@ -37,7 +37,9 @@ def test_typing_the_supplier_name_unblocks_and_creates_a_draft_proposal(led):
     assert d2["status"] != "blocked" and d2["invoice"]["supplier"]["name"] == "Test Supplier AS"
     assert d2["invoice"]["userEntered"] == ["supplier.name"] and "user" in d2["sources"]
     e = d2["entries"][0]
-    assert e["status"] == "draft"                                           # no lines in OCR text: the person still picks the VAT code
+    vat = next(l for l in e["lines"] if l["kind"] == "vat")
+    assert e["status"] == "draft" and e["openLines"] == [] and not e["balanced"]     # net not read: no expense line yet
+    assert vat["account"] == "2710" and vat["vatCode"] is None                       # default account only; the VAT code is never guessed
     with pytest.raises(LedgerError, match="choose a VAT code"):
         led.approve_entry("user-a", e["id"], confirm=True, expected_version=e["version"])
 

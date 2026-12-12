@@ -80,6 +80,6 @@ Separate scopes, as the issue asks: **inspect** (GET routes), **prepare a draft*
 
 ## Owner-approved defaults and rules (12 Dec 2026)
 - Sample chart (tenant-configurable, not mandatory): 6420, 6500, 6510, 6540, 6800, 6810, 7740 (rounding), 7770, 7790. `inputVatAccount` (default 2710) is a tenant setting; VAT codes carry no account.
-- A VAT code without `"verified": true`, a VAT line without a code, and an UNVERIFIED capitalisation limit block approval. Sample code 12 is UNVERIFIED (the official list has 12 = raw fish, low rate = 13).
-- Capital assets: `capitalisation` holds date-effective limits (15 000 through 2023, 30 000 from 2024, 3 years; skatteloven § 14-40). At or above the limit, or marked long-lived: `fixedAssetAccount` is proposed and the accountant must confirm.
+- A VAT code without `"verified": true`, a VAT line without a code, and an UNVERIFIED capitalisation limit block approval. Low-rate input VAT is code 13 (12 is raw fish). Sales codes are listed for review only; 32's percentage is UNVERIFIED.
+- Capital assets: `capitalisation` holds date-effective limits (15 000 through 2023, 30 000 from 2024, 3 years; skatteloven § 14-40). Only at or above the limit: `fixedAssetAccount` is proposed and the accountant must confirm; below it the purchase is expensed regardless of life.
 - Test cases with hand-written expectations: `analysis/tests/accounting_owner_cases.py`; PASS/FAIL workbook: `scripts/export_accounting_results_xlsx.py`.

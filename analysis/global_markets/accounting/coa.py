@@ -14,7 +14,7 @@ def _exp(name, *keywords, capital=False):
 SAMPLE_CHART = {
     "name": "SAMPLE chart (replace with the tenant's own)",
     "accounts": {
-        "1250": {"name": "Inventar og utstyr (anleggsmiddel)", "type": "asset", "approved": False},
+        "1250": {"name": "Inventar og utstyr (anleggsmiddel)", "type": "asset", "approved": False, "accountantReview": True},   # default kept by the owner, tenant-configurable
         "2400": {"name": "Accounts payable (leverandørgjeld)", "type": "liability"},
         "2710": {"name": "Input VAT (inngående merverdiavgift)", "type": "liability"},
         "6300": {**_exp("Rent and premises", "rent", "lease", "leie", "premises"), "approved": False},
@@ -35,9 +35,18 @@ SAMPLE_CHART = {
     "vatCodes": {
         "1": {"rate": 25, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, regular rate"},
         "11": {"rate": 15, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, middle rate"},
-        "12": {"rate": 12, "kind": "input", "verified": False, "source": SAFT_CODES,
-               "note": "UNVERIFIED: the official list has 12 = raw fish; the low rate is code 13. Approval is blocked."},
+        "13": {"rate": 12, "kind": "input", "verified": True, "source": SAFT_CODES, "note": "input VAT, low rate"},
         "0": {"rate": 0, "kind": "none", "verified": True, "source": SAFT_CODES, "note": "no VAT treatment"},
+        # sales side: in the table for review only (sales invoices are not modelled; a purchase line cannot use them)
+        "3": {"rate": 25, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "output VAT, regular rate"},
+        "31": {"rate": 15, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "output VAT, middle rate"},
+        "32": {"rate": 11.11, "kind": "output", "verified": False, "source": SAFT_CODES, "note": "output VAT, raw fish: code confirmed, percentage NOT confirmed"},
+        "33": {"rate": 12, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "output VAT, low rate"},
+        "5": {"rate": 0, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "domestic sales exempt from VAT"},
+        "51": {"rate": 0, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "domestic sales with reverse charge"},
+        "52": {"rate": 0, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "export of goods and services"},
+        "6": {"rate": 0, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "turnover outside the VAT Act"},
+        "7": {"rate": 0, "kind": "output", "verified": True, "source": SAFT_CODES, "note": "no VAT treatment (revenue)"},
     },
     # date-effective capitalisation limits (tenant-configurable); a line at or above the limit, or long-lived, goes to the accountant
     "capitalisation": [
