@@ -1,0 +1,4874 @@
+{
+ "title": "BIAP Global Cohort P, one-month evaluation (exit 2026-11-20 close)",
+ "status": "Registered script output. H1/H2/H3 with Benjamini-Hochberg: NOT COMPUTED, the OSF protocol text (osf.io/6p8y7) is embargoed and not in the repository.",
+ "provenance": {
+  "script": "research/paper_portfolio_returns.py @ 5f60385, sha256 83140851d05f4dbfd71ac0bc33518f0336a90f24b8eeb811f5bbb9bccdde4668 (unchanged)",
+  "snapshotSha256": "0bd9066eb980d9293566c2cb682dce579f6d6fbf15e102eeb341e2e7e52621a1",
+  "bootstrap": {
+   "resamples": 10000,
+   "seed": 20261020
+  },
+  "primaryPriceData": "Yahoo v8 chart pull of 2026-11-27T16:37Z (inputs/vendor_pull.json.gz), replayed offline; reproduces the 27 Nov run byte for byte",
+  "driftCheck": "fresh Yahoo pull of 2026-12-06 with the same script (outcome below); not used as primary"
+ },
+ "primary_exit_2026-11-20": {
+  "end": "2026-11-20",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 957,
+   "unpriced": 7
+  },
+  "primary": {
+   "buyPct": -2.281,
+   "sellPct": 6.611,
+   "benchmarkPct": -3.719,
+   "buyExcessPp": 1.438,
+   "sellExcessPp": 10.33,
+   "spreadPp": -8.892,
+   "ci95Pp": [
+    -49.694,
+    12.855
+   ],
+   "nBuy": 427,
+   "nSell": 487,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -2.281,
+   "sellPct": 6.806,
+   "spreadPp": -9.087,
+   "ci95Pp": [
+    -50.929,
+    13.248
+   ],
+   "nBuy": 427,
+   "nSell": 482
+  },
+  "delistedFlagged": 5,
+  "unpriced": 7,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -14.407,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 151,
+    "nSell": 210,
+    "buyPct": -9.607,
+    "sellPct": -24.527,
+    "spreadPp": 14.92,
+    "buyExcessPp": 4.801,
+    "sellExcessPp": -10.12
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -6.336,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 117,
+    "nSell": 66,
+    "buyPct": -4.71,
+    "sellPct": -17.195,
+    "spreadPp": 12.484,
+    "buyExcessPp": 1.626,
+    "sellExcessPp": -10.858
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -3.533,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -6.166,
+    "sellPct": 222.427,
+    "spreadPp": -228.593,
+    "buyExcessPp": -2.633,
+    "sellExcessPp": 225.96
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": -0.748,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -5.137,
+    "sellPct": -13.942,
+    "spreadPp": 8.805,
+    "buyExcessPp": -4.389,
+    "sellExcessPp": -13.194
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": -1.642,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": -0.007,
+    "sellPct": -13.927,
+    "spreadPp": 13.92,
+    "buyExcessPp": 1.635,
+    "sellExcessPp": -12.285
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -2.498,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 12,
+    "nSell": 12,
+    "buyPct": 0.445,
+    "sellPct": -12.394,
+    "spreadPp": 12.839,
+    "buyExcessPp": 2.943,
+    "sellExcessPp": -9.895
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 35,
+    "buyPct": 1.007,
+    "sellPct": -6.753,
+    "spreadPp": 7.761,
+    "buyExcessPp": 2.99,
+    "sellExcessPp": -4.771
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 14,
+    "nSell": 17,
+    "buyPct": -4.853,
+    "sellPct": -12.087,
+    "spreadPp": 7.234,
+    "buyExcessPp": -2.871,
+    "sellExcessPp": -10.105
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 1.139,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.196,
+    "sellPct": -3.649,
+    "spreadPp": 6.845,
+    "buyExcessPp": 2.057,
+    "sellExcessPp": -4.787
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -5.949,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": -2.457,
+    "sellPct": -18.909,
+    "spreadPp": 16.452,
+    "buyExcessPp": 3.492,
+    "sellExcessPp": -12.959
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -5.54,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 0.457,
+    "sellPct": -15.058,
+    "spreadPp": 15.516,
+    "buyExcessPp": 5.998,
+    "sellExcessPp": -9.518
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": -1.149,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 0.457,
+    "sellPct": -4.66,
+    "spreadPp": 5.116,
+    "buyExcessPp": 1.605,
+    "sellExcessPp": -3.511
+   }
+  }
+ },
+ "labelled_deviation_exit_2026-11-19": {
+  "end": "2026-11-19",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 957,
+   "unpriced": 7
+  },
+  "primary": {
+   "buyPct": -0.405,
+   "sellPct": 8.759,
+   "benchmarkPct": -1.355,
+   "buyExcessPp": 0.95,
+   "sellExcessPp": 10.115,
+   "spreadPp": -9.164,
+   "ci95Pp": [
+    -49.995,
+    12.682
+   ],
+   "nBuy": 427,
+   "nSell": 487,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -0.405,
+   "sellPct": 8.564,
+   "spreadPp": -8.97,
+   "ci95Pp": [
+    -49.922,
+    12.937
+   ],
+   "nBuy": 427,
+   "nSell": 483
+  },
+  "delistedFlagged": 4,
+  "unpriced": 7,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -9.633,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 151,
+    "nSell": 210,
+    "buyPct": -7.005,
+    "sellPct": -20.753,
+    "spreadPp": 13.748,
+    "buyExcessPp": 2.628,
+    "sellExcessPp": -11.12
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -4.344,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 117,
+    "nSell": 66,
+    "buyPct": -3.086,
+    "sellPct": -14.176,
+    "spreadPp": 11.09,
+    "buyExcessPp": 1.258,
+    "sellExcessPp": -9.832
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -2.404,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -3.899,
+    "sellPct": 224.115,
+    "spreadPp": -228.015,
+    "buyExcessPp": -1.495,
+    "sellExcessPp": 226.52
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": 1.773,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -2.642,
+    "sellPct": -12.342,
+    "spreadPp": 9.7,
+    "buyExcessPp": -4.415,
+    "sellExcessPp": -14.115
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": 0.769,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": 1.679,
+    "sellPct": -11.048,
+    "spreadPp": 12.727,
+    "buyExcessPp": 0.91,
+    "sellExcessPp": -11.817
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -1.012,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 12,
+    "nSell": 12,
+    "buyPct": 1.773,
+    "sellPct": -10.466,
+    "spreadPp": 12.239,
+    "buyExcessPp": 2.785,
+    "sellExcessPp": -9.454
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": 0.63,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 23,
+    "nSell": 35,
+    "buyPct": 2.444,
+    "sellPct": -4.546,
+    "spreadPp": 6.99,
+    "buyExcessPp": 1.814,
+    "sellExcessPp": -5.176
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": 0.63,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 14,
+    "nSell": 17,
+    "buyPct": -3.498,
+    "sellPct": -14.01,
+    "spreadPp": 10.512,
+    "buyExcessPp": -4.128,
+    "sellExcessPp": -14.64
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 3.091,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.616,
+    "sellPct": 1.001,
+    "spreadPp": 2.615,
+    "buyExcessPp": 0.526,
+    "sellExcessPp": -2.089
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -3.674,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": 0.174,
+    "sellPct": -17.163,
+    "spreadPp": 17.337,
+    "buyExcessPp": 3.848,
+    "sellExcessPp": -13.489
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -2.582,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 2.103,
+    "sellPct": -12.551,
+    "spreadPp": 14.653,
+    "buyExcessPp": 4.684,
+    "sellExcessPp": -9.969
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": 0.491,
+    "benchmarkExitDate": "2026-11-19",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 3.48,
+    "sellPct": -2.951,
+    "spreadPp": 6.431,
+    "buyExcessPp": 2.988,
+    "sellExcessPp": -3.442
+   }
+  },
+  "label": "DEVIATION from the registered exit date; same price pull, same script"
+ },
+ "driftCheck_fresh_pull_2026-12-06_exit_2026-11-20": {
+  "end": "2026-11-20",
+  "reconciliation": {
+   "decisions": 964,
+   "priced": 955,
+   "unpriced": 9
+  },
+  "primary": {
+   "buyPct": -2.232,
+   "sellPct": 6.371,
+   "benchmarkPct": -3.719,
+   "buyExcessPp": 1.487,
+   "sellExcessPp": 10.09,
+   "spreadPp": -8.603,
+   "ci95Pp": [
+    -49.339,
+    13.153
+   ],
+   "nBuy": 428,
+   "nSell": 484,
+   "venuesPositive": 11,
+   "venues": 12
+  },
+  "registeredSensitivityExcludingDelistedFlag": {
+   "buyPct": -2.232,
+   "sellPct": 6.659,
+   "spreadPp": -8.891,
+   "ci95Pp": [
+    -50.74,
+    13.345
+   ],
+   "nBuy": 428,
+   "nSell": 480
+  },
+  "delistedFlagged": 4,
+  "unpriced": 9,
+  "markets": {
+   "US:NASDAQ": {
+    "benchmark": "^IXIC",
+    "benchmarkReturnPct": -14.407,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 151,
+    "nSell": 209,
+    "buyPct": -9.607,
+    "sellPct": -26.926,
+    "spreadPp": 17.32,
+    "buyExcessPp": 4.801,
+    "sellExcessPp": -12.519
+   },
+   "US:NYSE": {
+    "benchmark": "^NYA",
+    "benchmarkReturnPct": -6.336,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 117,
+    "nSell": 64,
+    "buyPct": -4.71,
+    "sellPct": -16.682,
+    "spreadPp": 11.971,
+    "buyExcessPp": 1.626,
+    "sellExcessPp": -10.345
+   },
+   "GB:LSE": {
+    "benchmark": "^FTAS",
+    "benchmarkReturnPct": -3.533,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 27,
+    "nSell": 42,
+    "buyPct": -6.166,
+    "sellPct": 222.427,
+    "spreadPp": -228.593,
+    "buyExcessPp": -2.633,
+    "sellExcessPp": 225.96
+   },
+   "IT:EURONEXT_MILAN": {
+    "benchmark": "FTSEMIB.MI",
+    "benchmarkReturnPct": -0.748,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 15,
+    "buyPct": -5.137,
+    "sellPct": -13.942,
+    "spreadPp": 8.805,
+    "buyExcessPp": -4.389,
+    "sellExcessPp": -13.194
+   },
+   "SE:NASDAQ_STOCKHOLM": {
+    "benchmark": "^OMXSPI",
+    "benchmarkReturnPct": -1.642,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 25,
+    "nSell": 35,
+    "buyPct": -0.007,
+    "sellPct": -13.927,
+    "spreadPp": 13.92,
+    "buyExcessPp": 1.634,
+    "sellExcessPp": -12.285
+   },
+   "NO:EURONEXT_OSLO": {
+    "benchmark": "OSEBX.OL",
+    "benchmarkReturnPct": -2.498,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 12,
+    "nSell": 11,
+    "buyPct": 0.445,
+    "sellPct": -13.52,
+    "spreadPp": 13.965,
+    "buyExcessPp": 2.943,
+    "sellExcessPp": -11.022
+   },
+   "DE:XETRA": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 36,
+    "buyPct": 1.007,
+    "sellPct": -6.621,
+    "spreadPp": 7.628,
+    "buyExcessPp": 2.99,
+    "sellExcessPp": -4.639
+   },
+   "DE:FRANKFURT": {
+    "benchmark": "^GDAXI",
+    "benchmarkReturnPct": -1.982,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 15,
+    "nSell": 17,
+    "buyPct": -4.267,
+    "sellPct": -12.087,
+    "spreadPp": 7.82,
+    "buyExcessPp": -2.285,
+    "sellExcessPp": -10.105
+   },
+   "FR:EURONEXT_PARIS": {
+    "benchmark": "^FCHI",
+    "benchmarkReturnPct": 1.139,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 23,
+    "nSell": 26,
+    "buyPct": 3.196,
+    "sellPct": -3.649,
+    "spreadPp": 6.845,
+    "buyExcessPp": 2.057,
+    "sellExcessPp": -4.787
+   },
+   "NL:EURONEXT_AMSTERDAM": {
+    "benchmark": "^AEX",
+    "benchmarkReturnPct": -5.949,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 7,
+    "nSell": 8,
+    "buyPct": -2.457,
+    "sellPct": -18.909,
+    "spreadPp": 16.452,
+    "buyExcessPp": 3.492,
+    "sellExcessPp": -12.959
+   },
+   "FI:NASDAQ_HELSINKI": {
+    "benchmark": "^OMXH25",
+    "benchmarkReturnPct": -5.54,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 9,
+    "nSell": 12,
+    "buyPct": 0.457,
+    "sellPct": -15.058,
+    "spreadPp": 15.516,
+    "buyExcessPp": 5.998,
+    "sellExcessPp": -9.518
+   },
+   "ES:BME_MADRID": {
+    "benchmark": "^IBEX",
+    "benchmarkReturnPct": -1.149,
+    "benchmarkExitDate": "2026-11-20",
+    "nBuy": 4,
+    "nSell": 9,
+    "buyPct": 0.457,
+    "sellPct": -4.66,
+    "spreadPp": 5.116,
+    "buyExcessPp": 1.605,
+    "sellExcessPp": -3.511
+   }
+  },
+  "symbolsEmptyNow": [
+   "BNT",
+   "FNGR",
+   "LNAI",
+   "NEXT.OL",
+   "RAMP",
+   "SST",
+   "YMAT"
+  ]
+ },
+ "postHocNotRegistered": {
+  "label": "POST HOC sensitivity, not part of the registered analysis",
+  "suspectRows": {
+   "GB:LSE GVMH": "price alternates 0.006 / 0.6 GBp (x100) on at most 254 shares of volume a day",
+   "GB:LSE PDL": "price steps from 2.3 to 0.023 GBp (x100) on 2026-11-02, zero volume after",
+   "US:NASDAQ NUWE": "vendor reports a 1:9 reverse split on 2026-10-27 but the entry close is not adjusted"
+  },
+  "runs": [
+   {
+    "end": "2026-11-20",
+    "rows": "as registered",
+    "nBuy": 427,
+    "nSell": 487,
+    "buyPct": -2.2812568809910503,
+    "sellPct": 6.6105639570244445,
+    "spreadPp": -8.891820838015494,
+    "ci95Pp": [
+     -49.69408919243127,
+     12.854543980979201
+    ],
+    "venuesPositive": 11
+   },
+   {
+    "end": "2026-11-20",
+    "rows": "without GVMH",
+    "nBuy": 427,
+    "nSell": 486,
+    "buyPct": -2.2812568809910503,
+    "sellPct": -13.05930119596381,
+    "spreadPp": 10.778044314972758,
+    "ci95Pp": [
+     7.950056096831585,
+     13.51103166450567
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-20",
+    "rows": "without GVMH, PDL, NUWE",
+    "nBuy": 427,
+    "nSell": 484,
+    "buyPct": -2.2812568809910503,
+    "sellPct": -13.098038828129141,
+    "spreadPp": 10.81678194713809,
+    "ci95Pp": [
+     8.061572278755852,
+     13.52006530515414
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "as registered",
+    "nBuy": 427,
+    "nSell": 487,
+    "buyPct": -0.4051803818125992,
+    "sellPct": 8.759237918379952,
+    "spreadPp": -9.164418300192551,
+    "ci95Pp": [
+     -49.99516279671546,
+     12.68223882011344
+    ],
+    "venuesPositive": 11
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "without GVMH",
+    "nBuy": 427,
+    "nSell": 486,
+    "buyPct": -0.4051803818125992,
+    "sellPct": -10.90719462577604,
+    "spreadPp": 10.50201424396344,
+    "ci95Pp": [
+     7.491709677781901,
+     13.403793310566456
+    ],
+    "venuesPositive": 12
+   },
+   {
+    "end": "2026-11-19",
+    "rows": "without GVMH, PDL, NUWE",
+    "nBuy": 427,
+    "nSell": 484,
+    "buyPct": -0.4051803818125992,
+    "sellPct": -10.969821542146573,
+    "spreadPp": 10.564641160333972,
+    "ci95Pp": [
+     7.646234206478085,
+     13.45794963666307
+    ],
+    "venuesPositive": 12
+   }
+  ]
+ },
+ "protocolTests": {
+  "end": "2026-11-20",
+  "choicesNotInProtocol": "one-sided bootstrap p-values (share of the 10,000 resamples on the wrong side of 0, +1/(N+1)),\nBH family = the per-venue H2 and H3 tests, liquidity weight = mean close x volume over the 20 sessions up to 2026-10-20, EUR conversion at the vendor FX close of entry and exit date.",
+  "tooSmallVenues": [
+   "NL:EURONEXT_AMSTERDAM",
+   "FI:NASDAQ_HELSINKI",
+   "ES:BME_MADRID"
+  ],
+  "registered": {
+   "h1": {
+    "spreadPp": -8.892,
+    "ci95Pp": [
+     -49.694,
+     12.855
+    ],
+    "supportedH1": false,
+    "venuesUsed": 12,
+    "nBuy": 427,
+    "nSell": 487,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": 14.92,
+     "US:NYSE": 12.484,
+     "GB:LSE": -228.593,
+     "IT:EURONEXT_MILAN": 8.805,
+     "SE:NASDAQ_STOCKHOLM": 13.92,
+     "NO:EURONEXT_OSLO": 12.839,
+     "DE:XETRA": 7.761,
+     "DE:FRANKFURT": 7.234,
+     "FR:EURONEXT_PARIS": 6.845,
+     "NL:EURONEXT_AMSTERDAM": 16.452,
+     "FI:NASDAQ_HELSINKI": 15.516,
+     "ES:BME_MADRID": 5.116
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 151,
+     "tooSmall": false,
+     "excessPp": 4.801,
+     "ci95Pp": [
+      2.363,
+      7.181
+     ],
+     "p": 0.0003,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 210,
+     "tooSmall": false,
+     "excessPp": -10.12,
+     "ci95Pp": [
+      -16.565,
+      -2.155
+     ],
+     "p": 0.0076,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": 1.626,
+     "ci95Pp": [
+      -0.466,
+      3.722
+     ],
+     "p": 0.0629,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 66,
+     "tooSmall": false,
+     "excessPp": -10.858,
+     "ci95Pp": [
+      -15.842,
+      -5.835
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -2.633,
+     "ci95Pp": [
+      -6.177,
+      0.971
+     ],
+     "p": 0.9274,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 42,
+     "tooSmall": false,
+     "excessPp": 225.96,
+     "ci95Pp": [
+      -15.307,
+      702.105
+     ],
+     "p": 0.6426,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -4.389,
+     "ci95Pp": [
+      -9.655,
+      0.943
+     ],
+     "p": 0.9459,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -13.194,
+     "ci95Pp": [
+      -20.325,
+      -6.495
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": 1.635,
+     "ci95Pp": [
+      -3.058,
+      6.563
+     ],
+     "p": 0.2525,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -12.285,
+     "ci95Pp": [
+      -19.795,
+      -4.92
+     ],
+     "p": 0.0006,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": 2.943,
+     "ci95Pp": [
+      -0.652,
+      6.7
+     ],
+     "p": 0.0568,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -9.895,
+     "ci95Pp": [
+      -20.661,
+      1.688
+     ],
+     "p": 0.0433,
+     "pBH_family12": 0.0577,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0649,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.99,
+     "ci95Pp": [
+      -1.117,
+      7.41
+     ],
+     "p": 0.0809,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -4.771,
+     "ci95Pp": [
+      -9.629,
+      1.77
+     ],
+     "p": 0.0665,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 14,
+     "tooSmall": false,
+     "excessPp": -2.871,
+     "ci95Pp": [
+      -10.057,
+      1.881
+     ],
+     "p": 0.7998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 17,
+     "tooSmall": false,
+     "excessPp": -10.105,
+     "ci95Pp": [
+      -20.165,
+      -0.769
+     ],
+     "p": 0.0165,
+     "pBH_family12": 0.0283,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0297,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.057,
+     "ci95Pp": [
+      -1.542,
+      5.942
+     ],
+     "p": 0.1416,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": -4.787,
+     "ci95Pp": [
+      -14.473,
+      7.499
+     ],
+     "p": 0.1948,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": 3.492,
+     "ci95Pp": [
+      -4.438,
+      10.763
+     ],
+     "p": 0.185,
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -12.959,
+     "ci95Pp": [
+      -27.368,
+      0.379
+     ],
+     "p": 0.0297,
+     "pBH_family12": 0.0445,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 5.998,
+     "ci95Pp": [
+      0.383,
+      11.559
+     ],
+     "p": 0.0196,
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -9.518,
+     "ci95Pp": [
+      -16.558,
+      -1.867
+     ],
+     "p": 0.0072,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 1.605,
+     "ci95Pp": [
+      -1.237,
+      6.221
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": -3.511,
+     "ci95Pp": [
+      -6.493,
+      -0.715
+     ],
+     "p": 0.0061,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.438,
+     "ci95Pp": [
+      0.063,
+      2.8
+     ],
+     "pOneSided": 0.0207
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.33,
+     "ci95Pp": [
+      -11.141,
+      51.245
+     ],
+     "pOneSided": 0.6387
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
+   ]
+  },
+  "sens_a_without_german_venues": {
+   "h1": {
+    "spreadPp": -12.17,
+    "ci95Pp": [
+     -60.902,
+     13.694
+    ],
+    "supportedH1": false,
+    "venuesUsed": 10,
+    "nBuy": 390,
+    "nSell": 435,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": 14.92,
+     "US:NYSE": 12.484,
+     "GB:LSE": -228.593,
+     "IT:EURONEXT_MILAN": 8.805,
+     "SE:NASDAQ_STOCKHOLM": 13.92,
+     "NO:EURONEXT_OSLO": 12.839,
+     "FR:EURONEXT_PARIS": 6.845,
+     "NL:EURONEXT_AMSTERDAM": 16.452,
+     "FI:NASDAQ_HELSINKI": 15.516,
+     "ES:BME_MADRID": 5.116
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 151,
+     "tooSmall": false,
+     "excessPp": 4.801,
+     "ci95Pp": [
+      2.363,
+      7.181
+     ],
+     "p": 0.0003,
+     "pBH_family12": 0.003,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0021,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 210,
+     "tooSmall": false,
+     "excessPp": -10.12,
+     "ci95Pp": [
+      -16.565,
+      -2.155
+     ],
+     "p": 0.0076,
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0133,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": 1.626,
+     "ci95Pp": [
+      -0.466,
+      3.722
+     ],
+     "p": 0.0629,
+     "pBH_family12": 0.1572,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1468,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 66,
+     "tooSmall": false,
+     "excessPp": -10.858,
+     "ci95Pp": [
+      -15.842,
+      -5.835
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0005,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0003,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -2.633,
+     "ci95Pp": [
+      -6.177,
+      0.971
+     ],
+     "p": 0.9274,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 42,
+     "tooSmall": false,
+     "excessPp": 225.96,
+     "ci95Pp": [
+      -15.307,
+      702.105
+     ],
+     "p": 0.6426,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -4.389,
+     "ci95Pp": [
+      -9.655,
+      0.943
+     ],
+     "p": 0.9459,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -13.194,
+     "ci95Pp": [
+      -20.325,
+      -6.495
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0005,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0003,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": 1.635,
+     "ci95Pp": [
+      -3.058,
+      6.563
+     ],
+     "p": 0.2525,
+     "pBH_family12": 0.3607,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3535,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -12.285,
+     "ci95Pp": [
+      -19.795,
+      -4.92
+     ],
+     "p": 0.0006,
+     "pBH_family12": 0.002,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0014,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": 2.943,
+     "ci95Pp": [
+      -0.652,
+      6.7
+     ],
+     "p": 0.0568,
+     "pBH_family12": 0.1572,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1468,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -9.895,
+     "ci95Pp": [
+      -20.661,
+      1.688
+     ],
+     "p": 0.0433,
+     "pBH_family12": 0.0541,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0606,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.057,
+     "ci95Pp": [
+      -1.542,
+      5.942
+     ],
+     "p": 0.1416,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2478,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": -4.787,
+     "ci95Pp": [
+      -14.473,
+      7.499
+     ],
+     "p": 0.1948,
+     "pBH_family12": 0.2164,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2272,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": 3.492,
+     "ci95Pp": [
+      -4.438,
+      10.763
+     ],
+     "p": 0.185,
+     "pBH_family12": 0.3083,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -12.959,
+     "ci95Pp": [
+      -27.368,
+      0.379
+     ],
+     "p": 0.0297,
+     "pBH_family12": 0.0424,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 5.998,
+     "ci95Pp": [
+      0.383,
+      11.559
+     ],
+     "p": 0.0196,
+     "pBH_family12": 0.098,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -9.518,
+     "ci95Pp": [
+      -16.558,
+      -1.867
+     ],
+     "p": 0.0072,
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 1.605,
+     "ci95Pp": [
+      -1.237,
+      6.221
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.3982,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": -3.511,
+     "ci95Pp": [
+      -6.493,
+      -0.715
+     ],
+     "p": 0.0061,
+     "pBH_family12": 0.0127,
+     "supportedBH_family12": true
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 10,
+     "excessPp": 1.714,
+     "ci95Pp": [
+      0.302,
+      3.154
+     ],
+     "pOneSided": 0.0096
+    },
+    "SELL": {
+     "venues": 10,
+     "excessPp": 13.883,
+     "ci95Pp": [
+      -11.789,
+      62.856
+     ],
+     "pOneSided": 0.6362
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
+   ]
+  },
+  "sens_a_german_venues_only": {
+   "h1": {
+    "spreadPp": 7.497,
+    "ci95Pp": [
+     0.556,
+     14.171
+    ],
+    "supportedH1": true,
+    "venuesUsed": 2,
+    "nBuy": 37,
+    "nSell": 52,
+    "perVenueSpreadPp": {
+     "DE:XETRA": 7.761,
+     "DE:FRANKFURT": 7.234
+    }
+   }
+  },
+  "sens_b_sell_without_evidence_warn_block": {
+   "removed": [
+    "DE:FRANKFURT TLIK BLOCK",
+    "DE:FRANKFURT PBB WARN"
+   ],
+   "h1": {
+    "spreadPp": -8.996,
+    "ci95Pp": [
+     -49.878,
+     12.81
+    ],
+    "supportedH1": false,
+    "venuesUsed": 12,
+    "nBuy": 427,
+    "nSell": 485,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": 14.92,
+     "US:NYSE": 12.484,
+     "GB:LSE": -228.593,
+     "IT:EURONEXT_MILAN": 8.805,
+     "SE:NASDAQ_STOCKHOLM": 13.92,
+     "NO:EURONEXT_OSLO": 12.839,
+     "DE:XETRA": 7.761,
+     "DE:FRANKFURT": 5.984,
+     "FR:EURONEXT_PARIS": 6.845,
+     "NL:EURONEXT_AMSTERDAM": 16.452,
+     "FI:NASDAQ_HELSINKI": 15.516,
+     "ES:BME_MADRID": 5.116
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 151,
+     "tooSmall": false,
+     "excessPp": 4.801,
+     "ci95Pp": [
+      2.363,
+      7.181
+     ],
+     "p": 0.0003,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 210,
+     "tooSmall": false,
+     "excessPp": -10.12,
+     "ci95Pp": [
+      -16.565,
+      -2.155
+     ],
+     "p": 0.0076,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": 1.626,
+     "ci95Pp": [
+      -0.466,
+      3.722
+     ],
+     "p": 0.0629,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 66,
+     "tooSmall": false,
+     "excessPp": -10.858,
+     "ci95Pp": [
+      -15.842,
+      -5.835
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -2.633,
+     "ci95Pp": [
+      -6.177,
+      0.971
+     ],
+     "p": 0.9274,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 42,
+     "tooSmall": false,
+     "excessPp": 225.96,
+     "ci95Pp": [
+      -15.307,
+      702.105
+     ],
+     "p": 0.6426,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -4.389,
+     "ci95Pp": [
+      -9.655,
+      0.943
+     ],
+     "p": 0.9459,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -13.194,
+     "ci95Pp": [
+      -20.325,
+      -6.495
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": 1.635,
+     "ci95Pp": [
+      -3.058,
+      6.563
+     ],
+     "p": 0.2525,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -12.285,
+     "ci95Pp": [
+      -19.795,
+      -4.92
+     ],
+     "p": 0.0006,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": 2.943,
+     "ci95Pp": [
+      -0.652,
+      6.7
+     ],
+     "p": 0.0568,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -9.895,
+     "ci95Pp": [
+      -20.661,
+      1.688
+     ],
+     "p": 0.0433,
+     "pBH_family12": 0.0648,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0729,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.99,
+     "ci95Pp": [
+      -1.117,
+      7.41
+     ],
+     "p": 0.0809,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -4.771,
+     "ci95Pp": [
+      -9.629,
+      1.77
+     ],
+     "p": 0.0665,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 14,
+     "tooSmall": false,
+     "excessPp": -2.871,
+     "ci95Pp": [
+      -10.057,
+      1.881
+     ],
+     "p": 0.7998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -8.855,
+     "ci95Pp": [
+      -19.894,
+      1.483
+     ],
+     "p": 0.0486,
+     "pBH_family12": 0.0648,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0729,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.057,
+     "ci95Pp": [
+      -1.542,
+      5.942
+     ],
+     "p": 0.1416,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": -4.787,
+     "ci95Pp": [
+      -14.473,
+      7.499
+     ],
+     "p": 0.1948,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": 3.492,
+     "ci95Pp": [
+      -4.438,
+      10.763
+     ],
+     "p": 0.185,
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -12.959,
+     "ci95Pp": [
+      -27.368,
+      0.379
+     ],
+     "p": 0.0297,
+     "pBH_family12": 0.0509,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 5.998,
+     "ci95Pp": [
+      0.383,
+      11.559
+     ],
+     "p": 0.0196,
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -9.518,
+     "ci95Pp": [
+      -16.558,
+      -1.867
+     ],
+     "p": 0.0072,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 1.605,
+     "ci95Pp": [
+      -1.237,
+      6.221
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": -3.511,
+     "ci95Pp": [
+      -6.493,
+      -0.715
+     ],
+     "p": 0.0061,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.438,
+     "ci95Pp": [
+      0.063,
+      2.8
+     ],
+     "pOneSided": 0.0207
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.434,
+     "ci95Pp": [
+      -11.044,
+      51.275
+     ],
+     "pOneSided": 0.6426
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
+   ]
+  },
+  "sens_c_without_entry_drift_over_2pct": {
+   "removed": 26,
+   "h1": {
+    "spreadPp": -9.522,
+    "ci95Pp": [
+     -50.39,
+     12.263
+    ],
+    "supportedH1": false,
+    "venuesUsed": 12,
+    "nBuy": 425,
+    "nSell": 463,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": 12.257,
+     "US:NYSE": 12.233,
+     "GB:LSE": -228.593,
+     "IT:EURONEXT_MILAN": 8.805,
+     "SE:NASDAQ_STOCKHOLM": 14.18,
+     "NO:EURONEXT_OSLO": 12.839,
+     "DE:XETRA": 7.382,
+     "DE:FRANKFURT": 7.234,
+     "FR:EURONEXT_PARIS": 6.845,
+     "NL:EURONEXT_AMSTERDAM": 11.928,
+     "FI:NASDAQ_HELSINKI": 15.516,
+     "ES:BME_MADRID": 5.116
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 149,
+     "tooSmall": false,
+     "excessPp": 4.987,
+     "ci95Pp": [
+      2.603,
+      7.31
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0012,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0009,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 191,
+     "tooSmall": false,
+     "excessPp": -7.271,
+     "ci95Pp": [
+      -14.175,
+      1.451
+     ],
+     "p": 0.0498,
+     "pBH_family12": 0.0747,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0747,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": 1.626,
+     "ci95Pp": [
+      -0.466,
+      3.722
+     ],
+     "p": 0.0629,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 64,
+     "tooSmall": false,
+     "excessPp": -10.607,
+     "ci95Pp": [
+      -15.55,
+      -5.53
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -2.633,
+     "ci95Pp": [
+      -6.177,
+      0.971
+     ],
+     "p": 0.9274,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 42,
+     "tooSmall": false,
+     "excessPp": 225.96,
+     "ci95Pp": [
+      -15.307,
+      702.105
+     ],
+     "p": 0.6426,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -4.389,
+     "ci95Pp": [
+      -9.655,
+      0.943
+     ],
+     "p": 0.9459,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -13.194,
+     "ci95Pp": [
+      -20.325,
+      -6.495
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": 1.635,
+     "ci95Pp": [
+      -3.058,
+      6.563
+     ],
+     "p": 0.2525,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 34,
+     "tooSmall": false,
+     "excessPp": -12.545,
+     "ci95Pp": [
+      -20.021,
+      -4.926
+     ],
+     "p": 0.0006,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": 2.943,
+     "ci95Pp": [
+      -0.652,
+      6.7
+     ],
+     "p": 0.0568,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -9.895,
+     "ci95Pp": [
+      -20.661,
+      1.688
+     ],
+     "p": 0.0433,
+     "pBH_family12": 0.0742,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0747,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.99,
+     "ci95Pp": [
+      -1.117,
+      7.41
+     ],
+     "p": 0.0809,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 34,
+     "tooSmall": false,
+     "excessPp": -4.392,
+     "ci95Pp": [
+      -9.253,
+      2.549
+     ],
+     "p": 0.0854,
+     "pBH_family12": 0.1063,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1098,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 14,
+     "tooSmall": false,
+     "excessPp": -2.871,
+     "ci95Pp": [
+      -10.057,
+      1.881
+     ],
+     "p": 0.7998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 17,
+     "tooSmall": false,
+     "excessPp": -10.105,
+     "ci95Pp": [
+      -20.165,
+      -0.769
+     ],
+     "p": 0.0165,
+     "pBH_family12": 0.033,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0371,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.057,
+     "ci95Pp": [
+      -1.542,
+      5.942
+     ],
+     "p": 0.1416,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": -4.787,
+     "ci95Pp": [
+      -14.473,
+      7.499
+     ],
+     "p": 0.1948,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": 3.492,
+     "ci95Pp": [
+      -4.438,
+      10.763
+     ],
+     "p": 0.185,
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": -8.435,
+     "ci95Pp": [
+      -21.665,
+      3.252
+     ],
+     "p": 0.0886,
+     "pBH_family12": 0.1063,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 5.998,
+     "ci95Pp": [
+      0.383,
+      11.559
+     ],
+     "p": 0.0196,
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -9.518,
+     "ci95Pp": [
+      -16.558,
+      -1.867
+     ],
+     "p": 0.0072,
+     "pBH_family12": 0.0173,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 1.605,
+     "ci95Pp": [
+      -1.237,
+      6.221
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": -3.511,
+     "ci95Pp": [
+      -6.493,
+      -0.715
+     ],
+     "p": 0.0061,
+     "pBH_family12": 0.0173,
+     "supportedBH_family12": true
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.453,
+     "ci95Pp": [
+      0.072,
+      2.807
+     ],
+     "pOneSided": 0.0186
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.975,
+     "ci95Pp": [
+      -10.523,
+      51.831
+     ],
+     "pOneSided": 0.638
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
+   ]
+  },
+  "sens_d_liquidity_weighted": {
+   "rowsWithoutVolumeDropped": 10,
+   "h1": {
+    "spreadPp": 11.366,
+    "ci95Pp": [
+     6.905,
+     16.322
+    ],
+    "supportedH1": true,
+    "venuesUsed": 12,
+    "nBuy": 425,
+    "nSell": 479,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": -11.206,
+     "US:NYSE": 7.559,
+     "GB:LSE": -2.496,
+     "IT:EURONEXT_MILAN": 9.222,
+     "SE:NASDAQ_STOCKHOLM": 34.588,
+     "NO:EURONEXT_OSLO": 4.575,
+     "DE:XETRA": 4.852,
+     "DE:FRANKFURT": 2.076,
+     "FR:EURONEXT_PARIS": 7.411,
+     "NL:EURONEXT_AMSTERDAM": 26.744,
+     "FI:NASDAQ_HELSINKI": 42.455,
+     "ES:BME_MADRID": 10.618
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 151,
+     "tooSmall": false,
+     "excessPp": -18.577,
+     "ci95Pp": [
+      -27.733,
+      2.635
+     ],
+     "p": 0.9439,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 209,
+     "tooSmall": false,
+     "excessPp": -7.371,
+     "ci95Pp": [
+      -24.925,
+      2.866
+     ],
+     "p": 0.0932,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": -3.673,
+     "ci95Pp": [
+      -9.207,
+      2.371
+     ],
+     "p": 0.8272,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 64,
+     "tooSmall": false,
+     "excessPp": -11.232,
+     "ci95Pp": [
+      -25.664,
+      5.794
+     ],
+     "p": 0.1086,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -3.735,
+     "ci95Pp": [
+      -6.658,
+      0.574
+     ],
+     "p": 0.9611,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 39,
+     "tooSmall": false,
+     "excessPp": -1.239,
+     "ci95Pp": [
+      -14.354,
+      4.237
+     ],
+     "p": 0.3875,
+     "pBH_family12": 0.4227,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.4359,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -8.413,
+     "ci95Pp": [
+      -21.407,
+      -0.177
+     ],
+     "p": 0.9763,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -17.635,
+     "ci95Pp": [
+      -26.738,
+      -13.342
+     ],
+     "p": 0.0008,
+     "pBH_family12": 0.0048,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0036,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": -1.027,
+     "ci95Pp": [
+      -6.729,
+      3.795
+     ],
+     "p": 0.6757,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -35.615,
+     "ci95Pp": [
+      -44.669,
+      -8.092
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0012,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0009,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -0.427,
+     "ci95Pp": [
+      -3.546,
+      5.085
+     ],
+     "p": 0.5388,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -5.002,
+     "ci95Pp": [
+      -19.015,
+      8.491
+     ],
+     "p": 0.2071,
+     "pBH_family12": 0.2761,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3096,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 22,
+     "tooSmall": false,
+     "excessPp": -0.04,
+     "ci95Pp": [
+      -1.796,
+      7.601
+     ],
+     "p": 0.5636,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 34,
+     "tooSmall": false,
+     "excessPp": -4.892,
+     "ci95Pp": [
+      -7.687,
+      9.017
+     ],
+     "p": 0.0904,
+     "pBH_family12": 0.1862,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.1955,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 13,
+     "tooSmall": false,
+     "excessPp": -0.6,
+     "ci95Pp": [
+      -2.554,
+      1.297
+     ],
+     "p": 0.7552,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 17,
+     "tooSmall": false,
+     "excessPp": -2.675,
+     "ci95Pp": [
+      -14.288,
+      3.573
+     ],
+     "p": 0.2408,
+     "pBH_family12": 0.2889,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3096,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 9.597,
+     "ci95Pp": [
+      -8.274,
+      13.723
+     ],
+     "p": 0.1016,
+     "pBH_family12": 0.6095,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9143,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": 2.186,
+     "ci95Pp": [
+      -21.64,
+      5.076
+     ],
+     "p": 0.6292,
+     "pBH_family12": 0.6292,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6292,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": -13.288,
+     "ci95Pp": [
+      -13.655,
+      13.113
+     ],
+     "p": 0.6625,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -40.032,
+     "ci95Pp": [
+      -43.731,
+      -6.957
+     ],
+     "p": 0.014,
+     "pBH_family12": 0.0543,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 16.665,
+     "ci95Pp": [
+      3.402,
+      19.147
+     ],
+     "p": 0.0044,
+     "pBH_family12": 0.0528,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -25.79,
+     "ci95Pp": [
+      -29.097,
+      -2.492
+     ],
+     "p": 0.0181,
+     "pBH_family12": 0.0543,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 7.141,
+     "ci95Pp": [
+      -1.177,
+      8.566
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.9763,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -3.477,
+     "ci95Pp": [
+      -10.626,
+      1.418
+     ],
+     "p": 0.1889,
+     "pBH_family12": 0.2761,
+     "supportedBH_family12": false
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.354,
+     "ci95Pp": [
+      -0.016,
+      2.693
+     ],
+     "pOneSided": 0.0269
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 11.764,
+     "ci95Pp": [
+      -11.304,
+      55.397
+     ],
+     "pOneSided": 0.6379
+    }
+   },
+   "h2significantVenues": [],
+   "h3significantVenues": [
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM"
+   ]
+  },
+  "ic": {
+   "meanSpearmanIC": 0.3626,
+   "ci95": [
+    0.2566,
+    0.4411
+   ],
+   "venuesUsed": 12,
+   "perVenue": {
+    "US:NASDAQ": 0.356,
+    "US:NYSE": 0.294,
+    "GB:LSE": 0.1419,
+    "IT:EURONEXT_MILAN": 0.3157,
+    "SE:NASDAQ_STOCKHOLM": 0.4121,
+    "NO:EURONEXT_OSLO": 0.3923,
+    "DE:XETRA": 0.432,
+    "DE:FRANKFURT": 0.244,
+    "FR:EURONEXT_PARIS": 0.2751,
+    "NL:EURONEXT_AMSTERDAM": 0.4,
+    "FI:NASDAQ_HELSINKI": 0.632,
+    "ES:BME_MADRID": 0.456
+   }
+  },
+  "eur_normalised": {
+   "h1": {
+    "spreadPp": -8.928,
+    "ci95Pp": [
+     -49.799,
+     12.874
+    ],
+    "supportedH1": false,
+    "venuesUsed": 12,
+    "nBuy": 427,
+    "nSell": 487,
+    "perVenueSpreadPp": {
+     "US:NASDAQ": 15.278,
+     "US:NYSE": 12.777,
+     "GB:LSE": -229.001,
+     "IT:EURONEXT_MILAN": 8.805,
+     "SE:NASDAQ_STOCKHOLM": 13.846,
+     "NO:EURONEXT_OSLO": 12.235,
+     "DE:XETRA": 7.761,
+     "DE:FRANKFURT": 7.234,
+     "FR:EURONEXT_PARIS": 6.845,
+     "NL:EURONEXT_AMSTERDAM": 16.452,
+     "FI:NASDAQ_HELSINKI": 15.516,
+     "ES:BME_MADRID": 5.116
+    }
+   },
+   "h2h3": [
+    {
+     "market": "US:NASDAQ",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 151,
+     "tooSmall": false,
+     "excessPp": 4.913,
+     "ci95Pp": [
+      2.419,
+      7.349
+     ],
+     "p": 0.0003,
+     "pBH_family12": 0.0036,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0027,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NASDAQ",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 210,
+     "tooSmall": false,
+     "excessPp": -10.365,
+     "ci95Pp": [
+      -16.965,
+      -2.209
+     ],
+     "p": 0.0076,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0171,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "US:NYSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 117,
+     "tooSmall": false,
+     "excessPp": 1.664,
+     "ci95Pp": [
+      -0.477,
+      3.81
+     ],
+     "p": 0.0629,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "US:NYSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 66,
+     "tooSmall": false,
+     "excessPp": -11.113,
+     "ci95Pp": [
+      -16.214,
+      -5.972
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "GB:LSE",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 27,
+     "tooSmall": false,
+     "excessPp": -2.638,
+     "ci95Pp": [
+      -6.188,
+      0.973
+     ],
+     "p": 0.9274,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "GB:LSE",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 42,
+     "tooSmall": false,
+     "excessPp": 226.364,
+     "ci95Pp": [
+      -15.331,
+      703.344
+     ],
+     "p": 0.6426,
+     "pBH_family12": 0.6426,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.6426,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -4.389,
+     "ci95Pp": [
+      -9.655,
+      0.943
+     ],
+     "p": 0.9459,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "IT:EURONEXT_MILAN",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 15,
+     "tooSmall": false,
+     "excessPp": -13.194,
+     "ci95Pp": [
+      -20.325,
+      -6.495
+     ],
+     "p": 0.0001,
+     "pBH_family12": 0.0006,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0004,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 25,
+     "tooSmall": false,
+     "excessPp": 1.626,
+     "ci95Pp": [
+      -3.042,
+      6.528
+     ],
+     "p": 0.2525,
+     "pBH_family12": 0.3787,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.3787,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "SE:NASDAQ_STOCKHOLM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -12.22,
+     "ci95Pp": [
+      -19.69,
+      -4.894
+     ],
+     "p": 0.0006,
+     "pBH_family12": 0.0024,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0018,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": 2.9,
+     "ci95Pp": [
+      -0.642,
+      6.6
+     ],
+     "p": 0.0568,
+     "pBH_family12": 0.1887,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NO:EURONEXT_OSLO",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": false,
+     "excessPp": -9.335,
+     "ci95Pp": [
+      -20.155,
+      2.22
+     ],
+     "p": 0.0509,
+     "pBH_family12": 0.0679,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0763,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.99,
+     "ci95Pp": [
+      -1.117,
+      7.41
+     ],
+     "p": 0.0809,
+     "pBH_family12": 0.1941,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.182,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:XETRA",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 35,
+     "tooSmall": false,
+     "excessPp": -4.771,
+     "ci95Pp": [
+      -9.629,
+      1.77
+     ],
+     "p": 0.0665,
+     "pBH_family12": 0.0798,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.0855,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 14,
+     "tooSmall": false,
+     "excessPp": -2.871,
+     "ci95Pp": [
+      -10.057,
+      1.881
+     ],
+     "p": 0.7998,
+     "pBH_family12": 0.9459,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.9459,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "DE:FRANKFURT",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 17,
+     "tooSmall": false,
+     "excessPp": -10.105,
+     "ci95Pp": [
+      -20.165,
+      -0.769
+     ],
+     "p": 0.0165,
+     "pBH_family12": 0.0283,
+     "supportedBH_family12": true,
+     "pBH_interpretable": 0.0297,
+     "supportedBH_interpretable": true
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 23,
+     "tooSmall": false,
+     "excessPp": 2.057,
+     "ci95Pp": [
+      -1.542,
+      5.942
+     ],
+     "p": 0.1416,
+     "pBH_family12": 0.2832,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2549,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "FR:EURONEXT_PARIS",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 26,
+     "tooSmall": false,
+     "excessPp": -4.787,
+     "ci95Pp": [
+      -14.473,
+      7.499
+     ],
+     "p": 0.1948,
+     "pBH_family12": 0.2125,
+     "supportedBH_family12": false,
+     "pBH_interpretable": 0.2191,
+     "supportedBH_interpretable": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 7,
+     "tooSmall": true,
+     "excessPp": 3.492,
+     "ci95Pp": [
+      -4.438,
+      10.763
+     ],
+     "p": 0.185,
+     "pBH_family12": 0.3171,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "NL:EURONEXT_AMSTERDAM",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 8,
+     "tooSmall": true,
+     "excessPp": -12.959,
+     "ci95Pp": [
+      -27.368,
+      0.379
+     ],
+     "p": 0.0297,
+     "pBH_family12": 0.0445,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": 5.998,
+     "ci95Pp": [
+      0.383,
+      11.559
+     ],
+     "p": 0.0196,
+     "pBH_family12": 0.1176,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "FI:NASDAQ_HELSINKI",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 12,
+     "tooSmall": true,
+     "excessPp": -9.518,
+     "ci95Pp": [
+      -16.558,
+      -1.867
+     ],
+     "p": 0.0072,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "BUY",
+     "hypothesis": "H2",
+     "n": 4,
+     "tooSmall": true,
+     "excessPp": 1.605,
+     "ci95Pp": [
+      -1.237,
+      6.221
+     ],
+     "p": 0.3186,
+     "pBH_family12": 0.4248,
+     "supportedBH_family12": false
+    },
+    {
+     "market": "ES:BME_MADRID",
+     "side": "SELL",
+     "hypothesis": "H3",
+     "n": 9,
+     "tooSmall": true,
+     "excessPp": -3.511,
+     "ci95Pp": [
+      -6.493,
+      -0.715
+     ],
+     "p": 0.0061,
+     "pBH_family12": 0.0152,
+     "supportedBH_family12": true
+    }
+   ],
+   "equalVenueExcess": {
+    "BUY": {
+     "venues": 12,
+     "excessPp": 1.446,
+     "ci95Pp": [
+      0.07,
+      2.808
+     ],
+     "pOneSided": 0.0202
+    },
+    "SELL": {
+     "venues": 12,
+     "excessPp": 10.374,
+     "ci95Pp": [
+      -11.131,
+      51.378
+     ],
+     "pOneSided": 0.6387
+    }
+   },
+   "h2significantVenues": [
+    "US:NASDAQ"
+   ],
+   "h3significantVenues": [
+    "US:NASDAQ",
+    "US:NYSE",
+    "IT:EURONEXT_MILAN",
+    "SE:NASDAQ_STOCKHOLM",
+    "DE:FRANKFURT",
+    "NL:EURONEXT_AMSTERDAM",
+    "FI:NASDAQ_HELSINKI",
+    "ES:BME_MADRID"
+   ]
+  },
+  "posthoc": {
+   "label": "POST HOC, not registered",
+   "rule": "UNADJUSTED_SPLIT, UNIT_FLIP (x10/x100/x1000 jump with reversal or no volume), UNIT_DISAGREES_WITH_2ND_READ, STALE_QUOTE_EXIT; same rules for BUY and SELL; everything else kept",
+   "rowsExamined": 964,
+   "priced": 914,
+   "flagged": [
+    "DE:FRANKFURT CNW SELL",
+    "DE:FRANKFURT CY1K SELL",
+    "DE:FRANKFURT GGS SELL",
+    "DE:FRANKFURT HBH BUY",
+    "DE:FRANKFURT ITN SELL",
+    "DE:FRANKFURT PZS BUY",
+    "DE:FRANKFURT RHK BUY",
+    "DE:FRANKFURT RKB BUY",
+    "DE:FRANKFURT S188 BUY",
+    "DE:FRANKFURT SGU SELL",
+    "DE:FRANKFURT TLIK SELL",
+    "DE:XETRA EXJ0 SELL",
+    "GB:LSE ASBE SELL",
+    "GB:LSE EGY SELL",
+    "GB:LSE GVMH SELL",
+    "GB:LSE PDL SELL",
+    "IT:EURONEXT_MILAN TISG SELL",
+    "NO:EURONEXT_OSLO ELMRA SELL",
+    "US:NASDAQ MLEC SELL",
+    "US:NASDAQ NUWE SELL",
+    "US:NASDAQ TGHL SELL"
+   ],
+   "flaggedBySide": {
+    "BUY": 5,
+    "SELL": 16
+   },
+   "rerunExcludingFlagged": {
+    "h1": {
+     "spreadPp": 10.548,
+     "ci95Pp": [
+      7.878,
+      13.075
+     ],
+     "supportedH1": true,
+     "venuesUsed": 12,
+     "nBuy": 422,
+     "nSell": 471,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.362,
+      "US:NYSE": 12.484,
+      "GB:LSE": 5.507,
+      "IT:EURONEXT_MILAN": 7.407,
+      "SE:NASDAQ_STOCKHOLM": 13.92,
+      "NO:EURONEXT_OSLO": 13.965,
+      "DE:XETRA": 8.097,
+      "DE:FRANKFURT": 3.9,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    },
+    "h2h3": [
+     {
+      "market": "US:NASDAQ",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 151,
+      "tooSmall": false,
+      "excessPp": 4.801,
+      "ci95Pp": [
+       2.363,
+       7.181
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0024,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NASDAQ",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 207,
+      "tooSmall": false,
+      "excessPp": -12.561,
+      "ci95Pp": [
+       -17.711,
+       -6.953
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NYSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 117,
+      "tooSmall": false,
+      "excessPp": 1.626,
+      "ci95Pp": [
+       -0.466,
+       3.722
+      ],
+      "p": 0.0629,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "US:NYSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 66,
+      "tooSmall": false,
+      "excessPp": -10.858,
+      "ci95Pp": [
+       -15.842,
+       -5.835
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "GB:LSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 27,
+      "tooSmall": false,
+      "excessPp": -2.633,
+      "ci95Pp": [
+       -6.177,
+       0.971
+      ],
+      "p": 0.9274,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "GB:LSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 38,
+      "tooSmall": false,
+      "excessPp": -8.14,
+      "ci95Pp": [
+       -14.312,
+       -2.811
+      ],
+      "p": 0.0012,
+      "pBH_family12": 0.0029,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0019,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -4.389,
+      "ci95Pp": [
+       -9.655,
+       0.943
+      ],
+      "p": 0.9459,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 14,
+      "tooSmall": false,
+      "excessPp": -11.796,
+      "ci95Pp": [
+       -18.795,
+       -5.256
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 25,
+      "tooSmall": false,
+      "excessPp": 1.635,
+      "ci95Pp": [
+       -3.058,
+       6.563
+      ],
+      "p": 0.2525,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3366,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -12.285,
+      "ci95Pp": [
+       -19.795,
+       -4.92
+      ],
+      "p": 0.0006,
+      "pBH_family12": 0.0018,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0012,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": 2.943,
+      "ci95Pp": [
+       -0.652,
+       6.7
+      ],
+      "p": 0.0568,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 11,
+      "tooSmall": false,
+      "excessPp": -11.022,
+      "ci95Pp": [
+       -22.245,
+       1.482
+      ],
+      "p": 0.0399,
+      "pBH_family12": 0.0532,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0532,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.99,
+      "ci95Pp": [
+       -1.117,
+       7.41
+      ],
+      "p": 0.0809,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1618,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 34,
+      "tooSmall": false,
+      "excessPp": -5.108,
+      "ci95Pp": [
+       -10.071,
+       1.428
+      ],
+      "p": 0.0602,
+      "pBH_family12": 0.0722,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0688,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": 0.058,
+      "ci95Pp": [
+       -2.172,
+       1.906
+      ],
+      "p": 0.454,
+      "pBH_family12": 0.5447,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 11,
+      "tooSmall": true,
+      "excessPp": -3.842,
+      "ci95Pp": [
+       -9.156,
+       1.529
+      ],
+      "p": 0.084,
+      "pBH_family12": 0.0916,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.057,
+      "ci95Pp": [
+       -1.542,
+       5.942
+      ],
+      "p": 0.1416,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2265,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 26,
+      "tooSmall": false,
+      "excessPp": -4.787,
+      "ci95Pp": [
+       -14.473,
+       7.499
+      ],
+      "p": 0.1948,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 7,
+      "tooSmall": true,
+      "excessPp": 3.492,
+      "ci95Pp": [
+       -4.438,
+       10.763
+      ],
+      "p": 0.185,
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 8,
+      "tooSmall": true,
+      "excessPp": -12.959,
+      "ci95Pp": [
+       -27.368,
+       0.379
+      ],
+      "p": 0.0297,
+      "pBH_family12": 0.0445,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": 5.998,
+      "ci95Pp": [
+       0.383,
+       11.559
+      ],
+      "p": 0.0196,
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": true,
+      "excessPp": -9.518,
+      "ci95Pp": [
+       -16.558,
+       -1.867
+      ],
+      "p": 0.0072,
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 4,
+      "tooSmall": true,
+      "excessPp": 1.605,
+      "ci95Pp": [
+       -1.237,
+       6.221
+      ],
+      "p": 0.3186,
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": -3.511,
+      "ci95Pp": [
+       -6.493,
+       -0.715
+      ],
+      "p": 0.0061,
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
+     }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.682,
+      "ci95Pp": [
+       0.412,
+       2.936
+      ],
+      "pOneSided": 0.0039
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -8.866,
+      "ci95Pp": [
+       -11.148,
+       -6.547
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
+    ]
+   },
+   "rerunWithoutGVMH_PDL_NUWE": {
+    "h1": {
+     "spreadPp": 10.817,
+     "ci95Pp": [
+      8.062,
+      13.52
+     ],
+     "supportedH1": true,
+     "venuesUsed": 12,
+     "nBuy": 427,
+     "nSell": 484,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.526,
+      "US:NYSE": 12.484,
+      "GB:LSE": 5.305,
+      "IT:EURONEXT_MILAN": 8.805,
+      "SE:NASDAQ_STOCKHOLM": 13.92,
+      "NO:EURONEXT_OSLO": 12.839,
+      "DE:XETRA": 7.761,
+      "DE:FRANKFURT": 7.234,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    },
+    "h2h3": [
+     {
+      "market": "US:NASDAQ",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 151,
+      "tooSmall": false,
+      "excessPp": 4.801,
+      "ci95Pp": [
+       2.363,
+       7.181
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0027,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NASDAQ",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 209,
+      "tooSmall": false,
+      "excessPp": -12.725,
+      "ci95Pp": [
+       -17.754,
+       -7.036
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NYSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 117,
+      "tooSmall": false,
+      "excessPp": 1.626,
+      "ci95Pp": [
+       -0.466,
+       3.722
+      ],
+      "p": 0.0629,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "US:NYSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 66,
+      "tooSmall": false,
+      "excessPp": -10.858,
+      "ci95Pp": [
+       -15.842,
+       -5.835
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "GB:LSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 27,
+      "tooSmall": false,
+      "excessPp": -2.633,
+      "ci95Pp": [
+       -6.177,
+       0.971
+      ],
+      "p": 0.9274,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "GB:LSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 40,
+      "tooSmall": false,
+      "excessPp": -7.938,
+      "ci95Pp": [
+       -13.63,
+       -2.936
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0009,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0007,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -4.389,
+      "ci95Pp": [
+       -9.655,
+       0.943
+      ],
+      "p": 0.9459,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -13.194,
+      "ci95Pp": [
+       -20.325,
+       -6.495
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 25,
+      "tooSmall": false,
+      "excessPp": 1.635,
+      "ci95Pp": [
+       -3.058,
+       6.563
+      ],
+      "p": 0.2525,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3787,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -12.285,
+      "ci95Pp": [
+       -19.795,
+       -4.92
+      ],
+      "p": 0.0006,
+      "pBH_family12": 0.0014,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0011,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": 2.943,
+      "ci95Pp": [
+       -0.652,
+       6.7
+      ],
+      "p": 0.0568,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": -9.895,
+      "ci95Pp": [
+       -20.661,
+       1.688
+      ],
+      "p": 0.0433,
+      "pBH_family12": 0.052,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0557,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.99,
+      "ci95Pp": [
+       -1.117,
+       7.41
+      ],
+      "p": 0.0809,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -4.771,
+      "ci95Pp": [
+       -9.629,
+       1.77
+      ],
+      "p": 0.0665,
+      "pBH_family12": 0.0725,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0748,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 14,
+      "tooSmall": false,
+      "excessPp": -2.871,
+      "ci95Pp": [
+       -10.057,
+       1.881
+      ],
+      "p": 0.7998,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 17,
+      "tooSmall": false,
+      "excessPp": -10.105,
+      "ci95Pp": [
+       -20.165,
+       -0.769
+      ],
+      "p": 0.0165,
+      "pBH_family12": 0.0247,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0247,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.057,
+      "ci95Pp": [
+       -1.542,
+       5.942
+      ],
+      "p": 0.1416,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2549,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 26,
+      "tooSmall": false,
+      "excessPp": -4.787,
+      "ci95Pp": [
+       -14.473,
+       7.499
+      ],
+      "p": 0.1948,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 7,
+      "tooSmall": true,
+      "excessPp": 3.492,
+      "ci95Pp": [
+       -4.438,
+       10.763
+      ],
+      "p": 0.185,
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 8,
+      "tooSmall": true,
+      "excessPp": -12.959,
+      "ci95Pp": [
+       -27.368,
+       0.379
+      ],
+      "p": 0.0297,
+      "pBH_family12": 0.0396,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": 5.998,
+      "ci95Pp": [
+       0.383,
+       11.559
+      ],
+      "p": 0.0196,
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": true,
+      "excessPp": -9.518,
+      "ci95Pp": [
+       -16.558,
+       -1.867
+      ],
+      "p": 0.0072,
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 4,
+      "tooSmall": true,
+      "excessPp": 1.605,
+      "ci95Pp": [
+       -1.237,
+       6.221
+      ],
+      "p": 0.3186,
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": -3.511,
+      "ci95Pp": [
+       -6.493,
+       -0.715
+      ],
+      "p": 0.0061,
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
+     }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.438,
+      "ci95Pp": [
+       0.063,
+       2.8
+      ],
+      "pOneSided": 0.0207
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -9.379,
+      "ci95Pp": [
+       -11.764,
+       -6.987
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "DE:FRANKFURT",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
+    ]
+   },
+   "unitErrorRowsOnly": [
+    "DE:FRANKFURT TLIK SELL",
+    "GB:LSE EGY SELL",
+    "GB:LSE GVMH SELL",
+    "GB:LSE PDL SELL",
+    "US:NASDAQ NUWE SELL",
+    "US:NASDAQ TGHL SELL"
+   ],
+   "rerunExcludingUnitAndSplitErrorsOnly": {
+    "h1": {
+     "spreadPp": 10.69,
+     "ci95Pp": [
+      7.953,
+      13.478
+     ],
+     "supportedH1": true,
+     "venuesUsed": 12,
+     "nBuy": 427,
+     "nSell": 481,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.457,
+      "US:NYSE": 12.484,
+      "GB:LSE": 5.207,
+      "IT:EURONEXT_MILAN": 8.805,
+      "SE:NASDAQ_STOCKHOLM": 13.92,
+      "NO:EURONEXT_OSLO": 12.839,
+      "DE:XETRA": 7.761,
+      "DE:FRANKFURT": 5.878,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    },
+    "h2h3": [
+     {
+      "market": "US:NASDAQ",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 151,
+      "tooSmall": false,
+      "excessPp": 4.801,
+      "ci95Pp": [
+       2.363,
+       7.181
+      ],
+      "p": 0.0003,
+      "pBH_family12": 0.0036,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0027,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NASDAQ",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 208,
+      "tooSmall": false,
+      "excessPp": -12.657,
+      "ci95Pp": [
+       -17.631,
+       -7.05
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "US:NYSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 117,
+      "tooSmall": false,
+      "excessPp": 1.626,
+      "ci95Pp": [
+       -0.466,
+       3.722
+      ],
+      "p": 0.0629,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "US:NYSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 66,
+      "tooSmall": false,
+      "excessPp": -10.858,
+      "ci95Pp": [
+       -15.842,
+       -5.835
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "GB:LSE",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 27,
+      "tooSmall": false,
+      "excessPp": -2.633,
+      "ci95Pp": [
+       -6.177,
+       0.971
+      ],
+      "p": 0.9274,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "GB:LSE",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 39,
+      "tooSmall": false,
+      "excessPp": -7.84,
+      "ci95Pp": [
+       -13.757,
+       -2.6
+      ],
+      "p": 0.0012,
+      "pBH_family12": 0.0029,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0022,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -4.389,
+      "ci95Pp": [
+       -9.655,
+       0.943
+      ],
+      "p": 0.9459,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "IT:EURONEXT_MILAN",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 15,
+      "tooSmall": false,
+      "excessPp": -13.194,
+      "ci95Pp": [
+       -20.325,
+       -6.495
+      ],
+      "p": 0.0001,
+      "pBH_family12": 0.0004,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0003,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 25,
+      "tooSmall": false,
+      "excessPp": 1.635,
+      "ci95Pp": [
+       -3.058,
+       6.563
+      ],
+      "p": 0.2525,
+      "pBH_family12": 0.3787,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.3787,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "SE:NASDAQ_STOCKHOLM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -12.285,
+      "ci95Pp": [
+       -19.795,
+       -4.92
+      ],
+      "p": 0.0006,
+      "pBH_family12": 0.0018,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0013,
+      "supportedBH_interpretable": true
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": 2.943,
+      "ci95Pp": [
+       -0.652,
+       6.7
+      ],
+      "p": 0.0568,
+      "pBH_family12": 0.1887,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NO:EURONEXT_OSLO",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": false,
+      "excessPp": -9.895,
+      "ci95Pp": [
+       -20.661,
+       1.688
+      ],
+      "p": 0.0433,
+      "pBH_family12": 0.052,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0557,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.99,
+      "ci95Pp": [
+       -1.117,
+       7.41
+      ],
+      "p": 0.0809,
+      "pBH_family12": 0.1941,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.182,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:XETRA",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 35,
+      "tooSmall": false,
+      "excessPp": -4.771,
+      "ci95Pp": [
+       -9.629,
+       1.77
+      ],
+      "p": 0.0665,
+      "pBH_family12": 0.0725,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.0748,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 14,
+      "tooSmall": false,
+      "excessPp": -2.871,
+      "ci95Pp": [
+       -10.057,
+       1.881
+      ],
+      "p": 0.7998,
+      "pBH_family12": 0.9459,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.9459,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "DE:FRANKFURT",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 16,
+      "tooSmall": false,
+      "excessPp": -8.749,
+      "ci95Pp": [
+       -19.096,
+       0.645
+      ],
+      "p": 0.0348,
+      "pBH_family12": 0.0464,
+      "supportedBH_family12": true,
+      "pBH_interpretable": 0.0522,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 23,
+      "tooSmall": false,
+      "excessPp": 2.057,
+      "ci95Pp": [
+       -1.542,
+       5.942
+      ],
+      "p": 0.1416,
+      "pBH_family12": 0.2832,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.2549,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "FR:EURONEXT_PARIS",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 26,
+      "tooSmall": false,
+      "excessPp": -4.787,
+      "ci95Pp": [
+       -14.473,
+       7.499
+      ],
+      "p": 0.1948,
+      "pBH_family12": 0.1948,
+      "supportedBH_family12": false,
+      "pBH_interpretable": 0.1948,
+      "supportedBH_interpretable": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 7,
+      "tooSmall": true,
+      "excessPp": 3.492,
+      "ci95Pp": [
+       -4.438,
+       10.763
+      ],
+      "p": 0.185,
+      "pBH_family12": 0.3171,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "NL:EURONEXT_AMSTERDAM",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 8,
+      "tooSmall": true,
+      "excessPp": -12.959,
+      "ci95Pp": [
+       -27.368,
+       0.379
+      ],
+      "p": 0.0297,
+      "pBH_family12": 0.0445,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": 5.998,
+      "ci95Pp": [
+       0.383,
+       11.559
+      ],
+      "p": 0.0196,
+      "pBH_family12": 0.1176,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "FI:NASDAQ_HELSINKI",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 12,
+      "tooSmall": true,
+      "excessPp": -9.518,
+      "ci95Pp": [
+       -16.558,
+       -1.867
+      ],
+      "p": 0.0072,
+      "pBH_family12": 0.0123,
+      "supportedBH_family12": true
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "BUY",
+      "hypothesis": "H2",
+      "n": 4,
+      "tooSmall": true,
+      "excessPp": 1.605,
+      "ci95Pp": [
+       -1.237,
+       6.221
+      ],
+      "p": 0.3186,
+      "pBH_family12": 0.4248,
+      "supportedBH_family12": false
+     },
+     {
+      "market": "ES:BME_MADRID",
+      "side": "SELL",
+      "hypothesis": "H3",
+      "n": 9,
+      "tooSmall": true,
+      "excessPp": -3.511,
+      "ci95Pp": [
+       -6.493,
+       -0.715
+      ],
+      "p": 0.0061,
+      "pBH_family12": 0.0122,
+      "supportedBH_family12": true
+     }
+    ],
+    "equalVenueExcess": {
+     "BUY": {
+      "venues": 12,
+      "excessPp": 1.438,
+      "ci95Pp": [
+       0.063,
+       2.8
+      ],
+      "pOneSided": 0.0207
+     },
+     "SELL": {
+      "venues": 12,
+      "excessPp": -9.252,
+      "ci95Pp": [
+       -11.594,
+       -6.861
+      ],
+      "pOneSided": 0.0001
+     }
+    },
+    "h2significantVenues": [
+     "US:NASDAQ"
+    ],
+    "h3significantVenues": [
+     "US:NASDAQ",
+     "US:NYSE",
+     "GB:LSE",
+     "IT:EURONEXT_MILAN",
+     "SE:NASDAQ_STOCKHOLM",
+     "DE:FRANKFURT",
+     "NL:EURONEXT_AMSTERDAM",
+     "FI:NASDAQ_HELSINKI",
+     "ES:BME_MADRID"
+    ]
+   },
+   "rerun_sens_a_without_german": {
+    "h1": {
+     "spreadPp": 11.457,
+     "ci95Pp": [
+      8.424,
+      14.455
+     ],
+     "supportedH1": true,
+     "venuesUsed": 10,
+     "nBuy": 390,
+     "nSell": 426,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.362,
+      "US:NYSE": 12.484,
+      "GB:LSE": 5.507,
+      "IT:EURONEXT_MILAN": 7.407,
+      "SE:NASDAQ_STOCKHOLM": 13.92,
+      "NO:EURONEXT_OSLO": 13.965,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    }
+   },
+   "rerun_eur": {
+    "h1": {
+     "spreadPp": 10.565,
+     "ci95Pp": [
+      7.902,
+      13.096
+     ],
+     "supportedH1": true,
+     "venuesUsed": 12,
+     "nBuy": 422,
+     "nSell": 471,
+     "perVenueSpreadPp": {
+      "US:NASDAQ": 17.771,
+      "US:NYSE": 12.777,
+      "GB:LSE": 5.509,
+      "IT:EURONEXT_MILAN": 7.407,
+      "SE:NASDAQ_STOCKHOLM": 13.846,
+      "NO:EURONEXT_OSLO": 13.542,
+      "DE:XETRA": 8.097,
+      "DE:FRANKFURT": 3.9,
+      "FR:EURONEXT_PARIS": 6.845,
+      "NL:EURONEXT_AMSTERDAM": 16.452,
+      "FI:NASDAQ_HELSINKI": 15.516,
+      "ES:BME_MADRID": 5.116
+     }
+    }
+   },
+   "rerun_ic": {
+    "meanSpearmanIC": 0.3639,
+    "ci95": [
+     0.2558,
+     0.4452
+    ],
+    "venuesUsed": 12,
+    "perVenue": {
+     "US:NASDAQ": 0.3584,
+     "US:NYSE": 0.294,
+     "GB:LSE": 0.1346,
+     "IT:EURONEXT_MILAN": 0.2571,
+     "SE:NASDAQ_STOCKHOLM": 0.4121,
+     "NO:EURONEXT_OSLO": 0.4061,
+     "DE:XETRA": 0.4785,
+     "DE:FRANKFURT": 0.2632,
+     "FR:EURONEXT_PARIS": 0.2751,
+     "NL:EURONEXT_AMSTERDAM": 0.4,
+     "FI:NASDAQ_HELSINKI": 0.632,
+     "ES:BME_MADRID": 0.456
+    }
+   }
+  }
+ },
+ "knownDataErrors": "GVMH (GB:LSE SELL, x100 unit flips), PDL (GB:LSE SELL), NUWE (US:NASDAQ SELL, unadjusted 1:9 reverse split) are inside the registered figure; see postHocNotRegistered. Nothing was removed from the primary result."
+}

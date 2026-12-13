@@ -1,0 +1,104 @@
+{
+ "label": "Cohort F, one-month DESCRIPTIVE, entry close 2026-10-19, exit last close <= 2026-11-19; no inference, no registered statistic",
+ "dataset": "paper_dataset.xlsx sha256 04500c62e41b63104fcb7c184da5b34a6818aa4da7b7adaa96ba8195d13a7545",
+ "coverage": {
+  "holdings": 7188,
+  "priced": 7099,
+  "noEntry": 89,
+  "noExit": 0
+ },
+ "asIs": {
+  "BUY": {
+   "n": 306,
+   "meanPct": -3.0,
+   "medianPct": -1.681,
+   "venueEqualMeanPct": -1.684,
+   "venues": 12
+  },
+  "ACCUMULATE": {
+   "n": 1106,
+   "meanPct": -1.61,
+   "medianPct": -0.737,
+   "venueEqualMeanPct": -0.351,
+   "venues": 12
+  },
+  "HOLD": {
+   "n": 3240,
+   "meanPct": -1.364,
+   "medianPct": -2.186,
+   "venueEqualMeanPct": 2.152,
+   "venues": 12
+  },
+  "REDUCE": {
+   "n": 1101,
+   "meanPct": 10.121,
+   "medianPct": -8.664,
+   "venueEqualMeanPct": 21.79,
+   "venues": 12
+  },
+  "SELL": {
+   "n": 503,
+   "meanPct": 4.766,
+   "medianPct": -12.599,
+   "venueEqualMeanPct": 10.307,
+   "venues": 12
+  },
+  "NO_RECOMMENDATION": {
+   "n": 843,
+   "meanPct": 15.358,
+   "medianPct": -2.151,
+   "venueEqualMeanPct": 8.913,
+   "venues": 12
+  },
+  "BUY_minus_SELL_venue_equal_pp": -11.991,
+  "spreadVenues": 12
+ },
+ "postHocWithoutRuleFlaggedRows": {
+  "BUY": {
+   "n": 306,
+   "meanPct": -3.0,
+   "medianPct": -1.681,
+   "venueEqualMeanPct": -1.684,
+   "venues": 12
+  },
+  "ACCUMULATE": {
+   "n": 1073,
+   "meanPct": -1.688,
+   "medianPct": -0.842,
+   "venueEqualMeanPct": -0.361,
+   "venues": 12
+  },
+  "HOLD": {
+   "n": 3175,
+   "meanPct": -4.382,
+   "medianPct": -2.186,
+   "venueEqualMeanPct": -1.634,
+   "venues": 12
+  },
+  "REDUCE": {
+   "n": 1071,
+   "meanPct": -10.698,
+   "medianPct": -8.887,
+   "venueEqualMeanPct": -6.092,
+   "venues": 12
+  },
+  "SELL": {
+   "n": 473,
+   "meanPct": -14.671,
+   "medianPct": -12.921,
+   "venueEqualMeanPct": -8.925,
+   "venues": 12
+  },
+  "NO_RECOMMENDATION": {
+   "n": 794,
+   "meanPct": -6.28,
+   "medianPct": -2.439,
+   "venueEqualMeanPct": -5.927,
+   "venues": 12
+  },
+  "BUY_minus_SELL_venue_equal_pp": 7.24,
+  "spreadVenues": 12
+ },
+ "flaggedRows": 207,
+ "note": "Same unit/split/stale-quote rules as the Cohort P audit, internal to one vendor read (no second read, no stored-entry comparison). Cohort F and Cohort P are separate cohorts and are not merged."
+}
