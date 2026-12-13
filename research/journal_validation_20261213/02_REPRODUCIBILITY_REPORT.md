@@ -7,7 +7,7 @@
 ## Stock, venue and pooled level
 | Level | Compared | Result |
 |---|---|---|
-| Stock | 914 counted returns | largest absolute difference 0 |
+| Stock | all 957 priced returns (914 counted plus 43 duplicate listings) | largest absolute difference 0 |
 | Venue | 12 venues x BUY, SELL, benchmark, spread | largest difference 0.0005 pp (archived values are rounded to 3 decimals) |
 | Pooled | BUY -2.281%, SELL +6.611%, benchmark -3.719% | equal |
 

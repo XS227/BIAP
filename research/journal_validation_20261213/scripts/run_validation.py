@@ -182,8 +182,8 @@ with open(out / "03_INDEPENDENT_RETURNS.csv", "w", newline="") as fh:
         mine = None if r["ret"] is None else r["ret"] * 100
         theirs = float(a["totalReturn"]) * 100 if a["totalReturn"] else None
         counted_here = r["status"] == "PRICED" and not r["duplicate"]
-        w.writerow([r["market"], r["side"], r["ticker"], r["status"], r["duplicate"], f"{mine:.6f}" if counted_here else "", r["exit_date"] or "", r["delisted"],
-                    key(r) in flagged, f"{theirs:.6f}" if theirs is not None else "", f"{abs(mine - theirs):.9f}" if counted_here and theirs is not None else ""])
+        w.writerow([r["market"], r["side"], r["ticker"], r["status"], r["duplicate"], f"{mine:.6f}" if mine is not None else "", r["exit_date"] or "", r["delisted"],
+                    key(r) in flagged, f"{theirs:.6f}" if theirs is not None else "", f"{abs(mine - theirs):.9f}" if mine is not None and theirs is not None else ""])
 
 # ---- 04: workbook
 wb = Workbook()
