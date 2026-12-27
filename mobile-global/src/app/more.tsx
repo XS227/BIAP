@@ -13,6 +13,8 @@ import { sessionGlobalStatus } from '@/lib/global-api';
 import { useAgentLang } from '@/lib/agent-lang';
 import { AI_ANALYSIS_SERVER_ROUTE_AVAILABLE } from '@/lib/help-guides';
 import { tr } from '@/lib/agent-i18n';
+import { smbAvailable } from '@/lib/smb-api';
+import { smbText } from '@/lib/smb-i18n';
 
 type Item = { icon:string; title:string; sub:string; onPress:()=>void; accent?:string };
 
@@ -30,6 +32,8 @@ export default function MoreScreen(){
   useFocusEffect(useCallback(()=>{Promise.all([getGlobalMarketSelection(),getSelectedGlobalCompany()]).then(([m,c])=>{setMarket(m);setCompany(c)});},[]));
   const[accuracyOn,setAccuracyOn]=useState(false);
   const[lang]=useAgentLang();
+  const[smbOn,setSmbOn]=useState(false);
+  useFocusEffect(useCallback(()=>{smbAvailable().then(setSmbOn);},[]));   // rows appear only when the server has the small-business flag on
   useFocusEffect(useCallback(()=>{sessionGlobalStatus().then(st=>setAccuracyOn(agentFlags(st).accuracy));},[]));
   const version=Constants.expoConfig?.version||'0.1.0';
   const items:Item[]=[
@@ -43,6 +47,11 @@ export default function MoreScreen(){
     ...(AI_ANALYSIS_SERVER_ROUTE_AVAILABLE?[{icon:'✨',title:'AI Company Analysis',sub:'Strengths, weaknesses, risks and missing data written from stored BIAP results. AI-generated, not investment advice.',onPress:()=>router.push('/ai-analysis' as never),accent:'#7c3aed'} as Item]:[]),
     {icon:'🔎',title:'Audit Analysis',sub:'Accruals, cash-flow divergence, Beneish, Altman and Zmijewski checks on stored data, with inputs and sources.',onPress:()=>router.push('/audit' as never),accent:Brand.warning},
     {icon:'📒',title:'Accounting & ERP Agent',sub:'Scan or upload invoices, check them, and prepare journal entries for your approval. Drafts only; nothing is posted or paid.',onPress:()=>router.push('/accounting' as never),accent:Brand.dataViolet},
+    ...(smbOn?[
+      {icon:'🏪',title:smbText('en','moreDataTitle'),sub:smbText('en','moreDataSub'),onPress:()=>router.push('/smb-data' as never),accent:Brand.positive} as Item,
+      {icon:'📊',title:smbText('en','moreResultsTitle'),sub:smbText('en','moreResultsSub'),onPress:()=>router.push('/smb-results' as never),accent:Brand.primary} as Item,
+      {icon:'🔗',title:smbText('en','moreAccountingTitle'),sub:smbText('en','moreAccountingSub'),onPress:()=>router.push('/smb-accounting' as never),accent:Brand.dataViolet} as Item,
+    ]:[]),
     {icon:'🏦',title:'Trade at a Broker',sub:'Open a licensed broker’s official platform. BIAP never receives orders, passwords or funds.',onPress:()=>router.push('/broker' as never),accent:Brand.positive},
     ...(accuracyOn?[{icon:'🎯',title:tr(lang,'trackCardTitle'),sub:tr(lang,'trackCardSub'),onPress:()=>router.push('/track-record' as never),accent:Brand.positive} as Item]:[]),
     {icon:'🧾',title:'Orders / Execution',sub:'Paper-first execution area. Global live brokerage remains disabled until a broker adapter is approved.',onPress:()=>router.push('/orders'),accent:Brand.warning},

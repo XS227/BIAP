@@ -1,0 +1,51 @@
+import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { authFetch } from '@/lib/auth-session';
+import { errorText, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
+import { smbText, type SmbLang } from '@/lib/smb-i18n';
+
+const BASE = `${GLOBAL_API_BASE}/global/smb`;
+
+/** Thrown for every failed call; ``message`` is already user-readable (English; other languages use smbText keys). */
+export class SmbError extends Error { constructor(message: string, public status: number) { super(message); } }
+
+async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 90000);                      // PDF reading can run OCR; never spin for ever
+  let r: Response;
+  try {
+    r = await authFetch(`${BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) }, signal: stop.signal });
+  } catch {
+    throw new SmbError(smbText(lang, 'network'), 0);
+  } finally { clearTimeout(timer); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = errorText(r.status, body);
+    throw new SmbError(typeof e === 'string' ? smbText(lang, e) : e.detail, r.status);
+  }
+  return body as T;
+}
+
+export type SmbSpec = { modules: SmbModuleSpec[]; notice: { en: string; fa: string }; markets: string[] };
+export type DatasetSummary = { rowCount: number; source?: string; confirmed?: boolean; updatedAt?: string; [k: string]: unknown };
+export type PutResult = { module: string; source: string; ok: boolean; rowCount: number; issues: { row?: number; column?: string; message?: string; [k: string]: unknown }[]; missingColumns: string[]; unknownColumns: string[]; saved: boolean };
+
+export const smbSpec = (lang: SmbLang = 'en') => call<SmbSpec>('/spec', {}, lang);
+/** True when the server has the flag on and the user is signed in; false otherwise (the More rows stay hidden). */
+export async function smbAvailable(): Promise<boolean> { try { await smbSpec(); return true; } catch { return false; } }
+export const smbList = (lang: SmbLang = 'en') => call<{ datasets: Record<string, DatasetSummary> }>('/datasets', {}, lang);
+export const smbPutRows = (module: string, rows: Record<string, string>[], opts: { dryRun?: boolean; source?: 'manual' | 'pdf'; confirmed?: boolean } = {}, lang: SmbLang = 'en') =>
+  call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ rows, source: opts.source || 'manual', confirmed: Boolean(opts.confirmed), dryRun: Boolean(opts.dryRun) }) }, lang);
+export const smbPutFile = (module: string, filename: string, contentBase64: string, dryRun: boolean, lang: SmbLang = 'en') =>
+  call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ filename, contentBase64, dryRun }) }, lang);
+export const smbExtractPdf = (contentBase64: string, lang: SmbLang = 'en') => call<PdfProposal>('/pdf/extract', { method: 'POST', body: JSON.stringify({ contentBase64 }) }, lang);
+export const smbCompute = (module: string, lang: SmbLang = 'en') => call<Record<string, any>>(`/compute/${encodeURIComponent(module)}`, { method: 'POST' }, lang);
+export const smbDelete = (module: string, lang: SmbLang = 'en') => call<{ deleted: boolean }>(`/datasets/${encodeURIComponent(module)}`, { method: 'DELETE' }, lang);
+
+/** Accounting providers: reuses the accounting module's status route (404 when that module is off). */
+export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ providers: any[]; note?: string } | null> {
+  try {
+    const r = await authFetch(`${GLOBAL_API_BASE}/global/accounting/status`, { headers: { Accept: 'application/json' } });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}

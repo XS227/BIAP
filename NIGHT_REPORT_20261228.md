@@ -85,3 +85,23 @@ Recommendation (not done): for the product, a paid/licensed end-of-day feed that
 * The registered paper scope is kept as a separate constant `PAPER_SCOPE_20261019` (the old 12). `scripts/freeze_research_snapshot.py` now reads it, so rebuilding the frozen paper can never pick up Denmark by accident. The daily-snapshot cron uses a pinned runner clone and is unaffected until that clone is updated. `scripts/paper_portfolio.py` has its own country list (10) and is unchanged.
 * Effect once deployed: Denmark takes part in investment-mode decisions as its own market (no peer pooling with other markets); it was already price-refreshed and has a cache. Its decisions appear only after the next scan. Mobile and docs that say "12 markets" (for example `docs/PHASE1_REPORT.md`, a dated report) were left as they are.
 * Tests: new tests for the frozen paper scope, Denmark in scope by default and ranked alone, and the freeze script using the paper scope; `test_research_scripts` now checks the paper scope. Full suite after the change: 2763 passed, 18 skipped, 0 failed.
+
+---
+# Update 2026-12-27 (night): mobile screens for small companies
+
+Built in `mobile-global`, on this branch only; nothing merged, deployed or released; `SMB_MODULES_ENABLED` is still off. No AI/Anthropic call (a test checks the new files).
+
+**Where:** More shows three new rows only when the server answers `/global/smb/spec` (flag on and signed in). With the flag off they do not appear, so users never meet a dead screen.
+1. **My Company: Enter data** (`smb-data`): choose one of the 9 modules, then (a) type rows (fields come from the server's data contract: required marks, examples, descriptions; "Check the figures" runs a dry run first, "Save" only after it passes), (b) upload CSV/Excel (dry run shows problems before saving), (c) for the Risk module, read a PDF statement: figures are shown with the exact source line, amounts are already multiplied by the stated scale (thousands/millions), two-column lines are flagged, missing figures can be typed; period and currency are entered by the user; **Save stays disabled until the user ticks "I have checked these figures"** and the request carries `confirmed: true`.
+2. **My Company: Results** (`smb-results`): per saved module, recalculated by the server for the signed-in user only. Risk shows Altman Z″ per year with zone (safe / grey / distress), its components note and missing inputs, 11 ratios and the year-on-year change; the other modules show their metrics as label/value cards; "needs more rows" and "needs data" are explained.
+3. **My Company: Accounting link** (`smb-accounting`): status only. Lists Tripletex, Fiken, Fortnox, e-conomic first, then the other providers, with the sign-in method and the state ("read-only client built, tested with simulated answers only", "planned", "not built"). The Connect button is disabled; there is no sign-in flow and no POST. Posting/paying shows "Never".
+
+**Texts:** `src/lib/smb-i18n.ts`: English complete (about 100 keys); `no`, `sv`, `da`, `fi` tables exist but are empty and fall back to English, so a translator only adds keys. There is no language switch in the UI yet (always English); the helper `smbMissingKeys('no')` lists what is open. Persian text from the server (`fa` fields) is not shown in these screens.
+
+**Checks run** (after `npm ci --ignore-scripts` in this worktree; `node_modules` is not tracked):
+* `tsc --noEmit`: 0 errors.
+* `npm run test:api`: 103 tests, 103 pass (10 are new in `tests/smb-format.test.mjs`, added to the script).
+* `expo export --platform web`: the bundle builds with the three new routes (registered in both tab layouts; the existing route test covers that).
+* Not run: a real device or emulator, and no call against a running server. The screens were never opened on a screen, so layout, keyboard behaviour and the file/PDF pickers on Android are **untested**; the API shapes were taken from the server code and its tests.
+
+**Not done / decisions:** language switch and Norwegian/Swedish/Danish translations; template download buttons (the CSV/Excel templates exist on the server at `/global/smb/templates/*`); deleting a dataset from the app (route exists); an owner decision on whether the rows should be hidden behind the flag (current choice) or always visible.

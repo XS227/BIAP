@@ -1,0 +1,120 @@
+/** Pure helpers for the "Small business" screens (no React, no network). Tested in tests/smb-format.test.mjs. */
+
+export type SmbColumn = { name: string; fa: string; kind: string; required: boolean; description: { en: string; fa: string }; example: unknown };
+export type SmbModuleSpec = { id: string; title: { en: string; fa: string }; purpose: { en: string; fa: string }; minRows: number; anyOf: string[][]; columns: SmbColumn[] };
+export type PdfField = { value: number; line: string; label: string; ambiguous?: boolean };
+export type PdfProposal = { module: string; method: string; currency: string | null; scale: number | null; fields: Record<string, PdfField>; stillMissing: string[]; notes: string[]; confirmationRequired: boolean };
+
+/** Rows typed in the form: one string per column. Empty strings are left out; the server parses and validates every value. */
+export function buildRows(forms: Record<string, string>[]): Record<string, string>[] {
+  return forms.map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, String(v ?? '').trim()]).filter(([, v]) => v !== ''))).filter((r) => Object.keys(r).length > 0);
+}
+
+/** Fast local check before the server check: required columns empty in a row that has any input, and "any of" groups. */
+export function localProblems(spec: SmbModuleSpec, rows: Record<string, string>[]): string[] {
+  const out: string[] = [];
+  if (rows.length === 0) return ['Enter at least one row.'];
+  const required = spec.columns.filter((c) => c.required).map((c) => c.name);
+  rows.forEach((r, i) => {
+    for (const name of required) if (!r[name]) out.push(`Row ${i + 1}: ${name} is required.`);
+    for (const group of spec.anyOf) if (!group.some((g) => r[g])) out.push(`Row ${i + 1}: fill in at least one of ${group.join(', ')}.`);
+  });
+  if (rows.length < spec.minRows) out.push(`This module needs at least ${spec.minRows} rows (you have ${rows.length}).`);
+  return out;
+}
+
+/** PDF proposal -> editable table. Amounts are multiplied by the document's stated scale so the user sees exactly what will be saved. */
+export function pdfToDraft(p: PdfProposal): { values: Record<string, string>; flags: Record<string, { line: string; ambiguous: boolean }>; scale: number; currency: string } {
+  const scale = p.scale && p.scale > 0 ? p.scale : 1;
+  const values: Record<string, string> = {};
+  const flags: Record<string, { line: string; ambiguous: boolean }> = {};
+  for (const [name, f] of Object.entries(p.fields || {})) {
+    values[name] = String(Math.round(f.value * scale * 100) / 100);
+    flags[name] = { line: f.line, ambiguous: Boolean(f.ambiguous) };
+  }
+  return { values, flags, scale, currency: p.currency || '' };
+}
+
+/** The single risk row sent after the user confirmed. Period and currency come from the user, never from guesses. */
+export function confirmedPdfRow(values: Record<string, string>, period: string, currency: string): Record<string, string> {
+  return { ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== '')), period: period.trim(), currency: currency.trim().toUpperCase() };
+}
+export function pdfCanSave(row: Record<string, string>, required: string[], confirmed: boolean): string[] {
+  const out: string[] = [];
+  if (!confirmed) out.push('Tick the box to confirm that you checked the figures.');
+  for (const name of required) if (!row[name]) out.push(`${name} is required.`);
+  return out;
+}
+
+export type Zone = 'safe' | 'grey' | 'distress' | null | undefined;
+export function zoneKey(z: Zone): 'zoneSafe' | 'zoneGrey' | 'zoneDistress' | 'zoneUnknown' {
+  return z === 'safe' ? 'zoneSafe' : z === 'grey' ? 'zoneGrey' : z === 'distress' ? 'zoneDistress' : 'zoneUnknown';
+}
+export function zoneColor(z: Zone): string { return z === 'safe' ? '#16a34a' : z === 'grey' ? '#d97706' : z === 'distress' ? '#dc2626' : '#64748b'; }
+
+/** A ratio value for display: "ratio" and "pct" units as percent, "x" as a multiple, null as an em dash. */
+export function formatMetric(value: number | null | undefined, unit?: string): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (unit === 'ratio') return `${(value * 100).toFixed(1)} %`;
+  if (unit === '%' || unit === 'pct') return `${value.toFixed(1)} %`;
+  if (unit === 'x') return `${value.toFixed(2)}×`;
+  return `${Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 100) / 100)}${unit ? ` ${unit}` : ''}`;
+}
+
+export type Section = { title: string; rows: { label: string; value: string }[] };
+const LABEL_KEYS = ['name', 'product', 'channel', 'stage', 'theme', 'cohort', 'period', 'id', 'item', 'title'];
+function label(k: string) { return k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()); }
+function scalar(v: unknown): string | null {
+  if (v === null || v === undefined) return '—';
+  if (typeof v === 'number') return formatMetric(v, '');
+  if (typeof v === 'string' || typeof v === 'boolean') return String(v);
+  return null;
+}
+/** Any module result other than "risk" -> sections of label/value rows. Lists of objects become one section per item; nested objects are skipped, never guessed. */
+export function toSections(result: Record<string, any>): Section[] {
+  const out: Section[] = [];
+  const top: Section = { title: '', rows: [] };
+  for (const [k, v] of Object.entries(result)) {
+    if (['module', 'available', 'notice', 'source', 'inputRows', 'reason', 'missingColumns'].includes(k)) continue;
+    if (Array.isArray(v)) {
+      v.forEach((item, i) => {
+        if (item && typeof item === 'object') {
+          const title = String(LABEL_KEYS.map((lk) => (item as any)[lk]).find((x) => typeof x === 'string' || typeof x === 'number') ?? `${label(k)} ${i + 1}`);
+          const rows: Section['rows'] = [];
+          for (const [ik, iv] of Object.entries(item)) {
+            if (LABEL_KEYS.includes(ik) && String(iv) === title) continue;
+            if (ik === 'name' && iv && typeof iv === 'object') continue;
+            const s = scalar(iv);
+            if (s !== null) rows.push({ label: label(ik), value: s });
+          }
+          const nameObj = (item as any).name;
+          out.push({ title: nameObj && typeof nameObj === 'object' && nameObj.en ? String(nameObj.en) : title, rows: nameObj && typeof nameObj === 'object' && 'value' in item ? [{ label: 'Value', value: formatMetric((item as any).value, (item as any).unit) }, ...rows.filter((r) => !['Value', 'Unit'].includes(r.label))] : rows });
+        } else {
+          const s = scalar(item);
+          if (s !== null) top.rows.push({ label: `${label(k)} ${i + 1}`, value: s });
+        }
+      });
+    } else {
+      const s = scalar(v);
+      if (s !== null) top.rows.push({ label: label(k), value: s });
+    }
+  }
+  return top.rows.length ? [top, ...out] : out;
+}
+
+export function errorText(status: number, body: any): 'notEnabled' | 'notSignedIn' | 'storeNotReady' | 'serverError' | { detail: string } {
+  if (status === 404) return 'notEnabled';
+  if (status === 401 || status === 403) return 'notSignedIn';
+  if (status === 503) return 'storeNotReady';
+  if (status === 422 && body && typeof body.detail === 'string') return { detail: body.detail };
+  return 'serverError';
+}
+
+export type Provider = { provider: string; status: string; auth: string; read: unknown; createDraft: unknown; post: unknown; live: unknown; note?: string };
+const NORDIC = ['tripletex', 'fiken', 'fortnox', 'e-conomic'];
+/** The four Nordic providers first (fixed order), then the rest. Status only: no provider can be connected from the app yet. */
+export function providerRows(providers: Provider[]): { provider: string; auth: string; state: 'built' | 'planned' | 'none'; note: string; nordic: boolean }[] {
+  const state = (p: Provider): 'built' | 'planned' | 'none' => /read-only client written/i.test(p.status) ? 'built' : p.read === 'planned' || /planned/i.test(String(p.read)) ? 'planned' : 'none';
+  const rows = providers.filter((p) => p.provider !== 'sandbox').map((p) => ({ provider: p.provider, auth: p.auth, state: state(p), note: p.note || '', nordic: NORDIC.includes(p.provider) }));
+  return [...NORDIC.map((n) => rows.find((r) => r.provider === n)).filter(Boolean) as typeof rows, ...rows.filter((r) => !r.nordic)];
+}
