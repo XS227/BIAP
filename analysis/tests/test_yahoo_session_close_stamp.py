@@ -42,6 +42,7 @@ def test_completed_bar_is_stamped_at_the_session_close(monkeypatch):
 
 
 def test_open_session_keeps_last_trade_time(monkeypatch):
+    monkeypatch.setattr("global_markets.yahoo_chart.time.time", lambda: OPEN_BAR + 3600)  # the session is still running
     out = _enrich(monkeypatch, _payload(partial=True))
     assert datetime.fromisoformat(out.price_observed_at) == datetime.fromtimestamp(OPEN_BAR + 3600, tz=timezone.utc)
     assert out.raw_provider_fields["price_time_basis"] == "last_trade_time_session_open"

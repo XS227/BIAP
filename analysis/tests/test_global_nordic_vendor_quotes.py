@@ -75,3 +75,16 @@ def test_vendor_close_replaces_only_an_older_cached_price(monkeypatch, tmp_path,
     cache = {"fetchedAt": now.isoformat(), "provider": "yahoo-public-chart-global",
              "market": {"price": 77.0, "currency": "SEK", "price_observed_at": (now - timedelta(days=cached_days)).isoformat()}}
     assert PersistentMarketProvider(None, data_dir=str(tmp_path))._decode(seed, cache, fallback=True).price == expected
+
+
+@pytest.mark.parametrize("minutes_after_close,expected", [(5, 90.0), (30, 100.0)])
+def test_close_stamped_a_minute_early_is_kept_once_the_session_is_over(monkeypatch, minutes_after_close, expected):
+    payload = _payload("EUR", days_ago=0)
+    result = payload["chart"]["result"][0]
+    start = result["timestamp"][-1]
+    end = start + 30600
+    result["meta"].update(regularMarketTime=end - 60, currentTradingPeriod={"regular": {"start": start, "end": end}})
+    monkeypatch.setattr("global_markets.yahoo_chart.time.time", lambda: end + minutes_after_close * 60)
+    _blocked(monkeypatch, payload)
+    quotes, _, _ = NasdaqNordicOfficialClient().batch_quotes([_company(*MARKETS[2][:4])], "FI", get_exchange("FI", "NASDAQ_HELSINKI"))
+    assert quotes[0]["price"] == expected
