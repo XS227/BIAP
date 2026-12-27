@@ -108,6 +108,29 @@ def validate_payload(payload: object, previous_rows: int = 0) -> list[str]:
     return problems
 
 
+_SESSION_MIC = {("DE", "XETRA"): "XETR", ("DE", "FRANKFURT"): "XFRA"}
+
+
+def no_newer_session(country: str, exchange: str, cached_at: object, now: Optional[datetime] = None) -> bool:
+    """True when the cached benchmark was refreshed after the close (plus publication lag) of the last completed session, so the venue cannot have published
+    anything newer: a failed download then changes nothing and is not an outage (weekends, holidays). Unknown venue or cache time -> False (treated as a failure)."""
+    from .session_calendar import _VENUES, last_completed_session
+
+    mic = _SESSION_MIC.get((country.upper(), exchange.upper()))
+    when = _parse_ts(cached_at)
+    cal = _VENUES.get(mic or "")
+    if not mic or when is None or cal is None:
+        return False
+    day = last_completed_session(mic, now)
+    if day is None:
+        return False
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    available = datetime.combine(day, cal.close, tzinfo=ZoneInfo(cal.tz)) + timedelta(minutes=cal.publish_lag_min)
+    return when >= available
+
+
 def refresh_benchmark(
     country: str,
     exchange: str,
@@ -137,6 +160,10 @@ def refresh_benchmark(
         result["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
         return result
     problems = validate_payload(payload, prev_rows)
+    if problems and prev_rows and no_newer_session(country, exchange, (previous or {}).get("cachedAt"), now):
+        result.update(status="UNCHANGED", problems=problems, replaced=False,
+                      reason="no completed trading session since the cached refresh; the previous benchmark is current")
+        return result
     if problems:
         readiness = payload.get("dataReadiness") if isinstance(payload, dict) else None
         result.update(status="REJECTED", problems=problems,
@@ -543,7 +570,7 @@ def main(argv: list[str]) -> int:
         outcome = {"country": country.upper(), "exchange": exchange.upper(), "status": "LOCKED", "replaced": False}
     log.info("refresh %s status=%s replaced=%s", exchange.upper(), outcome["status"], outcome["replaced"])
     print("BIAP_BENCHMARK_REFRESH=" + json.dumps(outcome, sort_keys=True))
-    return 0 if outcome["status"] == "OK" else 1
+    return 0 if outcome["status"] in ("OK", "UNCHANGED") else 1
 
 
 if __name__ == "__main__":

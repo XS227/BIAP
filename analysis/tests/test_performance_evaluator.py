@@ -1,3 +1,4 @@
+import pytest
 from datetime import date, datetime, timezone
 
 from performance_evaluator import (
@@ -205,3 +206,56 @@ def test_same_code_history_fetched_once_for_multiple_pending_rows(tmp_path):
 
     evaluate_pending(store, history_fetcher=fetch)
     assert calls == ["123"]
+
+
+def test_failed_instrument_is_requested_once_and_an_unreachable_upstream_stops_the_run(tmp_path):
+    from performance_evaluator import evaluate_pending as ev
+    store = PerformanceStore(str(tmp_path / "perf.sqlite3"))
+    when = datetime(2026, 1, 1, 9, tzinfo=timezone.utc)
+    for code in ("1", "2", "3", "4", "5"):
+        for day in range(3):                                       # several pending rows per instrument (the 374-identical-requests case)
+            _record(store, datetime(2026, 1, 1 + day, 9, tzinfo=timezone.utc), code=code, symbol="s" + code)
+    calls = []
+
+    def down(code):
+        calls.append(code)
+        raise TimeoutError("upstream down")
+
+    summary = ev(store, history_fetcher=down)
+    assert calls == ["1", "2", "3"]                                # one request per instrument, then the breaker opens
+    assert summary["failedCodes"] == 3 and summary["upstreamUnavailable"] is True
+    pending = len(store.pending_observations())
+    assert pending >= 10 and summary["errors"] == pending                               # nothing guessed, everything stays pending
+
+
+def test_backoff_retries_transient_errors_a_bounded_number_of_times():
+    from performance_evaluator import _with_backoff
+    import urllib.error
+    waits, tries = [], []
+
+    def flaky():
+        tries.append(1)
+        if len(tries) < 3:
+            raise urllib.error.URLError("down")
+        return "ok"
+
+    assert _with_backoff(flaky, delays=(1.0, 2.0), sleeper=waits.append) == "ok" and len(waits) == 2
+    tries.clear()
+
+    def dead():
+        tries.append(1)
+        raise TimeoutError("x")
+
+    with pytest.raises(TimeoutError):
+        _with_backoff(dead, delays=(1.0, 2.0), sleeper=lambda s: None)
+    assert len(tries) == 3
+    with pytest.raises(ValueError):                                 # a non-network error is not retried
+        _with_backoff(lambda: (_ for _ in ()).throw(ValueError("bad")), sleeper=lambda s: None)
+
+
+def test_main_exit_code_3_when_the_upstream_is_unreachable(tmp_path, monkeypatch):
+    import performance_evaluator as pe
+    monkeypatch.setattr(pe, "evaluate_pending", lambda *a, **k: {"errors": 4, "upstreamUnavailable": True})
+    monkeypatch.setattr(pe, "PerformanceStore", lambda *a, **k: object())
+    monkeypatch.setattr("sys.argv", ["pe"])
+    assert pe.main() == 3
