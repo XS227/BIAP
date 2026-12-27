@@ -1,7 +1,7 @@
-"""Stage-one GB quotes from Yahoo Finance daily closes when the LSE API is unreachable.
+"""Stage-one GB and Nordic quotes from Yahoo Finance daily closes when the exchange API is unreachable.
 
 Only the price source is replaced. The universe stays the stored official LSE
-snapshot and filings stay official. Every quote and the market-source label say
+snapshot (LSE, or Nasdaq Nordic since 2026-12) and filings stay official. Every quote and the market-source label say
 ``vendor: Yahoo Finance`` so the lower-trust price is never shown as official.
 ``quoteDate`` is the date of the last completed daily bar, so the 7-day price
 freshness gate accepts a recent vendor close and rejects an old one. Nothing is
@@ -93,6 +93,7 @@ def yahoo_batch_quotes(
     reason: str,
     provider: YahooChartMarketProvider | None = None,
     deadline_s: float | None = None,
+    official_source: str = "LSE",
 ) -> tuple[list[dict], list[str], str]:
     provider = provider or _default_provider()
     deadline_s = float(os.environ.get("BIAP_GB_VENDOR_DEADLINE_S", "540")) if deadline_s is None else deadline_s
@@ -114,10 +115,10 @@ def yahoo_batch_quotes(
     # enough of the universe was priced. They are reported in the source label instead.
     errors: list[str] = []
     if not quotes:
-        errors.append(f"{VENDOR_LABEL} returned no usable GB closes ({first_error or 'no instruments'})")
+        errors.append(f"{VENDOR_LABEL} returned no usable {'GB' if spec.code == 'LSE' else spec.code} closes ({first_error or 'no instruments'})")
     dates = sorted({q["quoteDate"] for q in quotes})
     gaps = (f"; {failed} symbols failed, {skipped} not tried before the {deadline_s:.0f}s deadline"
             + (f" (first: {first_error})" if first_error else "")) if failed or skipped else ""
-    label = (f"{VENDOR_LABEL} daily closes ({dates[-1] if dates else 'n/a'}); LSE official price source "
+    label = (f"{VENDOR_LABEL} daily closes ({dates[-1] if dates else 'n/a'}); {official_source} official price source "
              f"unavailable: {reason[:120]}{gaps}")
     return quotes, errors, label
