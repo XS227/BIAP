@@ -262,6 +262,21 @@ export const HELP_GUIDES: Record<string, HelpGuide> = {
       I('Orders / Execution', 'The paper-first execution area.', 'Live trading is off.'),
     ],
   },
+  '/accounting': {
+    title: 'Accounting & ERP agent', advice: false,
+    does: 'Reads an invoice (EHF/Peppol XML, PDF, image, QR code or barcode), checks it and proposes a journal entry. You approve it before it is saved in BIAP\'s own ledger. Phase 1: nothing is posted, paid or sent to an accounting system.',
+    sources: ['The documents you upload or scan (processed in memory; only extracted data is kept)', 'Your chart of accounts and VAT codes'],
+    items: [
+      I('Upload invoice', 'Pick a PDF, an image or an EHF/Peppol XML file.', 'XML is read first and is the most reliable.'),
+      I('Scan QR code / barcode', 'Reads the code with the camera.', 'The code text is compared with the invoice; differences are flagged.'),
+      I('Sources disagree', 'Two sources of the same invoice show different values.', 'The structured value is used; check the invoice.'),
+      I('Validation', 'Totals, VAT, duplicates, supplier identity and period checks.', 'Errors block the entry; warnings need your attention.'),
+      I('Proposed journal entry', 'Debit and credit lines with the reason for each line.', 'It stays a draft until you approve it.'),
+      I('Approve and save in BIAP ledger', 'Saves the approved entry in BIAP only.', 'Nothing is sent to an accounting system by this step.'),
+      I('Accounting advisor', 'Answers accounting questions about your own documents and entries.', 'It cites the rule it used and says when it is unsure. Not professional advice.'),
+      I('Audit trail', 'Every action with time and user.', 'The hash chain shows if a record was changed.'),
+    ],
+  },
   '/ai-analysis': {
     title: 'AI company analysis', advice: true,
     does: 'A written summary of a company\'s strengths, weaknesses, risks and missing data, based on BIAP\'s stored results. It is currently hidden until the server supports it.',
