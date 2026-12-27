@@ -1,0 +1,5 @@
+stage_order,stage,users
+1,Website visit,1000
+2,Booking started,320
+3,Booking paid,190
+4,Repeat booking,70
