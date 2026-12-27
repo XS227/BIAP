@@ -35,6 +35,6 @@ def test_gate_group_uses_cascade_order_not_engine_order():
 
 
 def test_scope_lists_the_ten_countries_and_germany_is_one_market():
-    assert {m.split(":")[0] for m in im.INVESTMENT_MODE_MARKETS} == {"US", "GB", "IT", "SE", "NO", "DE", "FR", "NL", "FI", "ES"}
+    assert {m.split(":")[0] for m in im.PAPER_SCOPE_20261019} == {"US", "GB", "IT", "SE", "NO", "DE", "FR", "NL", "FI", "ES"}
     assert im.in_scope("DE:FRANKFURT", True) and not im.in_scope("CA:TSX", True) and im.in_scope("CA:TSX", False)
     assert C.market_of("DE:XETRA") == C.market_of("DE:FRANKFURT") == "DE"

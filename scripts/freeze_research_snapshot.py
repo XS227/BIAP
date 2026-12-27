@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Freeze the research-paper snapshot: read-only, WAL-consolidated copies of the in-scope ledgers + sha256 manifest.
 
-Only the exchanges in ``INVESTMENT_MODE_MARKETS`` are copied. Source ledgers are never opened: each is copied
+Only the exchanges in ``PAPER_SCOPE_20261019`` (the registered paper scope) are copied. Source ledgers are never opened: each is copied
 (db + -wal + -shm) into ``--tmp-dir`` first, the COPY is checkpointed into one plain sqlite file, and that file is
 placed in the snapshot with mode 0444. All paper analyses must read ONLY from the snapshot.
 
@@ -65,10 +65,10 @@ def main(argv=None) -> int:
     snap, tmp, ledgers = Path(args.snapshot).expanduser(), Path(args.tmp_dir).expanduser(), Path(args.ledger_dir)
     (snap / "ledgers").mkdir(parents=True, exist_ok=True)
     (snap / "reference").mkdir(parents=True, exist_ok=True)
-    manifest = {"frozen_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "scope": list(im.INVESTMENT_MODE_MARKETS),
+    manifest = {"frozen_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "scope": list(im.PAPER_SCOPE_20261019),
                 "note": "read-only copies; ledgers WAL-consolidated (journal_mode=DELETE); source sha256 = the live main file at copy time",
                 "files": {}}
-    for ex in im.INVESTMENT_MODE_MARKETS:
+    for ex in im.PAPER_SCOPE_20261019:
         cc, name = ex.split(":", 1)
         src = ledgers / f"{cc}__{name}.sqlite3"
         dst = snap / "ledgers" / src.name

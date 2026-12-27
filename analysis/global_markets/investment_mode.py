@@ -53,10 +53,14 @@ SOFT_DOWNGRADE_FLAGS_DEFAULT = (
 # paper. Every other exchange is HIDDEN, not deleted: its adapters, ledgers and data stay untouched. One switch
 # re-enables them: ``BIAP_INVESTMENT_SCOPE=all`` (or ``InvestmentConfig(restrict_to_markets=False)``).
 # DE:XETRA and DE:FRANKFURT are one market (``MARKET_GROUPS``): ranked together, deduped by ISIN.
-INVESTMENT_MODE_MARKETS = (
+# The registered paper scope (12 exchanges, 10 countries) is kept as its own constant: research scripts that rebuild
+# or export the frozen paper use it, so adding a market to the live scope never changes the registered study.
+PAPER_SCOPE_20261019 = (
     "US:NASDAQ", "US:NYSE", "GB:LSE", "IT:EURONEXT_MILAN", "SE:NASDAQ_STOCKHOLM", "NO:EURONEXT_OSLO",
     "DE:XETRA", "DE:FRANKFURT", "FR:EURONEXT_PARIS", "NL:EURONEXT_AMSTERDAM", "FI:NASDAQ_HELSINKI", "ES:BME_MADRID",
 )
+# Live scope = the paper scope plus Denmark (added 2026-12-28; no market removed). DK is not part of the paper.
+INVESTMENT_MODE_MARKETS = PAPER_SCOPE_20261019 + ("DK:NASDAQ_COPENHAGEN",)
 SCOPE_ENV = "BIAP_INVESTMENT_SCOPE"          # "restricted" (default) | "all"
 
 

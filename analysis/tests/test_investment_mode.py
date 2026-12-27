@@ -528,10 +528,27 @@ def test_scope_switch_re_enables_hidden_markets(monkeypatch):
     assert len(decide_market(ladder(20, exchange="JP:TSE"), InvestmentConfig(restrict_to_markets=False))) == 20
 
 
-def test_scope_lists_the_ten_countries():
-    countries = {m.split(":")[0] for m in im.INVESTMENT_MODE_MARKETS}
+def test_paper_scope_is_frozen_and_live_scope_adds_only_denmark():
+    paper = {"US:NASDAQ", "US:NYSE", "GB:LSE", "IT:EURONEXT_MILAN", "SE:NASDAQ_STOCKHOLM", "NO:EURONEXT_OSLO",
+             "DE:XETRA", "DE:FRANKFURT", "FR:EURONEXT_PARIS", "NL:EURONEXT_AMSTERDAM", "FI:NASDAQ_HELSINKI", "ES:BME_MADRID"}
+    assert set(im.PAPER_SCOPE_20261019) == paper and len(im.PAPER_SCOPE_20261019) == 12
+    assert set(im.INVESTMENT_MODE_MARKETS) == paper | {"DK:NASDAQ_COPENHAGEN"}      # nothing removed, only DK added
+    countries = {m.split(":")[0] for m in im.PAPER_SCOPE_20261019}
     assert countries == {"US", "GB", "IT", "SE", "NO", "DE", "FR", "NL", "FI", "ES"}
     assert im.in_scope("DE:XETRA", True) and im.in_scope("DE:FRANKFURT", True) and not im.in_scope("CH:SIX", True)
+
+
+def test_denmark_takes_part_by_default_and_is_ranked_as_its_own_market(monkeypatch):
+    monkeypatch.delenv(im.SCOPE_ENV, raising=False)
+    assert im.in_scope("DK:NASDAQ_COPENHAGEN", True) and im.market_of("DK:NASDAQ_COPENHAGEN") == "DK:NASDAQ_COPENHAGEN"
+    d = decide_market(ladder(20, exchange="DK:NASDAQ_COPENHAGEN") + ladder(20, exchange="CH:SIX"))
+    assert len(d) == 20 and all(k in d for k in (c.key for c in ladder(20)))
+
+
+def test_research_freeze_script_uses_the_paper_scope_not_the_live_scope():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / "scripts" / "freeze_research_snapshot.py").read_text()
+    assert "PAPER_SCOPE_20261019" in src and "im.INVESTMENT_MODE_MARKETS" not in src
 
 
 # ------------------------------------------------------------------ statement coverage is a flag, not a block

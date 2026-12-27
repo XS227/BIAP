@@ -54,3 +54,34 @@ Not run manually, deliberately: DE:XETRA (no trading session today, the result w
 5. Do you want the mobile screens (manual form, file upload, PDF review step) next?
 6. Deploy of the step-6 fixes: when, and who restarts the units (I did not).
 7. The 2026-12-21 DE benchmark failure on a trading day remains unexplained.
+
+---
+# Update 2026-12-27 (late): US price source and Denmark
+
+Nothing merged, deployed or restarted; no timer touched. The registered returns script (`research/paper_portfolio_returns.py`), the frozen snapshot and the tags were not changed.
+
+## A. US price refresh: facts (read-only)
+* Last successful US refresh found: **2026-12-16** (`scan-cache/US/NASDAQ.json` 21:50 UTC, `NYSE.json` 22:13 UTC, source "Nasdaq official full Stock Screener (2026-12-16)"). The journal only reaches back to 2026-12-20 and the status files keep just the last run, so 17 to 20 Dec cannot be told apart; the first logged failure is 21 Dec. Daily snapshots still carry `priceDate` 2026-12-16 for US on 26 Dec.
+* One plain request to the screener endpoint on 2026-12-27 22:17 UTC: **no HTTP status, timeout after 60 s, 0 bytes** (same as the nightly runs). Nothing was done to get around the block.
+* The paper-portfolio evaluation does not use this source: entry and exit closes, dividends and benchmarks come from Yahoo. Only BIAP's own stored US prices (ledger, daily snapshot) are stale. The registered plan has horizons 1m (20 Nov), 3m (20 Jan 2027), 6m (20 Apr 2027); no 31 Dec evaluation is registered.
+
+## B. Alternatives for US prices (written only; nothing implemented; terms come from third-party summaries and must be checked on each provider's official page)
+| Option | What it is | Cost / limits (as reported) | Licence point to check |
+|---|---|---|---|
+| Keep Nasdaq screener, fix the route | Same source as now (free, official screener for all NASDAQ/NYSE rows) | Free; needs the block lifted (contact Nasdaq/hosting, other egress) | Public web API with no stated licence; unattended use may be what is being blocked |
+| Twelve Data | Already used by BIAP as the DE benchmark fallback | Free tier about 800 requests/day (a full US universe of ~6,000 symbols does not fit; needs a paid plan) | Free tier reported non-commercial |
+| Financial Modeling Prep | EOD and bulk prices | Free about 250 calls/day, paid from about 22 USD/month | Free tier reported non-commercial |
+| Alpha Vantage | EOD per symbol | Free about 25 requests/day, far too few for the universe | Free tier reported non-commercial |
+| Polygon.io (renamed Massive in Oct 2025) | Grouped daily bars for the whole market in one call | Plans differ between sources; free tier unclear | Commercial terms quoted separately |
+| Tiingo EOD | 100,000+ US equities and ETFs, split/dividend adjusted | Commercial plan needed (price not found) | Official docs: Basic/Power internal and personal use only; Commercial = internal commercial use; no redistribution |
+| Stooq bulk files | Daily CSV bundles, no key | Free, daily hit quota | Terms not found; reuse rights unclear |
+| Nasdaq Data Link / Nasdaq Basic | Consolidated end-of-day products | By quote from Nasdaq sales | Licensed; the cleanest option for a product |
+| Yahoo chart endpoint | Already used by the research scripts only | Free, unofficial | Not a licensed feed; fine for research, not for the product |
+
+Recommendation (not done): for the product, a paid/licensed end-of-day feed that returns the whole market in one call (Polygon/Massive grouped daily, FMP bulk, or Nasdaq) is the only design that fits the rate limits and the licence. First ask Nasdaq/hosting whether the block is deliberate. Whatever is chosen, the stage-1 provider interface already exists, so this is one new provider class plus a flag, to be decided by you.
+
+## C. Denmark in the investment scope (done)
+* `INVESTMENT_MODE_MARKETS` now has 13 entries: the 12 old ones, unchanged, plus `DK:NASDAQ_COPENHAGEN`. **Nothing was removed.** The "12" is not enforced by any code; it was only a count in comments, docs and one test, so nothing blocked this.
+* The registered paper scope is kept as a separate constant `PAPER_SCOPE_20261019` (the old 12). `scripts/freeze_research_snapshot.py` now reads it, so rebuilding the frozen paper can never pick up Denmark by accident. The daily-snapshot cron uses a pinned runner clone and is unaffected until that clone is updated. `scripts/paper_portfolio.py` has its own country list (10) and is unchanged.
+* Effect once deployed: Denmark takes part in investment-mode decisions as its own market (no peer pooling with other markets); it was already price-refreshed and has a cache. Its decisions appear only after the next scan. Mobile and docs that say "12 markets" (for example `docs/PHASE1_REPORT.md`, a dated report) were left as they are.
+* Tests: new tests for the frozen paper scope, Denmark in scope by default and ranked alone, and the freeze script using the paper scope; `test_research_scripts` now checks the paper scope. Full suite after the change: 2763 passed, 18 skipped, 0 failed.
