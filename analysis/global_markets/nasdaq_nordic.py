@@ -163,7 +163,17 @@ class NasdaqNordicOfficialClient:
         *,
         now: Optional[datetime] = None,
     ) -> tuple[list[dict], list[str], str]:
-        rows, _ = self.eligible_rows(country=country, exchange=spec.code)
+        try:
+            rows, _ = self.eligible_rows(country=country, exchange=spec.code)
+        except GlobalProviderError as exc:
+            if not self.supported(country, spec.code):
+                raise
+            # Nasdaq refuses this host (since 2026-12-17). Same rule as GB: only the price source changes, it is labelled
+            # as a vendor price, and the universe and filings stay official.
+            from .lse_vendor_quotes import yahoo_batch_quotes
+            from .regional_yahoo_chart import RegionalYahooChartMarketProvider
+            return yahoo_batch_quotes(instruments, spec, reason=str(exc), provider=RegionalYahooChartMarketProvider(),
+                                      official_source="Nasdaq Nordic")
         session = None
         if (country.upper(), spec.code.upper()) in _session_date_markets() and has_calendar(spec.mic):
             session = last_completed_session(spec.mic, now)

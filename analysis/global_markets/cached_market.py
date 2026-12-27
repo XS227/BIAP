@@ -52,6 +52,13 @@ def _parse_iso(value: object) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+# Exchanges whose stage-one price may come from Yahoo daily closes while the official API refuses this host.
+_VERIFIED_VENDOR_CLOSES = {("GB", "LSE", "yahoo-public-chart")} | {
+    (country, exchange, "yahoo-public-chart-global")
+    for country, exchange in (("SE", "NASDAQ_STOCKHOLM"), ("DK", "NASDAQ_COPENHAGEN"), ("FI", "NASDAQ_HELSINKI"), ("IS", "NASDAQ_ICELAND"))
+}
+
+
 class PersistentMarketProvider(MarketDataProvider):
     """Wrap a verified market provider with per-instrument disk snapshots.
 
@@ -174,15 +181,14 @@ class PersistentMarketProvider(MarketDataProvider):
         # price: a stored snapshot (even one still inside the freshness window) must not roll the price back.
         # The session quote is stamped at midnight UTC, so compare calendar dates, not instants: a same-day
         # intraday cache timestamp (e.g. 07:00Z) is not newer than that day's completed-session quote.
-        # A venue-completed session date OR a verified GB vendor close can be newer than a cached
+        # A venue-completed session date OR a verified GB/Nordic vendor close can be newer than a cached
         # market snapshot. Undated Nordic screener rows and arbitrary vendor quotes are not eligible:
         # neither a page fetch time nor a guessed trading session establishes a fresh transaction.
         basis = seed.raw_provider_fields.get("stage_one_quote_date_basis")
-        verified_gb_vendor_close = (
+        verified_vendor_close = (
             basis == "verified_completed_bar"
-            and seed.country.upper() == "GB"
-            and seed.exchange.upper() == "LSE"
-            and seed.raw_provider_fields.get("stage_one_market_provider") == "yahoo-public-chart"
+            and (seed.country.upper(), seed.exchange.upper(), seed.raw_provider_fields.get("stage_one_market_provider"))
+            in _VERIFIED_VENDOR_CLOSES
         )
         # When the upstream refresh FAILED (vendor outage, rate-limit budget), the stored snapshot is only a fallback: an
         # official exchange-wide stage-one quote fetched in this scan must not be rolled back to a snapshot that can be
@@ -192,7 +198,7 @@ class PersistentMarketProvider(MarketDataProvider):
         official_stage_one_quote = fallback and any(
             source.source_type == "official_exchange_market_quote" for source in seed.sources)
         kept_stage_one_price = False
-        if ((basis in ("last_completed_session", "trading_calendar_session") or verified_gb_vendor_close or official_stage_one_quote)
+        if ((basis in ("last_completed_session", "trading_calendar_session") or verified_vendor_close or official_stage_one_quote)
                 and seed.price and seed.price > 0 and seed.price_observed_at):
             seed_at, cached_at = _parse_iso(seed.price_observed_at), _parse_iso(updates.get("price_observed_at"))
             if seed_at is not None and (cached_at is None or seed_at.date() >= cached_at.date()):

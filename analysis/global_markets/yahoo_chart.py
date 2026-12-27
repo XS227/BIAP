@@ -20,6 +20,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 import math
 import statistics
+import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any, Optional
 from urllib.parse import quote
@@ -34,6 +35,8 @@ from .session_calendar import flag_enabled
 from .providers import GlobalProviderError, MarketDataProvider, append_source
 
 DEFAULT_BASE_URL = "https://query1.finance.yahoo.com/v8/finance/chart"
+
+SESSION_SETTLE_S = 20 * 60          # public quotes are delayed by up to 15 minutes
 
 _SUFFIX = {
     "US": "",
@@ -118,6 +121,10 @@ class YahooChartMarketProvider(MarketDataProvider):
             now = int(meta.get("regularMarketTime") or 0)
             bar = int(bar_timestamp)
         except (KeyError, TypeError, ValueError):
+            return False
+        # The last trade is often stamped a minute BEFORE the nominal close (Nordic: 16:29 against 16:30), which would leave
+        # the session "open" for days and drop its close. Once the wall clock is past the close plus the feed delay it is over.
+        if time.time() >= end + SESSION_SETTLE_S:
             return False
         return start <= bar < end and start <= now < end
 

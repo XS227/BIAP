@@ -172,6 +172,7 @@ def test_exact_aapl_search_uses_stocks_lookup_before_symbol_search(monkeypatch):
 
 
 def test_open_session_bar_is_excluded_from_volume_statistics(monkeypatch):
+    monkeypatch.setattr("global_markets.yahoo_chart.time.time", lambda: 1789660800 + 3600)  # the session is still running
     payload = _payload()
     payload["chart"]["result"][0]["meta"].update({
         "regularMarketTime": 1789660800 + 3600,
