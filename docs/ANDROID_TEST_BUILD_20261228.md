@@ -46,3 +46,15 @@ Alternative without touching nginx: a separate DNS name with its own certificate
 * **I cannot enable it:** adding the route needs a change in the root-owned nginx configuration (and the certificates are root-readable only); I have no root and did not work around that. Ready-to-apply block: `deploy/staging-smb/nginx-smb-test.conf.example` (apply with `nginx -t && systemctl reload nginx`).
 * **After it is applied**, the address to type in *Test server* is `https://<production-domain>/smb-test` (no trailing slash), and the token is read in Termius with `cat ~/biap-smb-staging/secrets/tester.token` (long-press to copy; paste it into the app's token field). A new token: `python deploy/staging-smb/mint_token.py tester`. I will then test the public address end to end.
 * Sample files and expected numbers: `docs/smb/samples/README.md`.
+
+---
+# Enabling HTTPS for /smb-test/ (to be run by you as root; I did not run it)
+```
+sudo -i       # or log in as root
+bash /home/ubuntu/wt-smb-nordic/deploy/staging-smb/enable-https-route.sh
+```
+What it does, in order: checks that the anchor line exists exactly once and that the test API answers on 127.0.0.1:8301; **backs up** `/etc/nginx/sites-enabled/biap-dadashi` to `/root/nginx-backups/biap-dadashi.<UTC time>`; inserts one marked `location ^~ /smb-test/` block (15 lines) in front of the `# BIAP_GLOBAL_API_ROUTE` comment of the TLS server block; runs `nginx -t`; **only if it passes** runs `systemctl reload nginx` (no restart); if it fails it restores the backup and does not reload; then runs the checks:
+* no token → **401** (from nginx), wrong or expired token → **401** (from the API), valid token (read from `~/biap-smb-staging/secrets/tester.token`, never printed) → **200**, and `/global/` of the main site still answers.
+Nothing else in the file changes. The script is repeatable (it detects its own markers). Re-run only the checks: `bash …/enable-https-route.sh check`. **Undo:** `bash …/enable-https-route.sh rollback` (restores the newest backup, `nginx -t`, reload).
+The block holds no token. Not covered: rate limiting (needs a zone in the `http` context); the 7-day token expiry and the API's own 401 are the access control. Address for the app: `https://biap.dadashi.no/smb-test`.
+The main service, research datasets and `main` are not touched by the script; I tested only its insertion step on a copy of the config (one anchor, 15 lines added, inside the TLS server block) and the shell syntax; `nginx -t` itself needs root and was not run.
