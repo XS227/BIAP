@@ -141,3 +141,39 @@ Points I could not verify and you should check on the provider pages before the 
 * **Scripts (in the repo, no secrets):** `deploy/staging-smb/setup.sh`, `start.sh`, `stop.sh` (stops only the pid it wrote), `mint_token.py`.
 * **Checked on it:** spec/datasets 200 with token, 401 without or with a bad token; a risk row saved and calculated (Z″ 4.14, safe zone) for the test user; files under `data/smb` are mode 600 inside a 700 directory.
 * **Copy caveat:** the SQLite ledgers were copied while production could be writing; for tests that is fine, but a copy can lag production.
+
+---
+# Update 2026-12-28 (01:00 UTC): listed-company modules (step 3) and price freshness (step 4)
+
+## Step 3: every module on 25 European companies (test instance)
+Full table: **`docs/STAGING_MODULE_MATRIX_20261228.md`** (module × company, plus the reason behind every "–"). Run on the test instance (this branch's code, copy of the ledgers, no API keys, decision mode `investment`, Risk/Performance/Accuracy agents on).
+* **Companies:** 13 Nordic (NO: Equinor, DNB, Telenor, Mowi; SE: Volvo B, Ericsson B, H&M B; DK: Novo Nordisk B, DSV, Carlsberg B; FI: Nokia, KONE, Neste) and 12 others drawn at random (2 each from DE, FR, GB, IT, NL, ES, seed 20261228).
+* **Modules per company (34 rows):** Fundamental/decision (analyze) and its six agent signals, Risk Agent, Performance Agent, Decision Accuracy, Audit Analysis (the app's own TypeScript), 23 business modules (the app's own TypeScript, run unchanged through a small loader), and per market: Kiasha tiers and scan, plus the Portfolio Agent on all companies. The AI company analysis was **not** run (it calls an external AI service).
+* **Result:** **0 errors and 0 modules that were switched off** in 25 × 34 cells. Where a cell is "–" the module answered with a reason: Risk/Performance "not applicable" for banks and insurers (DNB, Mapfre); partial risk or insufficient performance data for a few small caps; Decision Accuracy has no matured decision cohort yet (one stock, Ericsson B, has one); Audit Analysis marks two of six checks "insufficient data" for most companies (the Beneish check needs two years of inputs that are not stored today, by design); the six private-data business modules (CRM, journey, VOC, behavior, pricing, unit economics) say they need the company's own data. That last gap is exactly what the small-company screens now fill for a user's own company.
+* **No code fix was needed for this step** because nothing failed. One observation to check: `Kiasha scan DE/XETRA` answered `INSUFFICIENT_MARKET_COVERAGE`. In the test instance that is partly an artifact (it has no market cache or API keys), but the production data shows the same state (below).
+* The matrix run is repeatable: `deploy/staging-smb/matrix/run-matrix.mjs` (see `deploy/staging-smb/README.md`).
+
+## Step 4: manual price refresh of the European markets (once, rate-limited) and freshness
+Method: the deployed, unchanged market driver (the same call the timer makes), one market at a time, 60 s apart, deadline 250 s (GB 420 s), no timer or service touched, no key read. SE, DK and FI were refreshed earlier tonight (21:36–21:46 UTC); the other eight between 00:18 and 00:57 UTC. US is untouched, as instructed.
+
+| Market | Refreshed (UTC) | Last session priced | Coverage | Scan result | Note |
+|---|---|---|---|---|---|
+| NO:EURONEXT_OSLO | 28 Dec 00:21 | 23 Dec (Euronext EOD) | 99.3 % | NO_RECOMMENDATION | stored price date is the sync date (25 Dec) because Euronext live data carries no session date: flagged `priceDateIsSyncTime` |
+| SE:NASDAQ_STOCKHOLM | 27 Dec 21:40 | 23 Dec | 100 % | COMPLETE_SCAN, 2 recs | prices come from the Yahoo daily-close vendor with the Nasdaq Nordic official list |
+| DK:NASDAQ_COPENHAGEN | 27 Dec 21:43 | 23 Dec | 100 % | COMPLETE_SCAN, 1 rec | as SE |
+| FI:NASDAQ_HELSINKI | 27 Dec 21:46 | 23 Dec | 99.3 % | NO_RECOMMENDATION | as SE |
+| DE:XETRA | 28 Dec 00:43 | **none new** | **0 %** | INSUFFICIENT_MARKET_COVERAGE | Deutsche Börse's delayed file service has no daily file; the licensed fallback returned nothing (same cause as the DE benchmark rejection) |
+| DE:FRANKFURT | 28 Dec 00:47 | **none new** | **0 %** | INSUFFICIENT_MARKET_COVERAGE | as XETRA |
+| FR:EURONEXT_PARIS | 28 Dec 00:25 | 23 Dec | 99.3 % | NO_RECOMMENDATION | sync-date label, as NO |
+| NL:EURONEXT_AMSTERDAM | 28 Dec 00:30 | 23 Dec | 96.0 % | NO_RECOMMENDATION | sync-date label |
+| IT:EURONEXT_MILAN | 28 Dec 00:34 | 23 Dec | 100 % | NO_RECOMMENDATION | sync-date label |
+| ES:BME_MADRID | 28 Dec 00:38 | 23 Dec (BME bulletin) | 93.8 % | NO_RECOMMENDATION | |
+| GB:LSE | 28 Dec 00:57 | 24 Dec | 97.7 % | COMPLETE_SCAN, 10 recs | |
+| US:NASDAQ / US:NYSE | not run | 16 Dec | 99.5 % / 99.1 % | COMPLETE_SCAN | unchanged on purpose |
+
+* **Why nothing is newer than 23/24 Dec:** 24–27 Dec had no regular session (Christmas, weekend). Today, Monday 28 Dec, is the next session day: the EU timer at 17:00 UTC and the DE benchmark timer at 06:28 UTC should bring fresh data. I did not trigger anything more.
+* **Two honest caveats:** (1) Each run took its deadline and the deep analysis queue is not finished for every market (the driver reports `DEADLINE`; for example Oslo 84 analysed, 56 left; Paris 34 analysed, 256 left): the price stage completed, the fundamentals queue continues with the next timer runs. (2) **My manual DE runs wrote a scan with 0 % market coverage into the production scan cache** (`INSUFFICIENT_MARKET_COVERAGE`, the same state the timer's own run of 25 Dec produced: `cov=0.0 eligible=False`). The previous eligible scan of 23 Dec is kept next to it as `XETRA.json.prev`; I did not touch it. If you want the DE screens to show the last good scan before the Monday timer runs, that is a one-line restore which you should decide. The deployed driver offers no way to skip writing an ineligible scan.
+* **Observation worth a fix later (not done, it changes production behaviour):** Euronext markets (NO, FR, NL, IT) store the sync date as the price date on days without a session. The label `priceDateIsSyncTime` exists, but a user can read "25 Dec" for a price that is from 23 Dec.
+
+## How to test this step
+Read the matrix: `docs/STAGING_MODULE_MATRIX_20261228.md`. Rerun: `deploy/staging-smb/README.md`. Check freshness yourself: `ls -l /var/lib/biap-global/scan-cache/<CC>/` and the `cachedAt` and `dataReadiness.marketSource` fields inside each file.
