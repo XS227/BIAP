@@ -140,3 +140,20 @@ export function cleanBase(raw: string): string | null {
   return /^https?:\/\/[A-Za-z0-9.-]+(:\d{2,5})?(\/[A-Za-z0-9._~\-\/]*)?$/.test(v) ? v : null;
 }
 
+
+
+/** Test-server probe: turns one raw answer into an accurate, plain-English line. `jsonDetail` is the "detail" of a JSON body, if any. */
+export function describeProbe(url: string, status: number, isJson: boolean, jsonDetail?: string, finalUrl?: string): string {
+  const where = `${url} -> HTTP ${status}${finalUrl && finalUrl !== url ? ` (redirected to ${finalUrl})` : ''}`;
+  if (status === 200 && isJson) return `Connected. ${where}`;
+  if (status === 200) return `The address answered, but not with the BIAP API (the reply is not JSON). ${where}`;
+  if (status === 401 || status === 403) return `The server was reached, but it did not accept the token (wrong, expired or cut off when pasted). ${where}`;
+  if (status === 404 && isJson) return `The BIAP API was reached, but the small-business modules are switched off there. ${where}`;
+  if (status === 404) return `The address does not lead to the test API (a web page answered, not the API). Check the address ends with /smb-test. ${where}`;
+  if (status === 413 || status === 429) return `The server refused the request (too large or too many). ${where}`;
+  if (status >= 500) return `The server was reached but failed (${status}). ${where}`;
+  return `Unexpected answer. ${where}`;
+}
+export function describeNetworkFailure(url: string, message: string): string {
+  return `Could not reach ${url} (${message || 'no answer'}). Check the address, the phone's internet and that the address starts with https://.`;
+}

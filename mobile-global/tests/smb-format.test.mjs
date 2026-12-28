@@ -95,3 +95,14 @@ test('404 from the API (modules off) differs from a 404 page that never reached 
   assert.equal(F.errorText(404, {}), 'routeMissing');
   assert.ok(I.smbText('en', 'routeMissing').includes('address'));
 });
+
+test('probe wording is accurate for every kind of answer', () => {
+  const u = 'https://x.test/smb-test/global/smb/spec';
+  assert.match(F.describeProbe(u, 200, true), /^Connected/);
+  assert.match(F.describeProbe(u, 200, false), /not with the BIAP API/);
+  assert.match(F.describeProbe(u, 401, true), /did not accept the token/);
+  assert.match(F.describeProbe(u, 404, true, 'Not Found'), /switched off/);
+  assert.match(F.describeProbe(u, 404, false), /does not lead to the test API/);
+  assert.match(F.describeProbe(u, 404, false, undefined, 'https://x.test/global/smb/spec'), /redirected to https:\/\/x.test\/global/);
+  assert.match(F.describeNetworkFailure(u, 'Network request failed'), /Could not reach/);
+});

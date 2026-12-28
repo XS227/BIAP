@@ -1,6 +1,6 @@
 import { GLOBAL_API_BASE } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
-import { errorText, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
+import { describeNetworkFailure, errorText, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
 import { getSmbTestServer } from '@/lib/smb-test-server';
 
@@ -22,13 +22,16 @@ async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en
   let r: Response;
   try {
     r = await send(path, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) }, signal: stop.signal });
-  } catch {
-    throw new SmbError(smbText(lang, 'network'), 0);
+  } catch (e) {
+    const t = await getSmbTestServer();
+    throw new SmbError(t ? describeNetworkFailure(`${t.base}/global/smb${path}`, e instanceof Error ? e.message : '') : smbText(lang, 'network'), 0);
   } finally { clearTimeout(timer); }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {
     const e = errorText(r.status, body);
-    throw new SmbError(typeof e === 'string' ? smbText(lang, e) : e.detail, r.status);
+    const t = await getSmbTestServer();
+    const tail = t ? ` [HTTP ${r.status} ${t.base}/global/smb${path}${r.url && !r.url.startsWith(`${t.base}/global/smb${path}`) ? ` -> ${r.url}` : ''}]` : '';
+    throw new SmbError((typeof e === 'string' ? smbText(lang, e) : e.detail) + tail, r.status);
   }
   return body as T;
 }
