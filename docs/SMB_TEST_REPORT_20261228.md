@@ -40,3 +40,6 @@ Redirect URL pattern: `https://biap.dadashi.no/global-api/global/smb/connections
 
 ## Versions
 Main app (`app.json`) stays 0.3.28 / 31 because the public release manifest is tied to it (a test checks this). The test line "BIAP Global Test" (`com.biap.global.smbtest`) is 0.3.31 / 34 and installs next to the main app.
+
+## APK
+Build `90ee72ea-0229-4c3b-9f41-fa0f3f82afa3`, package `com.biap.global.smbtest`, 0.3.31 (34), same signing certificate as 0.3.29/0.3.30 (`f64f6891…25be`) so it updates them in place. Link: https://expo.dev/artifacts/eas/JkHmIM0MWsu-oWCu4jiUkr_sr6b_g7xmMFqXhNqzgPg.apk . Copy kept at `~/biap-smb-staging/downloads/BIAP-Global-Test-0.3.31-b1d0759a73624111.apk` (needs root to place under the site's download folder). Connect it with More → My Company: test server → `https://biap.dadashi.no/smb-test` + token (`cat ~/biap-smb-staging/secrets/tester.token`). The test user currently holds the nine fixture datasets.
