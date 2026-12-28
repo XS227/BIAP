@@ -28,3 +28,14 @@ Alternative without touching nginx: a separate DNS name with its own certificate
 1. Open the APK link on the phone, allow "install unknown apps" for the browser, install.
 2. More → My Company: test server → address + token → Save and check (it must say Connected).
 3. Then follow the 10-minute test in `docs/PHONE_TEST_GUIDE_20261228.md` (steps 1–4; the sample files can be downloaded through the Termius web proxy or copied from the repo `docs/smb/templates`).
+
+---
+# Update: separate test app "BIAP Global Test" (installs next to the main app)
+
+**Why "App not installed" happened with the first APK:** it was built for the main package `com.biap.global`. The public app on the phone is signed with certificate `fac61745…3b9c`; the EAS keystore for that package signs with `052dde68…d6b9`. Android refuses an update whose signer differs from the installed app (versionCode was not the problem: 32 is above the 31 in the repo). So that APK can only replace the public app after uninstalling it, which you must not need.
+
+**New build (profile `smb-test`, variant `smbtest`, commit in this branch):**
+* Package `com.biap.global.smbtest`, name **BIAP Global Test**, same BIAP logo, own link scheme `biapglobaltest`, version 0.3.29 (versionCode 32). Different package ⇒ installs beside the main app; its own data, its own login state.
+* Own signing key (created by EAS for this package): certificate SHA-256 `f64f6891af71337adbf3e64da82c40044f1baf53897c48a8a946c1a0df7425be`. Checked with `deploy/staging-smb/apk_info.py`: zip intact, signature scheme v2 present, manifest holds the new package name. (The signature maths themselves were not verified: `apksigner` is not on the server.)
+* **Download:** https://expo.dev/artifacts/eas/Jc11hC6-5Z9emNzwpHk921ZGLQ9kULj9OfUJHeTsJ_A.apk  (build `172b72ea-34b2-4add-9547-3292abee7236`; downloaded and read by me: HTTP 200, 129,751,296 bytes).
+* No token in the APK. Secure connection to the test backend still needs the public HTTPS address described above (nginx change that I did not make); until then use the Termius web test. The main service, the market caches and Research are untouched; nothing merged.
