@@ -83,7 +83,7 @@ const EN = {
   // accounting screen
   accTitle: 'Accounting connections',
   accIntro: 'BIAP can read figures from your accounting system so you do not retype them. Reading only: BIAP never posts, pays or changes anything in your books.',
-  accStatusOnly: 'This screen shows status only. Connecting an account (sign-in with your accounting provider) is not available yet.',
+  accStatusOnly: 'Sign in with your accounting provider to let BIAP read your figures. Reading only.',
   accNoServer: 'The accounting module is switched off on this server.',
   accProvider: 'Provider',
   accAuth: 'Sign-in method',
@@ -93,8 +93,23 @@ const EN = {
   accReadyMock: 'Read-only client built, tested with simulated answers only',
   accPlanned: 'Planned',
   accNotBuilt: 'Not built',
-  accConnect: 'Connect',
   accConnectSoon: 'Not available yet',
+  accConnect: 'Connect',
+  accConnected: 'Connected',
+  accReconnect: 'Reconnect needed',
+  accNotSetUp: 'Not set up on this server yet',
+  accDisconnect: 'Disconnect',
+  accDisconnectNote: 'Deletes the access stored in BIAP. You can also remove the app in your accounting system.',
+  accImport: 'Import figures',
+  accImportHelp: 'BIAP reads the balances for one year (read only) and shows them here. Nothing is saved until you confirm.',
+  accYear: 'Year',
+  accCompany: 'Company slug',
+  accEmployeeToken: 'Employee token from your Tripletex account',
+  accProposal: 'Figures read from your accounting system',
+  accProposalCheck: 'I have checked these figures against my accounts',
+  accSaveProposal: 'Confirm and save',
+  accOpeningBrowser: 'Opening the sign-in page of your accounting provider. Come back to the app when you are done.',
+  accTestOnly: 'Test connections only until the provider approves the app.',
 } as const;
 
 export type SmbKey = keyof typeof EN;

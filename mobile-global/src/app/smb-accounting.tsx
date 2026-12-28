@@ -1,31 +1,96 @@
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { Brand } from '@/constants/theme';
-import { SmbButton, SmbCard, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
-import { smbAccountingStatus } from '@/lib/smb-api';
-import { providerRows, type Provider } from '@/lib/smb-format';
+import { SmbButton, SmbCard, SmbChip, SmbScreen, SmbText, smbStyles, useSmbColors, useSmbLang } from '@/components/smb-ui';
+import { smbConnections, smbConnectStart, smbDisconnect, smbImport, smbSaveAccounting, type ConnectionRow, type Proposal } from '@/lib/smb-api';
+import { connectionState, importProblems, proposalToDraft } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
 
-/** Small business > Accounting link (More). Status only: no account can be connected from the app yet (real OAuth comes later). */
+/** Small business > Accounting link (More). Read-only connections: sign in with the provider, import one year of figures as a PROPOSAL, confirm, save. Nothing is posted or paid. */
 export default function SmbAccountingScreen() {
   const lang = useSmbLang();
+  const colors = useSmbColors();
   const t = (k: Parameters<typeof smbText>[1]) => smbText(lang, k);
-  const [providers, setProviders] = useState<Provider[] | null>(null);
+  const [rows, setRows] = useState<ConnectionRow[] | null>(null);
   const [busy, setBusy] = useState(false);
-  useFocusEffect(useCallback(() => { setBusy(true); smbAccountingStatus(lang).then((r) => setProviders(r?.providers ?? null)).finally(() => setBusy(false)); }, [lang]));
-  const rows = providers ? providerRows(providers) : [];
-  const stateText = (s: 'built' | 'planned' | 'none') => s === 'built' ? t('accReadyMock') : s === 'planned' ? t('accPlanned') : t('accNotBuilt');
-  const stateColor = (s: 'built' | 'planned' | 'none') => s === 'built' ? Brand.positive : s === 'planned' ? Brand.warning : '#64748b';
+  const [msg, setMsg] = useState('');
+  const [employeeToken, setEmployeeToken] = useState('');
+  const [open, setOpen] = useState<string | null>(null);              // provider whose import panel is open
+  const [module, setModule] = useState<'risk' | 'kpi'>('risk');
+  const [year, setYear] = useState(String(new Date().getFullYear() - 1));
+  const [company, setCompany] = useState('');
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [confirmed, setConfirmed] = useState(false);
+
+  const load = useCallback(async () => {
+    setBusy(true);
+    try { setRows((await smbConnections(lang)).connections); } catch (e) { setRows(null); setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
+  }, [lang]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); } };
+
+  const connect = (c: ConnectionRow) => run(async () => {
+    const r = await smbConnectStart(c.provider, c.kind === 'token' ? employeeToken : undefined, lang);
+    if (r.authorizeUrl) { setMsg(t('accOpeningBrowser')); await WebBrowser.openBrowserAsync(r.authorizeUrl); }
+    setEmployeeToken('');
+    await load();
+  });
+  const disconnect = (c: ConnectionRow) => run(async () => { await smbDisconnect(c.provider, lang); setOpen(null); setProposal(null); await load(); });
+  const doImport = (c: ConnectionRow) => run(async () => {
+    const p = await smbImport(c.provider, module, year.trim(), company.trim(), lang);
+    setProposal(p); setValues(proposalToDraft(p.fields)); setConfirmed(false);
+  });
+  const save = () => run(async () => {
+    const row = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== ''));
+    const r = await smbSaveAccounting(module, [row], lang);
+    if (r.saved) { setMsg(t('savedOk')); setProposal(null); setConfirmed(false); }
+    else setMsg([...r.missingColumns.map((m) => `${t('missingColumns')}: ${m}`), ...r.issues.map((i) => i.message || '')].join(' ') || t('serverError'));
+  });
+
+  const input = (value: string, onChange: (v: string) => void, placeholder?: string, secure = false) =>
+    <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#94a3b8" autoCapitalize="none" autoCorrect={false} secureTextEntry={secure} style={[smbStyles.input, { color: colors.text }]} />;
+  const stateText = { notSetUp: t('accNotSetUp'), ready: t('accConnect'), connected: t('accConnected'), reconnect: t('accReconnect') };
+  const stateColor = { notSetUp: '#64748b', ready: Brand.warning, connected: Brand.positive, reconnect: Brand.negative };
+
   return <SmbScreen title={t('accTitle')} lang={lang} busy={busy}>
-    <SmbCard><SmbText small>{t('accIntro')}</SmbText><SmbText small bold>{t('accStatusOnly')}</SmbText></SmbCard>
-    {providers === null && !busy ? <SmbCard tone={Brand.warning}><SmbText>{t('accNoServer')}</SmbText></SmbCard> : null}
-    {rows.map((r) => <SmbCard key={r.provider}>
-      <View style={smbStyles.rowBetween}><SmbText bold>{r.provider}</SmbText><SmbText small bold color={stateColor(r.state)}>{stateText(r.state)}</SmbText></View>
-      <SmbText small secondary>{t('accAuth')}: {r.auth}</SmbText>
-      <SmbText small secondary>{t('accPost')}: {t('accNever')}</SmbText>
-      {r.note ? <SmbText small secondary>{r.note}</SmbText> : null}
-      {r.nordic ? <SmbButton label={t('accConnectSoon')} onPress={() => {}} disabled /> : null}
-    </SmbCard>)}
+    <SmbCard><SmbText small>{t('accIntro')}</SmbText><SmbText small bold>{t('accStatusOnly')}</SmbText><SmbText small secondary>{t('accTestOnly')}</SmbText></SmbCard>
+    {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
+    {rows === null && !busy && !msg ? <SmbCard tone={Brand.warning}><SmbText>{t('accNoServer')}</SmbText></SmbCard> : null}
+    {(rows || []).map((c) => {
+      const st = connectionState(c);
+      return <SmbCard key={c.provider}>
+        <View style={smbStyles.rowBetween}><SmbText bold>{c.label} · {c.country}</SmbText><SmbText small bold color={stateColor[st]}>{stateText[st]}</SmbText></View>
+        <SmbText small secondary>{t('accPost')}: {t('accNever')}</SmbText>
+        {st === 'ready' || st === 'reconnect' ? <>
+          {c.kind === 'token' ? <View style={smbStyles.field}><SmbText small bold>{t('accEmployeeToken')}</SmbText>{input(employeeToken, setEmployeeToken, '', true)}</View> : null}
+          <SmbButton label={t('accConnect')} onPress={() => void connect(c)} disabled={busy || (c.kind === 'token' && !employeeToken.trim())} />
+        </> : null}
+        {st === 'connected' ? <View style={smbStyles.rowWrap}>
+          <SmbButton label={t('accImport')} tone="#0ea5e9" onPress={() => { setOpen(open === c.provider ? null : c.provider); setProposal(null); }} />
+          <SmbButton label={t('accDisconnect')} tone="#64748b" onPress={() => void disconnect(c)} disabled={busy} />
+        </View> : null}
+        {st === 'connected' ? <SmbText small secondary>{t('accDisconnectNote')}</SmbText> : null}
+        {open === c.provider && st === 'connected' ? <View style={smbStyles.field}>
+          <SmbText small secondary>{t('accImportHelp')}</SmbText>
+          <View style={smbStyles.rowWrap}><SmbChip label="Altman Z″ / ratios" on={module === 'risk'} onPress={() => setModule('risk')} /><SmbChip label="KPI" on={module === 'kpi'} onPress={() => setModule('kpi')} /></View>
+          <SmbText small bold>{t('accYear')}</SmbText>{input(year, setYear, '2025')}
+          {c.provider === 'fiken' ? <><SmbText small bold>{t('accCompany')}</SmbText>{input(company, setCompany, 'company-slug')}</> : null}
+          {importProblems(c.provider, year, company).map((p, i) => <SmbText key={i} small color="#dc2626">{p}</SmbText>)}
+          <SmbButton label={t('accImport')} onPress={() => void doImport(c)} disabled={busy || importProblems(c.provider, year, company).length > 0} />
+        </View> : null}
+      </SmbCard>;
+    })}
+    {proposal ? <SmbCard tone={Brand.warning}>
+      <SmbText bold>{t('accProposal')}</SmbText>
+      {proposal.note ? <SmbText small secondary>{proposal.note}</SmbText> : null}
+      {Object.keys(values).map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{k}</SmbText>{input(values[k], (v) => setValues({ ...values, [k]: v }))}</View>)}
+      {proposal.stillMissing.length ? <SmbText small bold color="#d97706">{t('pdfStillMissing')} {proposal.stillMissing.join(', ')}</SmbText> : null}
+      {proposal.stillMissing.map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{k}</SmbText>{input(values[k] || '', (v) => setValues({ ...values, [k]: v }))}</View>)}
+      <View style={smbStyles.rowWrap}><SmbChip label={`${confirmed ? '☑' : '☐'} ${t('accProposalCheck')}`} on={confirmed} onPress={() => setConfirmed(!confirmed)} /></View>
+      <SmbButton label={t('accSaveProposal')} onPress={() => void save()} disabled={busy || !confirmed} tone={Brand.positive} />
+    </SmbCard> : null}
   </SmbScreen>;
 }

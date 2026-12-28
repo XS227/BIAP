@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 import re
 import tempfile
 from datetime import datetime, timezone
@@ -183,6 +184,84 @@ class CustomerStore:
             return True
         finally:
             lock.close()
+
+
+    # -- accounting connections (tokens). Same file, same per-customer key: a token is never stored anywhere else.
+    def put_connection(self, user_id: str, provider: str, record: dict) -> None:
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            data.setdefault("connections", {})[provider] = {**record, "updatedAt": _now()}
+            self._write(user_id, data)
+        finally:
+            lock.close()
+
+    def get_connection(self, user_id: str, provider: str) -> Optional[dict]:
+        return self.load(user_id).get("connections", {}).get(provider)
+
+    def list_connections(self, user_id: str) -> dict:
+        """Never returns a token: only what the app may show."""
+        keep = ("connectedAt", "updatedAt", "expiresAt", "scope", "company", "needsReconnect")
+        return {p: {k: v for k, v in rec.items() if k in keep} for p, rec in self.load(user_id).get("connections", {}).items()}
+
+    def delete_connection(self, user_id: str, provider: str) -> bool:
+        lock = self._locked(self._check_user(user_id))
+        try:
+            data = self.load(user_id)
+            if provider not in data.get("connections", {}):
+                return False
+            del data["connections"][provider]
+            self._write(user_id, data)
+            return True
+        finally:
+            lock.close()
+
+    # -- OAuth state: single use, 10 minutes, bound to the user who started the flow (the callback has no login header)
+    def _state_fernet(self) -> Fernet:
+        master = _master(self._key_file)
+        return Fernet(base64.urlsafe_b64encode(HKDF(algorithm=hashes.SHA256(), length=32, salt=b"biap-smb-store-v1", info=b"oauth-state").derive(master)))
+
+    def _state_path(self, state: str) -> Path:
+        tag = hmac.new(_master(self._key_file), b"state:" + state.encode(), hashlib.sha256).hexdigest()[:40]
+        return self.dir / "oauth-state" / f"{tag}.enc"
+
+    def new_state(self, user_id: str, provider: str, ttl: int = 600) -> str:
+        self._check_user(user_id)
+        self._verify_key(create=True)
+        state = base64.urlsafe_b64encode(os.urandom(24)).decode().rstrip("=")
+        path = self._state_path(state)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+        for old in path.parent.glob("*.enc"):                       # expired states are removed on the next start
+            try:
+                if time.time() - old.stat().st_mtime > ttl * 2:
+                    old.unlink()
+            except OSError:
+                pass
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(self._state_fernet().encrypt(json.dumps({"user": user_id, "provider": provider, "exp": time.time() + ttl}).encode()))
+        return state
+
+    def pop_state(self, state: str, provider: str) -> Optional[str]:
+        """-> user id, or None (unknown, expired, used or for another provider). The state is consumed either way."""
+        if not state or len(state) > 100:
+            return None
+        path = self._state_path(state)
+        if not path.exists():
+            return None
+        try:
+            rec = json.loads(self._state_fernet().decrypt(path.read_bytes()))
+        except (InvalidToken, ValueError):
+            rec = None
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        if not rec or rec.get("provider") != provider or float(rec.get("exp", 0)) < time.time():
+            return None
+        return rec.get("user")
 
 
 def migrate_shared_json(source: Path, store: CustomerStore, *, dry_run: bool = False) -> dict:

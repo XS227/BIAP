@@ -24,7 +24,9 @@ TRIPLETEX_TEST = "https://api-test.tripletex.tech/v2"
 FIKEN_API = "https://api.fiken.no/api/v2"
 FIKEN_AUTHORIZE = "https://fiken.no/api/oauth2/authorize"          # to verify against Fiken's developer documentation
 FIKEN_TOKEN = "https://fiken.no/api/oauth2/token"                   # to verify against Fiken's developer documentation
-ALLOWED_HOSTS = {"api-test.tripletex.tech", "api.fiken.no", "fiken.no"}
+FORTNOX_API = "https://api.fortnox.se/3"
+ECONOMIC_API = "https://restapi.e-conomic.com"
+ALLOWED_HOSTS = {"api-test.tripletex.tech", "api.fiken.no", "fiken.no", "apps.fortnox.se", "api.fortnox.se", "restapi.e-conomic.com", "secure.e-conomic.com"}
 TIMEOUT = 20.0
 
 
@@ -152,6 +154,7 @@ class FikenOAuth:
         return f"{FIKEN_AUTHORIZE}?{q}", state
 
     def exchange_code(self, code: str, state: str, expected_state: str) -> "_Secret":
+        """Kept for the original signature; the connection service uses ``connections.OAuthClient`` which also returns the refresh token."""
         if not secrets.compare_digest(state, expected_state):
             raise ConnectorError("OAuth state mismatch")
         _check("POST", FIKEN_TOKEN, handshake=True)
@@ -191,6 +194,64 @@ class FikenReader:
                 for r in rows if isinstance(r, dict) and r.get("accountCode") and r.get("balance") is not None]      # Fiken amounts are in minor units (cents/øre)
 
 
+# ---------------------------------------------------------------- Fortnox and e-conomic (read-only, mock-tested; field names to be verified on a real account)
+class FortnoxReader:
+    provider = "fortnox"
+
+    def __init__(self, access_token: "_Secret | str", *, transport: Transport = requests_transport) -> None:
+        self._token = access_token if isinstance(access_token, _Secret) else _Secret(access_token)
+        self._t = transport
+
+    def _get(self, path: str, params: Optional[dict] = None) -> Any:
+        url = f"{FORTNOX_API}{path}"
+        _check("GET", url)
+        status, body = self._t("GET", url, {"Authorization": f"Bearer {self._token.get()}", "Accept": "application/json"}, params, None)
+        _status(status)
+        return body
+
+    def company(self) -> dict:
+        info = (self._get("/companyinformation") or {}).get("CompanyInformation") or {}
+        return {"name": info.get("CompanyName", ""), "currency": "SEK"}
+
+    def financial_years(self) -> list[dict]:
+        rows = (self._get("/financialyears") or {}).get("FinancialYears") or []
+        return [{"id": r.get("Id"), "from": r.get("FromDate"), "to": r.get("ToDate")} for r in rows if r.get("Id") is not None]
+
+    def balances(self, financial_year_id: int) -> list[dict]:
+        rows = (self._get("/accounts", {"financialyear": financial_year_id}) or {}).get("Accounts") or []
+        out = []
+        for r in rows:
+            bal = r.get("BalanceCarriedForward")
+            if r.get("Number") is not None and bal is not None:
+                out.append({"code": str(r["Number"]), "name": r.get("Description", ""), "balance": float(bal)})
+        return out
+
+
+class EconomicReader:
+    """e-conomic has no OAuth: an app secret token (ours, from the environment) plus the customer's agreement grant token."""
+    provider = "e-conomic"
+
+    def __init__(self, app_secret: str, grant_token: str, *, transport: Transport = requests_transport) -> None:
+        self._app, self._grant, self._t = _Secret(app_secret), _Secret(grant_token), transport
+
+    def _get(self, path: str, params: Optional[dict] = None) -> Any:
+        url = f"{ECONOMIC_API}{path}"
+        _check("GET", url)
+        headers = {"X-AppSecretToken": self._app.get(), "X-AgreementGrantToken": self._grant.get(), "Accept": "application/json"}
+        status, body = self._t("GET", url, headers, params, None)
+        _status(status)
+        return body
+
+    def company(self) -> dict:
+        body = self._get("/self") or {}
+        return {"name": body.get("companyName") or (body.get("company") or {}).get("name", ""), "currency": body.get("baseCurrency", "DKK")}
+
+    def balances(self) -> list[dict]:
+        rows = (self._get("/accounts", {"pagesize": 1000}) or {}).get("collection") or []
+        return [{"code": str(r["accountNumber"]), "name": r.get("name", ""), "balance": float(r["balance"])}
+                for r in rows if r.get("accountNumber") is not None and r.get("balance") is not None]
+
+
 # ---------------------------------------------------------------- balances -> SMB `risk` proposal (Norwegian standard chart NS 4102 ranges)
 def risk_proposal(balances: list[dict], *, period: str, currency: str = "NOK") -> dict:
     """Group account balances by NS 4102 ranges into the balance-sheet lines the `risk` module needs. It is a PROPOSAL: the user reviews and confirms it
@@ -207,3 +268,37 @@ def risk_proposal(balances: list[dict], *, period: str, currency: str = "NOK") -
     return {"module": "risk", "fields": prop, "stillMissing": ["retained_earnings", "operating_income"], "confirmationRequired": True,
             "note": "Balance-sheet grouping by NS 4102 account ranges (1000-1399 fixed, 1400-1999 current assets, 2000-2099 equity, 2100-2299 long-term, 2300-2999 current liabilities). "
                     "Check against the company's own statement; retained earnings and operating profit come from the equity note and the income statement."}
+
+
+def _sum(balances: list[dict], lo: int, hi: int) -> float:
+    return sum(b["balance"] for b in balances if b["code"].isdigit() and lo <= int(b["code"][:4]) <= hi)
+
+
+def income_proposal(balances: list[dict], *, period: str, currency: str) -> dict:
+    """Revenue (3000-3999, credit balances) and operating costs (4000-7999) from result accounts: the same ranges in NS 4102 and the Swedish BAS chart."""
+    revenue, costs = -_sum(balances, 3000, 3999), _sum(balances, 4000, 7999)
+    return {"revenue": revenue, "costs": costs, "operating_income": revenue - costs}
+
+
+def kpi_proposal(balances: list[dict], *, period: str, currency: str) -> dict:
+    inc = income_proposal(balances, period=period, currency=currency)
+    return {"module": "kpi", "fields": {"period": period, "currency": currency, "revenue": inc["revenue"], "costs": inc["costs"]},
+            "stillMissing": [], "confirmationRequired": True,
+            "note": "Revenue = accounts 3000-3999, costs = 4000-7999 (Norwegian NS 4102 and Swedish BAS ranges). Check against the company's own income statement before confirming."}
+
+
+def risk_proposal_full(balances: list[dict], *, period: str, currency: str, chart: str = "NS4102") -> dict:
+    """Balance sheet plus the income-statement lines the Altman Z'' needs. ``chart``: NS4102 (Tripletex, Fiken) or BAS (Fortnox). Still a proposal."""
+    base = risk_proposal(balances, period=period, currency=currency)
+    fields = dict(base["fields"])
+    inc = income_proposal(balances, period=period, currency=currency)
+    if any(3000 <= int(b["code"][:4]) <= 7999 for b in balances if b["code"].isdigit()):
+        fields["revenue"], fields["operating_income"] = inc["revenue"], inc["operating_income"]
+    lo, hi = (2090, 2099) if chart == "BAS" else (2050, 2099)
+    re_ = -_sum(balances, lo, hi)
+    if re_:
+        fields["retained_earnings"] = re_
+    missing = [k for k in ("retained_earnings", "operating_income") if k not in fields]
+    base.update({"fields": fields, "stillMissing": missing})
+    base["note"] += f" Retained earnings are read from accounts {lo}-{hi}; operating income = revenue (3xxx) minus costs (4xxx-7xxx)."
+    return base

@@ -65,8 +65,19 @@ test('screens: no AI call, no secrets, register routes, accounting screen is sta
   const files = ['src/app/smb-data.tsx', 'src/app/smb-results.tsx', 'src/app/smb-accounting.tsx', 'src/lib/smb-api.ts', 'src/lib/smb-format.ts', 'src/components/smb-ui.tsx'];
   for (const f of files) { const src = readFileSync(f, 'utf8'); assert.doesNotMatch(src, /anthropic|openai|ai-analysis|\/ai\//i, f); assert.doesNotMatch(src, /(api[_-]?key|secret|password)\s*[:=]/i, f); }
   const acc = readFileSync('src/app/smb-accounting.tsx', 'utf8');
-  assert.doesNotMatch(acc, /WebBrowser|openAuthSession|Linking\.openURL|method:\s*'POST'/); assert.match(acc, /disabled/);
+  assert.doesNotMatch(acc, /invoice|payment|voucher|journal/i); assert.match(acc, /accNever/);        // posting/paying is never offered
+  assert.match(acc, /confirmed/); assert.match(readFileSync('src/lib/smb-api.ts', 'utf8'), /source: 'accounting', confirmed: true/);
   assert.match(readFileSync('src/app/smb-data.tsx', 'utf8'), /confirmed: true/);
   assert.match(readFileSync('src/lib/smb-api.ts', 'utf8'), /global\/smb/);
   const more = readFileSync('src/app/more.tsx', 'utf8'); assert.match(more, /smbOn\?\[/);        // rows exist only when the server flag is on
+});
+
+test('accounting import: proposal becomes editable text, connection states and import inputs are checked', () => {
+  assert.deepEqual(F.proposalToDraft({ period: '2025', currency: 'NOK', revenue: 1200000.456, costs: 900000 }), { period: '2025', currency: 'NOK', revenue: '1200000.46', costs: '900000' });
+  assert.equal(F.connectionState({ configured: false, connected: false, needsReconnect: false }), 'notSetUp');
+  assert.equal(F.connectionState({ configured: true, connected: false, needsReconnect: false }), 'ready');
+  assert.equal(F.connectionState({ configured: true, connected: true, needsReconnect: false }), 'connected');
+  assert.equal(F.connectionState({ configured: true, connected: false, needsReconnect: true }), 'reconnect');
+  assert.deepEqual(F.importProblems('fortnox', '2025', ''), []);
+  assert.equal(F.importProblems('fiken', '2025', '').length, 1); assert.equal(F.importProblems('fiken', '25', 'x').length, 1);
 });

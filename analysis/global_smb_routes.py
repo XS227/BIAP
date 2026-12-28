@@ -10,10 +10,13 @@ import base64
 import binascii
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from auth import require_user_id
+from global_markets.accounting import connections as conn
+from global_markets.accounting.readers import ConnectorError, Transient
 from global_markets.smb import NOTICE_EN, NOTICE_FA, enabled, importer, modules, templates
 from global_markets.smb.fields import MODULES, ORDER, spec
 from global_markets.smb.store import CustomerStore, StoreCorrupt, StoreUnavailable
@@ -58,7 +61,7 @@ class DatasetRequest(BaseModel):
     rows: Optional[list[dict[str, Any]]] = Field(default=None, max_length=importer.MAX_ROWS)
     filename: Optional[str] = Field(default=None, max_length=200)
     contentBase64: Optional[str] = Field(default=None, max_length=MAX_B64)
-    source: str = Field(default="manual", pattern="^(manual|csv|xlsx|pdf)$")
+    source: str = Field(default="manual", pattern="^(manual|csv|xlsx|pdf|accounting)$")
     confirmed: bool = False
     dryRun: bool = False
 
@@ -114,8 +117,8 @@ def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_us
             raise HTTPException(status_code=422, detail="send rows or a file")
     except importer.ImportRejected as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if source == "pdf" and not req.confirmed:
-        raise HTTPException(status_code=422, detail="figures extracted from a PDF must be confirmed by the user before they are saved")
+    if source in ("pdf", "accounting") and not req.confirmed:
+        raise HTTPException(status_code=422, detail="figures read from a PDF or an accounting system must be confirmed by the user before they are saved")
     out = {"module": module, "source": source, "ok": result["ok"], "rowCount": len(result["rows"]), "issues": result["issues"][:50],
            "missingColumns": result["missingColumns"], "unknownColumns": result["unknownColumns"], "saved": False}
     if result["ok"] and not req.dryRun:
@@ -154,3 +157,74 @@ def compute(module: str, user: str = Depends(require_user_id)) -> dict:
                 "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
     result = modules.compute(module, data["rows"])
     return {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
+
+
+# ---------------------------------------------------------------------- accounting connections (read only)
+def _service() -> "conn.ConnectionService":
+    return conn.ConnectionService(_store())
+
+
+def _provider(name: str) -> str:
+    if name not in conn.PROVIDERS:
+        raise HTTPException(status_code=404, detail="unknown provider")
+    return name
+
+
+def _connector(fn):
+    try:
+        return _guard(fn)
+    except Transient as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except ConnectorError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class ConnectRequest(BaseModel):
+    employeeToken: Optional[str] = Field(default=None, max_length=300)       # Tripletex only: the customer's own employee token
+
+
+class ImportRequest(BaseModel):
+    module: str = Field(pattern="^(risk|kpi)$")
+    period: Optional[str] = Field(default=None, pattern=r"^\d{4}$")
+    company: Optional[str] = Field(default=None, max_length=100)
+
+
+@router.get("/connections")
+def connections_status(user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return {"connections": _connector(lambda: _service().status(user)), "readOnly": True,
+            "note": "BIAP only reads figures. It never posts, pays or changes anything in your accounting system."}
+
+
+@router.post("/connections/{provider}/start")
+def connections_start(provider: str, req: ConnectRequest, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return _connector(lambda: _service().start(user, _provider(provider), employee_token=req.employeeToken))
+
+
+@router.get("/connections/{provider}/callback", response_class=HTMLResponse)
+def connections_callback(provider: str, request: Request) -> HTMLResponse:
+    """The provider's redirect target. No login header here: the single-use state ties it to the user who started the flow. Shows no input back."""
+    _gate()
+    _provider(provider)
+    ok = True
+    try:
+        _guard(lambda: _service().callback(provider, dict(request.query_params)))
+    except (ConnectorError, HTTPException):
+        ok = False
+    text = "Connected. You can close this window and return to the app." if ok else "The connection was not completed. Close this window and try again from the app."
+    return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>BIAP</title><body style='font-family:sans-serif;padding:24px'><p>{text}</p>", status_code=200 if ok else 400)
+
+
+@router.post("/connections/{provider}/import")
+def connections_import(provider: str, req: ImportRequest, user: str = Depends(require_user_id)) -> dict:
+    """Reads figures (GET only) and returns a PROPOSAL. Nothing is saved: the app shows it, the user confirms, then PUT /datasets with source=accounting."""
+    _gate()
+    return _connector(lambda: _service().import_proposal(user, _provider(provider), req.module, period=req.period, company=req.company))
+
+
+@router.delete("/connections/{provider}")
+def connections_delete(provider: str, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return {"deleted": _connector(lambda: _service().disconnect(user, _provider(provider))),
+            "note": "Stored access was deleted here. You can also remove the app's access in your accounting system's settings."}

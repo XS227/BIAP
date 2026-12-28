@@ -33,7 +33,7 @@ export const smbSpec = (lang: SmbLang = 'en') => call<SmbSpec>('/spec', {}, lang
 /** True when the server has the flag on and the user is signed in; false otherwise (the More rows stay hidden). */
 export async function smbAvailable(): Promise<boolean> { try { await smbSpec(); return true; } catch { return false; } }
 export const smbList = (lang: SmbLang = 'en') => call<{ datasets: Record<string, DatasetSummary> }>('/datasets', {}, lang);
-export const smbPutRows = (module: string, rows: Record<string, string>[], opts: { dryRun?: boolean; source?: 'manual' | 'pdf'; confirmed?: boolean } = {}, lang: SmbLang = 'en') =>
+export const smbPutRows = (module: string, rows: Record<string, string>[], opts: { dryRun?: boolean; source?: 'manual' | 'pdf' | 'accounting'; confirmed?: boolean } = {}, lang: SmbLang = 'en') =>
   call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ rows, source: opts.source || 'manual', confirmed: Boolean(opts.confirmed), dryRun: Boolean(opts.dryRun) }) }, lang);
 export const smbPutFile = (module: string, filename: string, contentBase64: string, dryRun: boolean, lang: SmbLang = 'en') =>
   call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ filename, contentBase64, dryRun }) }, lang);
@@ -49,3 +49,13 @@ export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ provi
     return await r.json();
   } catch { return null; }
 }
+
+export type ConnectionRow = { provider: string; label: string; kind: 'oauth2' | 'grant' | 'token'; country: string; configured: boolean; connected: boolean; needsReconnect: boolean; connectedAt?: string | null; expiresAt?: number | null; readOnly: boolean };
+export type Proposal = { module: string; fields: Record<string, number | string>; stillMissing: string[]; confirmationRequired: boolean; note?: string; provider?: string; accountsRead?: number; balancesRead?: number };
+export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; note: string }>('/connections', {}, lang);
+export const smbConnectStart = (provider: string, employeeToken?: string, lang: SmbLang = 'en') =>
+  call<{ authorizeUrl?: string; connected?: boolean }>(`/connections/${encodeURIComponent(provider)}/start`, { method: 'POST', body: JSON.stringify({ employeeToken: employeeToken || null }) }, lang);
+export const smbImport = (provider: string, module: 'risk' | 'kpi', period: string, company?: string, lang: SmbLang = 'en') =>
+  call<Proposal>(`/connections/${encodeURIComponent(provider)}/import`, { method: 'POST', body: JSON.stringify({ module, period, company: company || null }) }, lang);
+export const smbDisconnect = (provider: string, lang: SmbLang = 'en') => call<{ deleted: boolean; note: string }>(`/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }, lang);
+export const smbSaveAccounting = (module: string, rows: Record<string, string>[], lang: SmbLang = 'en') => smbPutRows(module, rows, { source: 'accounting', confirmed: true }, lang);

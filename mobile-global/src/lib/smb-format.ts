@@ -118,3 +118,18 @@ export function providerRows(providers: Provider[]): { provider: string; auth: s
   const rows = providers.filter((p) => p.provider !== 'sandbox').map((p) => ({ provider: p.provider, auth: p.auth, state: state(p), note: p.note || '', nordic: NORDIC.includes(p.provider) }));
   return [...NORDIC.map((n) => rows.find((r) => r.provider === n)).filter(Boolean) as typeof rows, ...rows.filter((r) => !r.nordic)];
 }
+
+/** Accounting import proposal -> editable text values (what will be saved is what the user sees). Values are never invented. */
+export function proposalToDraft(fields: Record<string, number | string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v)]));
+}
+export function connectionState(c: { configured: boolean; connected: boolean; needsReconnect: boolean }): 'notSetUp' | 'ready' | 'connected' | 'reconnect' {
+  return !c.configured ? 'notSetUp' : c.needsReconnect ? 'reconnect' : c.connected ? 'connected' : 'ready';
+}
+/** Fiken needs the company slug, the others do not. Period is a four-digit year. */
+export function importProblems(provider: string, period: string, company: string): string[] {
+  const out: string[] = [];
+  if (!/^\d{4}$/.test(period.trim())) out.push('Enter the year as four digits, for example 2025.');
+  if (provider === 'fiken' && !company.trim()) out.push('Enter the Fiken company slug.');
+  return out;
+}

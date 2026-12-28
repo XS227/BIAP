@@ -137,7 +137,10 @@ def _b64(b: bytes) -> str:
 def test_flag_off_means_404_and_no_route_works_without_a_token(client, monkeypatch):
     from global_smb_routes import router
     for m, path in sorted((m, r.path) for r in router.routes for m in r.methods):
-        url = path.replace("{module}", "kpi")
+        url = path.replace("{module}", "kpi").replace("{provider}", "fiken")
+        if path.endswith("/callback"):                                          # the provider's redirect has no login header: it is protected by the single-use state
+            assert client.request(m, url).status_code == 400, (m, path)
+            continue
         assert client.request(m, url, json={}).status_code == 401, (m, path)
     monkeypatch.delenv("SMB_MODULES_ENABLED")
     assert client.get(B + "/spec", headers=A).status_code == 404
