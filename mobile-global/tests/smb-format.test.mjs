@@ -14,7 +14,7 @@ test('buildRows trims, drops empty cells and empty rows; values stay strings for
 test('localProblems lists required columns, any-of groups and min rows per row', () => {
   assert.deepEqual(F.localProblems(riskSpec, []), ['Enter at least one row.']);
   const p = F.localProblems(riskSpec, [{ period: '2025', total_assets: '10' }]).join(' | ');
-  assert.match(p, /Row 1: currency is required/); assert.match(p, /at least one of total_liabilities, total_equity/);
+  assert.match(p, /Row 1: Currency is required/); assert.match(p, /at least one of: Total liabilities, Total equity/);
   assert.deepEqual(F.localProblems(riskSpec, [{ period: '2025', currency: 'NOK', total_assets: '10', total_equity: '4' }]), []);
 });
 test('PDF proposal: amounts are scaled, the source line is kept, ambiguous lines are flagged, nothing is invented', () => {
@@ -30,7 +30,7 @@ test('PDF cannot be saved before the user ticks the confirmation and every requi
   assert.deepEqual(row, { total_assets: '100', period: '2025', currency: 'NOK' });
   assert.match(F.pdfCanSave(row, ['total_assets'], false).join(' '), /confirm/);
   assert.deepEqual(F.pdfCanSave(row, ['total_assets'], true), []);
-  assert.match(F.pdfCanSave(row, ['total_assets', 'revenue'], true).join(' '), /revenue is required/);
+  assert.match(F.pdfCanSave(row, ['total_assets', 'revenue'], true).join(' '), /Revenue is required/);
 });
 test('zones and metric formatting', () => {
   assert.equal(F.zoneKey('safe'), 'zoneSafe'); assert.equal(F.zoneKey('grey'), 'zoneGrey'); assert.equal(F.zoneKey('distress'), 'zoneDistress'); assert.equal(F.zoneKey(null), 'zoneUnknown');
@@ -40,7 +40,7 @@ test('zones and metric formatting', () => {
 test('toSections: lists of objects become sections; nested objects and bookkeeping keys are skipped', () => {
   const s = F.toSections({ module: 'kpi', available: true, notice: { en: 'x' }, inputRows: 2, periods: [{ period: '2025', revenue: 1200000, growthPct: null, nested: { a: 1 } }] });
   assert.equal(s.length, 1); assert.equal(s[0].title, '2025');
-  assert.deepEqual(s[0].rows.map((r) => r.label), ['Revenue', 'Growth Pct']); assert.equal(s[0].rows[1].value, '—');
+  assert.deepEqual(s[0].rows.map((r) => r.label), ['Revenue', 'Growth (%)']); assert.equal(s[0].rows[1].value, '—');
   const u = F.toSections({ module: 'unit_economics', metrics: [{ id: 'cac', name: { en: 'Customer acquisition cost', fa: 'x' }, value: 120, unit: 'NOK' }] });
   assert.equal(u[0].title, 'Customer acquisition cost'); assert.equal(u[0].rows[0].value, '120 NOK');
 });
@@ -105,4 +105,12 @@ test('probe wording is accurate for every kind of answer', () => {
   assert.match(F.describeProbe(u, 404, false), /does not lead to the test API/);
   assert.match(F.describeProbe(u, 404, false, undefined, 'https://x.test/global/smb/spec'), /redirected to https:\/\/x.test\/global/);
   assert.match(F.describeNetworkFailure(u, 'Network request failed'), /Could not reach/);
+});
+
+test('duplicate rows are reported with their row number; percent/multiple/money fields are formatted by name', () => {
+  assert.deepEqual(F.duplicateRows([{ period: '2025', revenue: '1' }, { period: '2024', revenue: '1' }, { revenue: '1', period: '2025' }]), [3]);
+  const s = F.toSections({ module: 'campaign', channels: [{ channel: 'Google Ads', spend: 8000, ctrPct: 2.5, roas: 4.5 }] }, 'NOK');
+  const m = Object.fromEntries(s[0].rows.map((r) => [r.label, r.value]));
+  assert.equal(m['Ctr (%)'], '2.5 %'); assert.equal(m['Roas'], '4.50×'); assert.match(m['Spend'], /8.*000.* NOK|8000 NOK/);
+  assert.equal(F.readableList(['current_assets', 'total_equity']), 'Current assets, Total equity');
 });

@@ -11,13 +11,15 @@ import binascii
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse
+from datetime import datetime, timezone
+
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from auth import require_user_id
 from global_markets.accounting import connections as conn
-from global_markets.accounting.readers import ConnectorError, Transient
-from global_markets.smb import NOTICE_EN, NOTICE_FA, enabled, importer, modules, templates
+from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
+from global_markets.smb import NOTICE_EN, NOTICE_FA, demo, enabled, export, importer, modules, templates
 from global_markets.smb.fields import MODULES, ORDER, spec
 from global_markets.smb.store import CustomerStore, StoreCorrupt, StoreUnavailable
 from global_markets.source_cache import data_root
@@ -86,6 +88,24 @@ def get_template(module: str, _: str = Depends(require_user_id)) -> Response:
 def get_workbook(_: str = Depends(require_user_id)) -> Response:
     _gate()
     return Response(templates.xlsx_template(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@router.get("/demo/{module}")
+def get_demo(module: str, _: str = Depends(require_user_id)) -> dict:
+    """Fictional demo rows (from the fixture files). Not saved: the app puts them in the form and the user saves."""
+    _gate()
+    return demo.demo(_module(module))
+
+
+@router.post("/export/xlsx")
+def export_xlsx(user: str = Depends(require_user_id)) -> dict:
+    """Excel workbook of the user's saved, confirmed datasets (data, results and native charts)."""
+    _gate()
+    datasets = _guard(lambda: _store().load(user)).get("datasets", {})
+    if not export.included_modules(datasets):
+        raise HTTPException(status_code=422, detail="nothing to export: save and confirm data for at least one module first")
+    content = export.build_workbook(datasets)
+    return {"filename": f"BIAP-My-Company-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
 
 
 @router.post("/pdf/extract")
@@ -170,11 +190,20 @@ def _provider(name: str) -> str:
     return name
 
 
-def _connector(fn):
+def _connector(fn, provider: Optional[str] = None):
+    """Maps connector failures to clear answers: missing server credentials 503 (names only), provider outage 502, refused or expired access 422 with
+    ``needsReconnect`` (not 401: that status means "your BIAP login is invalid" to the app), no connection 409, anything else 422."""
+    if provider in conn.PROVIDERS and not conn.configured(provider):
+        return JSONResponse(status_code=503, content={"detail": f"{conn.PROVIDERS[provider]['label']} is not set up on this server: required server settings are missing",
+                                                     "missingEnv": conn.missing_env(provider)})
     try:
         return _guard(fn)
     except Transient as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=f"The accounting provider is not reachable right now: {exc}. Try again later.") from exc
+    except AuthRefused as exc:
+        return JSONResponse(status_code=422, content={"detail": str(exc), "needsReconnect": True, "providerStatus": 401})
+    except NotConnected as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ConnectorError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -199,7 +228,7 @@ def connections_status(user: str = Depends(require_user_id)) -> dict:
 @router.post("/connections/{provider}/start")
 def connections_start(provider: str, req: ConnectRequest, user: str = Depends(require_user_id)) -> dict:
     _gate()
-    return _connector(lambda: _service().start(user, _provider(provider), employee_token=req.employeeToken))
+    return _connector(lambda: _service().start(user, _provider(provider), employee_token=req.employeeToken), provider)
 
 
 @router.get("/connections/{provider}/callback", response_class=HTMLResponse)
@@ -220,7 +249,33 @@ def connections_callback(provider: str, request: Request) -> HTMLResponse:
 def connections_import(provider: str, req: ImportRequest, user: str = Depends(require_user_id)) -> dict:
     """Reads figures (GET only) and returns a PROPOSAL. Nothing is saved: the app shows it, the user confirms, then PUT /datasets with source=accounting."""
     _gate()
-    return _connector(lambda: _service().import_proposal(user, _provider(provider), req.module, period=req.period, company=req.company))
+    return _connector(lambda: _service().import_proposal(user, _provider(provider), req.module, period=req.period, company=req.company), provider)
+
+
+class SelectRequest(BaseModel):
+    company: str = Field(min_length=1, max_length=100)
+
+
+@router.get("/connections/{provider}/companies")
+def connections_companies(provider: str, user: str = Depends(require_user_id)) -> dict:
+    """Companies the connected login can read. 409 if not connected."""
+    _gate()
+    out = _connector(lambda: _service().companies(user, _provider(provider)), provider)
+    return out if isinstance(out, JSONResponse) else {"companies": out}
+
+
+@router.post("/connections/{provider}/select")
+def connections_select(provider: str, req: SelectRequest, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    out = _connector(lambda: _service().select_company(user, _provider(provider), req.company), provider)
+    return out if isinstance(out, JSONResponse) else {"company": out}
+
+
+@router.post("/connections/{provider}/sync")
+def connections_sync(provider: str, req: ImportRequest, user: str = Depends(require_user_id)) -> dict:
+    """Same read-only proposal as /import for the selected company; records lastSyncAt. Nothing is saved: the user must confirm."""
+    _gate()
+    return _connector(lambda: _service().sync(user, _provider(provider), req.module, period=req.period, company=req.company), provider)
 
 
 @router.delete("/connections/{provider}")

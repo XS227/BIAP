@@ -50,6 +50,12 @@ export const smbPutFile = (module: string, filename: string, contentBase64: stri
   call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ filename, contentBase64, dryRun }) }, lang);
 export const smbExtractPdf = (contentBase64: string, lang: SmbLang = 'en') => call<PdfProposal>('/pdf/extract', { method: 'POST', body: JSON.stringify({ contentBase64 }) }, lang);
 export const smbCompute = (module: string, lang: SmbLang = 'en') => call<Record<string, any>>(`/compute/${encodeURIComponent(module)}`, { method: 'POST' }, lang);
+export type SavedDataset = { module: string; rows: Record<string, any>[]; source?: string; savedAt?: string; confirmed?: boolean };
+/** The rows the user saved (used to edit them and to draw the charts: nothing else feeds the charts). */
+export const smbGetDataset = (module: string, lang: SmbLang = 'en') => call<SavedDataset>(`/datasets/${encodeURIComponent(module)}`, {}, lang);
+/** The fictional demo rows of one module (the Fjordbakeri AS fixtures). Not saved until the user saves them. */
+export const smbDemo = (module: string, lang: SmbLang = 'en') => call<{ module: string; label: string; rows: Record<string, any>[]; notes?: string }>(`/demo/${encodeURIComponent(module)}`, {}, lang);
+export const smbExportXlsx = (lang: SmbLang = 'en') => call<{ filename: string; contentBase64: string }>('/export/xlsx', { method: 'POST', body: '{}' }, lang);
 export const smbDelete = (module: string, lang: SmbLang = 'en') => call<{ deleted: boolean }>(`/datasets/${encodeURIComponent(module)}`, { method: 'DELETE' }, lang);
 
 /** Accounting providers: reuses the accounting module's status route (404 when that module is off). */
@@ -62,7 +68,8 @@ export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ provi
   } catch { return null; }
 }
 
-export type ConnectionRow = { provider: string; label: string; kind: 'oauth2' | 'grant' | 'token'; country: string; configured: boolean; connected: boolean; needsReconnect: boolean; connectedAt?: string | null; expiresAt?: number | null; readOnly: boolean };
+export type ConnectionRow = { provider: string; label: string; kind: 'oauth2' | 'grant' | 'token'; country: string; configured: boolean; connected: boolean; needsReconnect: boolean; connectedAt?: string | null; expiresAt?: number | null; readOnly: boolean; lastSyncAt?: string | null; company?: { id: string; name?: string } | string | null; sandbox?: { available: boolean; note: string }; credentialsMissing?: string[] };
+export type CompanyChoice = { id: string; name: string; orgNumber?: string | null };
 export type Proposal = { module: string; fields: Record<string, number | string>; stillMissing: string[]; confirmationRequired: boolean; note?: string; provider?: string; accountsRead?: number; balancesRead?: number };
 export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; note: string }>('/connections', {}, lang);
 export const smbConnectStart = (provider: string, employeeToken?: string, lang: SmbLang = 'en') =>
@@ -71,3 +78,7 @@ export const smbImport = (provider: string, module: 'risk' | 'kpi', period: stri
   call<Proposal>(`/connections/${encodeURIComponent(provider)}/import`, { method: 'POST', body: JSON.stringify({ module, period, company: company || null }) }, lang);
 export const smbDisconnect = (provider: string, lang: SmbLang = 'en') => call<{ deleted: boolean; note: string }>(`/connections/${encodeURIComponent(provider)}`, { method: 'DELETE' }, lang);
 export const smbSaveAccounting = (module: string, rows: Record<string, string>[], lang: SmbLang = 'en') => smbPutRows(module, rows, { source: 'accounting', confirmed: true }, lang);
+
+export const smbCompanies = (provider: string, lang: SmbLang = 'en') => call<{ companies: CompanyChoice[] }>(`/connections/${encodeURIComponent(provider)}/companies`, {}, lang);
+export const smbSelectCompany = (provider: string, company: string, lang: SmbLang = 'en') => call<{ ok?: boolean }>(`/connections/${encodeURIComponent(provider)}/select`, { method: 'POST', body: JSON.stringify({ company }) }, lang);
+export const smbSync = (provider: string, module: 'risk' | 'kpi', period: string, lang: SmbLang = 'en') => call<Proposal>(`/connections/${encodeURIComponent(provider)}/sync`, { method: 'POST', body: JSON.stringify({ module, period }) }, lang);

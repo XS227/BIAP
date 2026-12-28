@@ -17,7 +17,7 @@ import urllib.parse
 from typing import Any, Callable, Optional
 
 from . import readers
-from .readers import ConnectorError, Transient, Transport, _Secret, _check, _status, requests_transport
+from .readers import AuthRefused, ConnectorError, NotConnected, Transient, Transport, _Secret, _check, _status, requests_transport
 
 REFRESH_MARGIN = 120          # seconds before expiry at which a token is refreshed
 
@@ -32,6 +32,14 @@ PROVIDERS: dict[str, dict] = {
     "tripletex": {"label": "Tripletex", "kind": "token", "country": "NO", "env": ("BIAP_TRIPLETEX_CONSUMER_TOKEN",)},
 }
 ORDER = ("tripletex", "fiken", "fortnox", "e-conomic")
+
+# Factual, short notes on test access. Where BIAP has not verified something it says so; no URL is invented.
+SANDBOX: dict[str, dict] = {
+    "fiken": {"available": True, "note": "Fiken lets an account create a test company. BIAP only reads companies listed in BIAP_FIKEN_TEST_COMPANY_SLUGS. App credentials need Fiken approval."},
+    "tripletex": {"available": True, "note": "Tripletex offers a separate test API host, which is the only host BIAP uses (production is refused). The consumer token needs Tripletex approval; no OAuth."},
+    "e-conomic": {"available": True, "note": "e-conomic issues demo agreement grant tokens for developers. The app tokens need credentials from e-conomic (needs provider approval)."},
+    "fortnox": {"available": True, "note": "Fortnox has developer/test tenants through its developer portal. Needs a developer account and client credentials; BIAP has not verified a tenant (needs provider approval/credentials)."},
+}
 
 
 def _env(name: str) -> str:
@@ -64,7 +72,9 @@ class ConnectionService:
             rec = saved.get(p)
             out.append({"provider": p, "label": cfg["label"], "kind": cfg["kind"], "country": cfg["country"], "configured": configured(p),
                         "connected": bool(rec) and not rec.get("needsReconnect"), "needsReconnect": bool(rec and rec.get("needsReconnect")),
-                        "connectedAt": (rec or {}).get("connectedAt"), "expiresAt": (rec or {}).get("expiresAt"), "readOnly": True})
+                        "connectedAt": (rec or {}).get("connectedAt"), "expiresAt": (rec or {}).get("expiresAt"), "readOnly": True,
+                        "lastSyncAt": (rec or {}).get("lastSyncAt"), "company": (rec or {}).get("company"),
+                        "sandbox": dict(SANDBOX[p]), "credentialsMissing": missing_env(p)})
         return out
 
     # ------------------------------------------------------------------ connect
@@ -121,7 +131,7 @@ class ConnectionService:
         auth = base64.b64encode(f"{_env(cfg['env'][0])}:{_env(cfg['env'][1])}".encode()).decode()
         status, body = self._t("POST", url, {"Authorization": f"Basic {auth}", "Accept": "application/json"}, None, form)
         if status in (400, 401):
-            raise ConnectorError("the provider refused the code or refresh token: connect again")
+            raise AuthRefused("the provider refused the code or refresh token: connect again")
         _status(status)
         body = body or {}
         if not body.get("access_token"):
@@ -134,14 +144,14 @@ class ConnectionService:
         cfg = self._cfg(provider)
         rec = self.store.get_connection(user, provider)
         if not rec or rec.get("needsReconnect"):
-            raise ConnectorError("not connected: connect your accounting system first")
+            raise (AuthRefused if rec else NotConnected)("not connected: connect your accounting system first")
         if cfg["kind"] != "oauth2":
             raise ConnectorError("this provider has no OAuth token")
         if float(rec.get("expiresAt", 0)) - self._now() > REFRESH_MARGIN:
             return rec["access"]
         if not rec.get("refresh"):
             self.store.put_connection(user, provider, {**rec, "needsReconnect": True})
-            raise ConnectorError("the access has expired: connect again")
+            raise AuthRefused("the access has expired: connect again")
         try:
             tok = self._token_request(provider, {"grant_type": "refresh_token", "refresh_token": rec["refresh"]})
         except Transient:
@@ -159,12 +169,72 @@ class ConnectionService:
 
     # ------------------------------------------------------------------ import (read only) -> proposals that the user must confirm
     def import_proposal(self, user: str, provider: str, module: str, *, period: Optional[str] = None, company: Optional[str] = None) -> dict:
+        """Read-only proposal for the selected company. Records ``lastSyncAt`` once a proposal exists; nothing is saved as a dataset."""
+        out = self._reconnect_on_refusal(user, provider, lambda: self._import(user, provider, module, period=period, company=company))
+        rec = self.store.get_connection(user, provider)
+        if rec:
+            self.store.put_connection(user, provider, {**rec, "lastSyncAt": self._iso()})
+        return out
+
+    sync = import_proposal
+
+    def _reconnect_on_refusal(self, user: str, provider: str, fn: Callable[[], Any]) -> Any:
+        try:
+            return fn()
+        except AuthRefused:
+            rec = self.store.get_connection(user, provider)
+            if rec and not rec.get("needsReconnect"):
+                self.store.put_connection(user, provider, {**rec, "needsReconnect": True})
+            raise
+
+    def _reader(self, user: str, provider: str, rec: dict):
+        if provider == "tripletex":
+            r = readers.TripletexReader(_env("BIAP_TRIPLETEX_CONSUMER_TOKEN"), rec["employeeToken"], transport=self._t)
+            r.open_session()
+            return r
+        if provider == "fortnox":
+            return readers.FortnoxReader(self.access_token(user, provider), transport=self._t)
+        return readers.EconomicReader(_env("BIAP_ECONOMIC_APP_SECRET_TOKEN"), rec["grantToken"], transport=self._t)
+
+    def _connected(self, user: str, provider: str) -> dict:
+        rec = self.store.get_connection(user, provider)
+        if not rec:
+            raise NotConnected("not connected: connect your accounting system first")
+        if rec.get("needsReconnect"):
+            raise AuthRefused("not connected: the access expired or was refused, connect again")
+        return rec
+
+    def companies(self, user: str, provider: str) -> list[dict]:
+        """Companies the customer's login can read (read only): [{id, name, orgNumber|None}]."""
+        self._cfg(provider)
+        rec = self._connected(user, provider)
+
+        def go() -> list[dict]:
+            if provider == "fiken":
+                return readers.fiken_companies(self.access_token(user, provider), transport=self._t)
+            return self._reader(user, provider, rec).companies()
+        return self._reconnect_on_refusal(user, provider, go)
+
+    def select_company(self, user: str, provider: str, company_id: str) -> dict:
+        self._cfg(provider)
+        if not company_id or len(company_id) > 100:
+            raise ConnectorError("company is required")
+        if provider == "fiken" and company_id not in readers.allowed_fiken_slugs():
+            raise ConnectorError("this Fiken company is not on the test-company allow-list (BIAP_FIKEN_TEST_COMPANY_SLUGS)")
+        match = next((c for c in self.companies(user, provider) if c["id"] == company_id), None)
+        if not match:
+            raise ConnectorError("this company is not available to the connected login")
+        rec = self.store.get_connection(user, provider) or {}
+        chosen = {"id": match["id"], "name": match["name"]}
+        self.store.put_connection(user, provider, {**rec, "company": chosen})
+        return chosen
+
+    def _import(self, user: str, provider: str, module: str, *, period: Optional[str] = None, company: Optional[str] = None) -> dict:
         if module not in ("risk", "kpi"):
             raise ConnectorError("accounting import supports the risk and kpi modules")
         cfg = self._cfg(provider)
-        rec = self.store.get_connection(user, provider)
-        if not rec or rec.get("needsReconnect"):
-            raise ConnectorError("not connected: connect your accounting system first")
+        rec = self._connected(user, provider)
+        company = company or (rec.get("company") or {}).get("id")
         year = (period or str(int(time.strftime("%Y", time.gmtime(self._now()))) - 1))
         if not (year.isdigit() and len(year) == 4):
             raise ConnectorError("period must be a year such as 2025")

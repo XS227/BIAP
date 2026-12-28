@@ -38,6 +38,14 @@ class Transient(ConnectorError):
     """Timeout, 429 or 5xx: retrying later may work."""
 
 
+class AuthRefused(ConnectorError):
+    """The provider refused or the stored access expired: the customer must connect again."""
+
+
+class NotConnected(ConnectorError):
+    """There is no stored connection for this provider."""
+
+
 Transport = Callable[[str, str, dict, Optional[dict], Optional[dict]], tuple[int, Any]]       # (method, url, headers, params, form) -> (status, json)
 
 
@@ -84,7 +92,7 @@ def _status(status: int) -> None:
     if status == 429 or status >= 500:
         raise Transient(f"provider answered HTTP {status}")
     if status in (401, 403):
-        raise ConnectorError(f"provider refused access (HTTP {status}); reconnect with valid permission")
+        raise AuthRefused(f"provider refused access (HTTP {status}); reconnect with valid permission")
     if status >= 400:
         raise ConnectorError(f"provider answered HTTP {status}")
 
@@ -121,6 +129,15 @@ class TripletexReader:
         status, body = self._t("GET", url, {"Authorization": f"Basic {auth}", "Accept": "application/json"}, params, None)
         _status(status)
         return body
+
+    def companies(self) -> list[dict]:
+        """The employee's own company (read only). Path and field names follow the public docs and are to be verified on a real test account."""
+        who = ((self._get("/token/session/>whoAmI") or {}).get("value")) or {}
+        cid = who.get("companyId")
+        if cid is None:
+            return []
+        c = ((self._get(f"/company/{int(cid)}") or {}).get("value")) or {}
+        return [{"id": str(cid), "name": c.get("name") or "", "orgNumber": c.get("organizationNumber") or None}]
 
     def accounts(self) -> list[dict]:
         body = self._get("/ledger/account", {"count": 1000, "fields": "number,name"}) or {}
@@ -168,6 +185,17 @@ class FikenOAuth:
         return _Secret(token, ttl=float((body or {}).get("expires_in") or 3000))
 
 
+def fiken_companies(access_token: str, *, transport: Transport = requests_transport) -> list[dict]:
+    """GET /companies for the signed-in Fiken user. Only companies on the test-company allow-list are returned (see BIAP_FIKEN_TEST_COMPANY_SLUGS)."""
+    url = f"{FIKEN_API}/companies"
+    _check("GET", url)
+    status, body = transport("GET", url, {"Authorization": f"Bearer {_Secret(access_token).get()}", "Accept": "application/json"}, {"pageSize": 100}, None)
+    _status(status)
+    allowed = allowed_fiken_slugs()
+    return [{"id": str(c["slug"]), "name": c.get("name") or "", "orgNumber": c.get("organizationNumber") or None}
+            for c in (body or []) if isinstance(c, dict) and c.get("slug") and str(c["slug"]) in allowed]
+
+
 class FikenReader:
     provider = "fiken"
 
@@ -213,6 +241,12 @@ class FortnoxReader:
         info = (self._get("/companyinformation") or {}).get("CompanyInformation") or {}
         return {"name": info.get("CompanyName", ""), "currency": "SEK"}
 
+    def companies(self) -> list[dict]:
+        info = (self._get("/companyinformation") or {}).get("CompanyInformation") or {}
+        org = info.get("OrganizationNumber") or None
+        cid = info.get("DatabaseNumber") or org
+        return [{"id": str(cid), "name": info.get("CompanyName", ""), "orgNumber": org}] if cid else []
+
     def financial_years(self) -> list[dict]:
         rows = (self._get("/financialyears") or {}).get("FinancialYears") or []
         return [{"id": r.get("Id"), "from": r.get("FromDate"), "to": r.get("ToDate")} for r in rows if r.get("Id") is not None]
@@ -245,6 +279,13 @@ class EconomicReader:
     def company(self) -> dict:
         body = self._get("/self") or {}
         return {"name": body.get("companyName") or (body.get("company") or {}).get("name", ""), "currency": body.get("baseCurrency", "DKK")}
+
+    def companies(self) -> list[dict]:
+        body = self._get("/self") or {}
+        aid = body.get("agreementNumber")
+        if aid is None:
+            return []
+        return [{"id": str(aid), "name": body.get("companyName") or (body.get("company") or {}).get("name", ""), "orgNumber": (body.get("company") or {}).get("vatNumber") or None}]
 
     def balances(self) -> list[dict]:
         rows = (self._get("/accounts", {"pagesize": 1000}) or {}).get("collection") or []

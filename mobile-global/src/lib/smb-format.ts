@@ -16,9 +16,10 @@ export function localProblems(spec: SmbModuleSpec, rows: Record<string, string>[
   if (rows.length === 0) return ['Enter at least one row.'];
   const required = spec.columns.filter((c) => c.required).map((c) => c.name);
   rows.forEach((r, i) => {
-    for (const name of required) if (!r[name]) out.push(`Row ${i + 1}: ${name} is required.`);
-    for (const group of spec.anyOf) if (!group.some((g) => r[g])) out.push(`Row ${i + 1}: fill in at least one of ${group.join(', ')}.`);
+    for (const name of required) if (!r[name]) out.push(`Row ${i + 1}: ${readableField(name)} is required.`);
+    for (const group of spec.anyOf) if (!group.some((g) => r[g])) out.push(`Row ${i + 1}: fill in at least one of: ${readableList(group)}.`);
   });
+  for (const d of duplicateRows(rows)) out.push(`Row ${d} is an exact copy of an earlier row. Remove it.`);
   if (rows.length < spec.minRows) out.push(`This module needs at least ${spec.minRows} rows (you have ${rows.length}).`);
   return out;
 }
@@ -42,7 +43,7 @@ export function confirmedPdfRow(values: Record<string, string>, period: string, 
 export function pdfCanSave(row: Record<string, string>, required: string[], confirmed: boolean): string[] {
   const out: string[] = [];
   if (!confirmed) out.push('Tick the box to confirm that you checked the figures.');
-  for (const name of required) if (!row[name]) out.push(`${name} is required.`);
+  for (const name of required) if (!row[name]) out.push(`${readableField(name)} is required.`);
   return out;
 }
 
@@ -63,15 +64,22 @@ export function formatMetric(value: number | null | undefined, unit?: string): s
 
 export type Section = { title: string; rows: { label: string; value: string }[] };
 const LABEL_KEYS = ['name', 'product', 'channel', 'stage', 'theme', 'cohort', 'period', 'id', 'item', 'title'];
-function label(k: string) { return k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()); }
-function scalar(v: unknown): string | null {
+function label(k: string) { return k.replace(/Pct$/, ' (%)').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim(); }
+const MONEY_KEYS = /^(revenue|spend|cpa|cpc|contribution|averagePrice|averageUnitCost|unitMargin|revenuePerCustomer|cac|arpu|ltv|target|current|costs)$/;
+let CURRENCY = '';
+/** Display rules by field name: "...Pct" is a percent, "roas" a multiple, money names carry the currency, everything else a plain number. */
+function scalar(v: unknown, key = ''): string | null {
   if (v === null || v === undefined) return '—';
+  if (typeof v === 'number' && /Pct$/.test(key)) return formatMetric(v, '%');
+  if (typeof v === 'number' && /^(roas|elasticity)$/.test(key)) return formatMetric(v, 'x');
+  if (typeof v === 'number' && MONEY_KEYS.test(key) && CURRENCY) return `${formatMetric(v, '')} ${CURRENCY}`;
   if (typeof v === 'number') return formatMetric(v, '');
   if (typeof v === 'string' || typeof v === 'boolean') return String(v);
   return null;
 }
 /** Any module result other than "risk" -> sections of label/value rows. Lists of objects become one section per item; nested objects are skipped, never guessed. */
-export function toSections(result: Record<string, any>): Section[] {
+export function toSections(result: Record<string, any>, currency = ''): Section[] {
+  CURRENCY = currency;
   const out: Section[] = [];
   const top: Section = { title: '', rows: [] };
   for (const [k, v] of Object.entries(result)) {
@@ -84,7 +92,7 @@ export function toSections(result: Record<string, any>): Section[] {
           for (const [ik, iv] of Object.entries(item)) {
             if (LABEL_KEYS.includes(ik) && String(iv) === title) continue;
             if (ik === 'name' && iv && typeof iv === 'object') continue;
-            const s = scalar(iv);
+            const s = scalar(iv, ik);
             if (s !== null) rows.push({ label: label(ik), value: s });
           }
           const nameObj = (item as any).name;
@@ -95,7 +103,7 @@ export function toSections(result: Record<string, any>): Section[] {
         }
       });
     } else {
-      const s = scalar(v);
+      const s = scalar(v, k);
       if (s !== null) top.rows.push({ label: label(k), value: s });
     }
   }
@@ -156,4 +164,16 @@ export function describeProbe(url: string, status: number, isJson: boolean, json
 }
 export function describeNetworkFailure(url: string, message: string): string {
   return `Could not reach ${url} (${message || 'no answer'}). Check the address, the phone's internet and that the address starts with https://.`;
+}
+
+
+/** "current_assets" -> "Current assets": technical column names are never shown on their own. */
+export function readableField(name: string): string { return name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()); }
+export function readableList(names: string[]): string { return names.map(readableField).join(', '); }
+
+/** Rows that are exactly the same twice (typed twice, or saved twice from a file): reported before saving. */
+export function duplicateRows(rows: Record<string, string>[]): number[] {
+  const seen = new Map<string, number>(); const out: number[] = [];
+  rows.forEach((r, i) => { const k = JSON.stringify(Object.keys(r).sort().map((c) => [c, r[c]])); if (seen.has(k)) out.push(i + 1); else seen.set(k, i + 1); });
+  return out;
 }

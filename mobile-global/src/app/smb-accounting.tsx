@@ -4,8 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbChip, SmbScreen, SmbText, smbStyles, useSmbColors, useSmbLang } from '@/components/smb-ui';
-import { smbConnections, smbConnectStart, smbDisconnect, smbImport, smbSaveAccounting, type ConnectionRow, type Proposal } from '@/lib/smb-api';
-import { connectionState, importProblems, proposalToDraft } from '@/lib/smb-format';
+import { smbCompanies, smbConnections, smbConnectStart, smbDisconnect, smbImport, smbSaveAccounting, smbSelectCompany, smbSync, type CompanyChoice, type ConnectionRow, type Proposal } from '@/lib/smb-api';
+import { connectionState, importProblems, proposalToDraft, readableField } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
 
 /** Small business > Accounting link (More). Read-only connections: sign in with the provider, import one year of figures as a PROPOSAL, confirm, save. Nothing is posted or paid. */
@@ -24,6 +24,7 @@ export default function SmbAccountingScreen() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
+  const [companies, setCompanies] = useState<CompanyChoice[] | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -39,6 +40,15 @@ export default function SmbAccountingScreen() {
     await load();
   });
   const disconnect = (c: ConnectionRow) => run(async () => { await smbDisconnect(c.provider, lang); setOpen(null); setProposal(null); await load(); });
+  const openPanel = (c: ConnectionRow) => run(async () => {
+    const next = open === c.provider ? null : c.provider; setOpen(next); setProposal(null); setCompanies(null);
+    if (next) { try { setCompanies((await smbCompanies(c.provider, lang)).companies); } catch (e) { setCompanies([]); setMsg(e instanceof Error ? e.message : t('serverError')); } }
+  });
+  const chooseCompany = (c: ConnectionRow, id: string) => run(async () => { await smbSelectCompany(c.provider, id, lang); setCompany(id); await load(); });
+  const doSync = (c: ConnectionRow) => run(async () => {
+    const p = await smbSync(c.provider, module, year.trim(), lang);
+    setProposal(p); setValues(proposalToDraft(p.fields)); setConfirmed(false); await load();
+  });
   const doImport = (c: ConnectionRow) => run(async () => {
     const p = await smbImport(c.provider, module, year.trim(), company.trim(), lang);
     setProposal(p); setValues(proposalToDraft(p.fields)); setConfirmed(false);
@@ -64,12 +74,15 @@ export default function SmbAccountingScreen() {
       return <SmbCard key={c.provider}>
         <View style={smbStyles.rowBetween}><SmbText bold>{c.label} · {c.country}</SmbText><SmbText small bold color={stateColor[st]}>{stateText[st]}</SmbText></View>
         <SmbText small secondary>{t('accPost')}: {t('accNever')}</SmbText>
+        {st === 'connected' ? <SmbText small secondary>{t('accLastSync')}: {c.lastSyncAt ? String(c.lastSyncAt).replace('T', ' ').slice(0, 16) + ' UTC' : t('accNeverSynced')}{c.company ? ` · ${t('accCompanySelect')}: ${typeof c.company === 'string' ? c.company : c.company.name || c.company.id}` : ''}</SmbText> : null}
+        {st === 'notSetUp' && c.credentialsMissing?.length ? <SmbText small color="#d97706">{t('accMissingCredentials')}: {c.credentialsMissing.join(', ')}</SmbText> : null}
+        {c.sandbox ? <SmbText small secondary>{t('accSandbox')}: {c.sandbox.available ? '' : 'not available. '}{c.sandbox.note}</SmbText> : null}
         {st === 'ready' || st === 'reconnect' ? <>
           {c.kind === 'token' ? <View style={smbStyles.field}><SmbText small bold>{t('accEmployeeToken')}</SmbText>{input(employeeToken, setEmployeeToken, '', true)}</View> : null}
           <SmbButton label={t('accConnect')} onPress={() => void connect(c)} disabled={busy || (c.kind === 'token' && !employeeToken.trim())} />
         </> : null}
         {st === 'connected' ? <View style={smbStyles.rowWrap}>
-          <SmbButton label={t('accImport')} tone="#0ea5e9" onPress={() => { setOpen(open === c.provider ? null : c.provider); setProposal(null); }} />
+          <SmbButton label={t('accImport')} tone="#0ea5e9" onPress={() => void openPanel(c)} />
           <SmbButton label={t('accDisconnect')} tone="#64748b" onPress={() => void disconnect(c)} disabled={busy} />
         </View> : null}
         {st === 'connected' ? <SmbText small secondary>{t('accDisconnectNote')}</SmbText> : null}
@@ -77,18 +90,23 @@ export default function SmbAccountingScreen() {
           <SmbText small secondary>{t('accImportHelp')}</SmbText>
           <View style={smbStyles.rowWrap}><SmbChip label="Altman Z″ / ratios" on={module === 'risk'} onPress={() => setModule('risk')} /><SmbChip label="KPI" on={module === 'kpi'} onPress={() => setModule('kpi')} /></View>
           <SmbText small bold>{t('accYear')}</SmbText>{input(year, setYear, '2025')}
-          {c.provider === 'fiken' ? <><SmbText small bold>{t('accCompany')}</SmbText>{input(company, setCompany, 'company-slug')}</> : null}
+          {companies && companies.length > 0 ? <><SmbText small bold>{t('accChooseCompany')}</SmbText><View style={smbStyles.rowWrap}>{companies.map((k) => <SmbChip key={k.id} label={`${k.name}${k.orgNumber ? ` (${k.orgNumber})` : ''}`} on={company === k.id} onPress={() => void chooseCompany(c, k.id)} />)}</View></> : null}
+          {companies && companies.length === 0 && c.provider !== 'fiken' ? <SmbText small secondary>{t('accNoCompanies')}</SmbText> : null}
+          {c.provider === 'fiken' && (!companies || companies.length === 0) ? <><SmbText small bold>{t('accCompany')}</SmbText>{input(company, setCompany, 'company-slug')}</> : null}
           {importProblems(c.provider, year, company).map((p, i) => <SmbText key={i} small color="#dc2626">{p}</SmbText>)}
-          <SmbButton label={t('accImport')} onPress={() => void doImport(c)} disabled={busy || importProblems(c.provider, year, company).length > 0} />
+          <View style={smbStyles.rowWrap}>
+            <SmbButton label={t('accImport')} onPress={() => void doImport(c)} disabled={busy || importProblems(c.provider, year, company).length > 0} />
+            <SmbButton label={t('accSync')} tone="#0ea5e9" onPress={() => void doSync(c)} disabled={busy || !year.trim()} />
+          </View>
         </View> : null}
       </SmbCard>;
     })}
     {proposal ? <SmbCard tone={Brand.warning}>
       <SmbText bold>{t('accProposal')}</SmbText>
       {proposal.note ? <SmbText small secondary>{proposal.note}</SmbText> : null}
-      {Object.keys(values).map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{k}</SmbText>{input(values[k], (v) => setValues({ ...values, [k]: v }))}</View>)}
-      {proposal.stillMissing.length ? <SmbText small bold color="#d97706">{t('pdfStillMissing')} {proposal.stillMissing.join(', ')}</SmbText> : null}
-      {proposal.stillMissing.map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{k}</SmbText>{input(values[k] || '', (v) => setValues({ ...values, [k]: v }))}</View>)}
+      {Object.keys(values).map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{readableField(k)}</SmbText>{input(values[k], (v) => setValues({ ...values, [k]: v }))}</View>)}
+      {proposal.stillMissing.length ? <SmbText small bold color="#d97706">{t('pdfStillMissing')} {proposal.stillMissing.map(readableField).join(', ')}</SmbText> : null}
+      {proposal.stillMissing.map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{readableField(k)}</SmbText>{input(values[k] || '', (v) => setValues({ ...values, [k]: v }))}</View>)}
       <View style={smbStyles.rowWrap}><SmbChip label={`${confirmed ? '☑' : '☐'} ${t('accProposalCheck')}`} on={confirmed} onPress={() => setConfirmed(!confirmed)} /></View>
       <SmbButton label={t('accSaveProposal')} onPress={() => void save()} disabled={busy || !confirmed} tone={Brand.positive} />
     </SmbCard> : null}

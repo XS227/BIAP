@@ -202,7 +202,7 @@ class CustomerStore:
 
     def list_connections(self, user_id: str) -> dict:
         """Never returns a token: only what the app may show."""
-        keep = ("connectedAt", "updatedAt", "expiresAt", "scope", "company", "needsReconnect")
+        keep = ("connectedAt", "updatedAt", "expiresAt", "scope", "company", "needsReconnect", "lastSyncAt")
         return {p: {k: v for k, v in rec.items() if k in keep} for p, rec in self.load(user_id).get("connections", {}).items()}
 
     def delete_connection(self, user_id: str, provider: str) -> bool:

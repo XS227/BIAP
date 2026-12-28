@@ -165,6 +165,27 @@ def _issue(row: int, column: str, code: str, message: str) -> dict:
     return {"row": row, "column": column, "code": code, "message": message}
 
 
+# Columns that identify a row; two rows equal in all of them are a duplicate. None = "the whole row" (only a fully identical row is a duplicate).
+_KEYS: dict = {"risk": ("period",), "kpi": ("period",), "unit_economics": ("period",), "campaign": ("period", "channel"), "journey": ("stage_order",),
+               "behavior": ("cohort", "period_offset"), "governance": ("kpi_name",), "voc": None, "pricing": None}
+
+
+def _duplicate_key(module: str, rec: dict):
+    cols = _KEYS.get(module)
+    if cols is None:
+        return tuple(sorted((k, str(v)) for k, v in rec.items()))
+    values = tuple(rec.get(c) for c in cols)
+    if any(v is None for v in values):               # an optional key column that is not filled in cannot identify a row
+        return None
+    return tuple(str(v).strip().lower() for v in values)
+
+
+def _duplicate_message(module: str, rec: dict, first: int) -> str:
+    cols = _KEYS.get(module)
+    what = "the same values as" if cols is None else "the same " + " and ".join(cols) + " (" + ", ".join(str(rec.get(c)) for c in cols) + ") as"
+    return f"This row has {what} row {first}. Remove or merge the duplicate before saving."
+
+
 def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
     """-> {'rows': [{name: value}], 'issues': [...], 'missingColumns': [...], 'unknownColumns': [...], 'ok': bool}. Row numbers are 1-based data rows."""
     m = MODULES[module]
@@ -174,7 +195,7 @@ def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
     for group in m.any_of:
         if not present.intersection(group):
             missing.append(" or ".join(group))
-    out, issues = [], []
+    out, issues, seen = [], [], {}
     for n, raw in enumerate(rows, start=1):
         rec: dict = {}
         for i, col in mapping.items():
@@ -204,6 +225,11 @@ def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
             if cur not in CURRENCIES:
                 issues.append(_issue(n, "currency", "invalid_value", f"currency must be one of {', '.join(CURRENCIES)}"))
         if any(v is not None for v in rec.values()):
+            key = _duplicate_key(module, rec)
+            if key is not None and key in seen:
+                issues.append(_issue(n, ",".join(_KEYS.get(module) or ()) or "row", "duplicate_row", _duplicate_message(module, rec, seen[key])))
+            elif key is not None:
+                seen[key] = n
             out.append(rec)
     return {"rows": out, "issues": issues, "missingColumns": missing, "unknownColumns": unknown,
             "ok": not missing and not issues and bool(out)}

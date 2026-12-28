@@ -215,3 +215,12 @@ def test_missing_key_gives_503_not_a_plaintext_fallback(client, monkeypatch, tmp
     r = client.put(B + "/datasets/kpi", headers=A, json={"rows": [{"period": "2026-01", "revenue": "1"}]})
     assert r.status_code == 503
     assert not list((tmp_path / "gdata").rglob("*.json")) and not list((tmp_path / "gdata").rglob("*.enc"))
+
+
+def test_put_replaces_the_dataset_and_get_returns_rows_and_saved_at_per_user(client):
+    two = [{"period": "2026-01", "revenue": "1"}, {"period": "2026-02", "revenue": "2"}]
+    client.put(B + "/datasets/kpi", headers=A, json={"rows": two})
+    client.put(B + "/datasets/kpi", headers=A, json={"rows": two[:1] + [{"period": "2026-03", "revenue": "3"}]})
+    got = client.get(B + "/datasets/kpi", headers=A).json()
+    assert [r["period"] for r in got["rows"]] == ["2026-01", "2026-03"] and got["savedAt"] and got["confirmed"] is True
+    assert client.get(B + "/datasets/kpi", headers=C).status_code == 404

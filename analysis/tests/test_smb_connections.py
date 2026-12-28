@@ -299,3 +299,126 @@ def test_accounting_figures_must_be_confirmed_before_they_are_saved(api):
     row = {"period": "2025", "currency": "NOK", "current_assets": "1", "current_liabilities": "1", "retained_earnings": "1", "operating_income": "1", "total_equity": "1", "total_assets": "2", "total_liabilities": "1"}
     assert api.put("/global/smb/datasets/risk", json={"rows": [row], "source": "accounting"}, headers=A).status_code == 422
     assert api.put("/global/smb/datasets/risk", json={"rows": [row], "source": "accounting", "confirmed": True}, headers=A).json()["saved"] is True
+
+
+# ---------------------------------------------------------------- status extras, companies, selection, sync, error mapping
+FIKEN_COMPANIES = [{"name": "Test AS", "slug": "test-co", "organizationNumber": "999888777"}, {"name": "Real AS", "slug": "real-co", "organizationNumber": "111"}]
+
+
+def test_status_has_last_sync_company_sandbox_and_only_names_of_missing_env(store, monkeypatch, env):
+    monkeypatch.delenv("BIAP_FORTNOX_CLIENT_SECRET")
+    s, _ = svc(store)
+    rows = {x["provider"]: x for x in s.status("u1")}
+    assert all(x["lastSyncAt"] is None and x["company"] is None for x in rows.values())
+    assert all(isinstance(x["sandbox"]["available"], bool) and x["sandbox"]["note"] for x in rows.values())
+    assert rows["fortnox"]["credentialsMissing"] == ["BIAP_FORTNOX_CLIENT_SECRET"] and rows["fiken"]["credentialsMissing"] == []
+    assert SECRET not in repr(rows) and "http" not in " ".join(x["sandbox"]["note"] for x in rows.values())
+
+
+def test_companies_for_each_provider_with_get_only(store, env):
+    s, t = connected(store, [(200, FIKEN_COMPANIES)], expires=2_000_000.0)
+    assert s.companies("u1", "fiken") == [{"id": "test-co", "name": "Test AS", "orgNumber": "999888777"}]          # only allow-listed test companies
+    assert t.calls[0][0] == "GET" and t.calls[0][1] == "https://api.fiken.no/api/v2/companies"
+    store.put_connection("u1", "tripletex", {"employeeToken": "E", "connectedAt": "x"})
+    s, t = svc(store, (200, {"value": {"token": "S"}}), (200, {"value": {"companyId": 77}}), (200, {"value": {"name": "Trip AS", "organizationNumber": "123456789"}}))
+    assert s.companies("u1", "tripletex") == [{"id": "77", "name": "Trip AS", "orgNumber": "123456789"}]
+    assert [m for m, *_ in t.calls] == ["PUT", "GET", "GET"]
+    s, t = connected(store, [(200, {"CompanyInformation": {"CompanyName": "Fort AB", "OrganizationNumber": "556677-8899", "DatabaseNumber": 5}})], expires=2_000_000.0, provider="fortnox")
+    assert s.companies("u1", "fortnox") == [{"id": "5", "name": "Fort AB", "orgNumber": "556677-8899"}]
+    store.put_connection("u1", "e-conomic", {"grantToken": "G", "connectedAt": "x"})
+    s, t = svc(store, (200, {"agreementNumber": 9, "companyName": "Eco ApS", "company": {"vatNumber": "12345678"}}))
+    assert s.companies("u1", "e-conomic") == [{"id": "9", "name": "Eco ApS", "orgNumber": "12345678"}]
+    assert t.calls[0][1] == "https://restapi.e-conomic.com/self"
+
+
+def test_select_company_is_validated_stored_encrypted_and_shown_in_status(store, env):
+    s, _ = connected(store, [(200, FIKEN_COMPANIES)], expires=2_000_000.0)
+    with pytest.raises(r.ConnectorError, match="allow-list"):
+        s.select_company("u1", "fiken", "real-co")                               # not on BIAP_FIKEN_TEST_COMPANY_SLUGS: refused before any call
+    s, _ = connected(store, [(200, FIKEN_COMPANIES)], expires=2_000_000.0)
+    assert s.select_company("u1", "fiken", "test-co") == {"id": "test-co", "name": "Test AS"}
+    row = next(x for x in s.status("u1") if x["provider"] == "fiken")
+    assert row["company"] == {"id": "test-co", "name": "Test AS"} and row["connected"] is True
+    assert store.get_connection("u1", "fiken")["access"] == "OLD"               # the token record is kept
+    s, _ = connected(store, [(200, [])], expires=2_000_000.0)
+    with pytest.raises(r.ConnectorError, match="not available"):
+        s.select_company("u1", "fiken", "test-co")
+    with pytest.raises(r.NotConnected):
+        svc(store)[0].companies("u2", "fiken")
+
+
+def test_sync_uses_the_selected_company_records_last_sync_and_saves_nothing(store, env):
+    s, t = connected(store, [(200, FIKEN_COMPANIES), (200, BAL_NO)], expires=2_000_000.0)
+    s.select_company("u1", "fiken", "test-co")
+    assert next(x for x in s.status("u1") if x["provider"] == "fiken")["lastSyncAt"] is None
+    p = s.sync("u1", "fiken", "kpi", period="2025")                              # no company argument: the selection is used
+    assert p["confirmationRequired"] is True and t.calls[-1][1].startswith("https://api.fiken.no/api/v2/companies/test-co/")
+    assert next(x for x in s.status("u1") if x["provider"] == "fiken")["lastSyncAt"] == "1970-01-12T13:46:40Z"
+    assert store.get_dataset("u1", "kpi") is None
+    s2, _ = connected(store, [(200, [])], expires=2_000_000.0)
+    store.put_connection("u1", "fiken", {**store.get_connection("u1", "fiken"), "lastSyncAt": "before"})
+    with pytest.raises(r.ConnectorError, match="no balances"):
+        s2.import_proposal("u1", "fiken", "kpi", period="2025", company="test-co")
+    assert store.get_connection("u1", "fiken")["lastSyncAt"] == "before"         # a failed import does not count as a synchronisation
+
+
+def test_refused_access_marks_reconnect_in_the_store(store, env):
+    s, _ = connected(store, [(401, None)], expires=2_000_000.0)
+    with pytest.raises(r.AuthRefused):
+        s.companies("u1", "fiken")
+    assert next(x for x in s.status("u1") if x["provider"] == "fiken")["needsReconnect"] is True
+
+
+import hashlib
+UID_A = hashlib.sha256(b"tenant-a").hexdigest()[:24]            # the user id the test token maps to
+
+
+@pytest.fixture()
+def rapi(api, monkeypatch):
+    import global_smb_routes as routes
+    holder = {"t": Mock()}
+    monkeypatch.setattr(routes, "_service", lambda: cn.ConnectionService(routes._store(), transport=holder["t"], now=lambda: 1_000_000.0))
+    return api, holder, routes
+
+
+def test_routes_companies_select_sync_and_status(rapi):
+    api, holder, routes = rapi
+    base = "/global/smb/connections/fiken"
+    assert api.get(base + "/companies", headers=A).status_code == 409                       # not connected
+    routes._store().put_connection(UID_A, "fiken", {"access": "T", "refresh": "R", "expiresAt": 2_000_000.0, "connectedAt": "x"})
+    holder["t"] = Mock((200, FIKEN_COMPANIES))
+    assert api.get(base + "/companies", headers=A).json() == {"companies": [{"id": "test-co", "name": "Test AS", "orgNumber": "999888777"}]}
+    holder["t"] = Mock((200, FIKEN_COMPANIES))
+    assert api.post(base + "/select", json={"company": "test-co"}, headers=A).json() == {"company": {"id": "test-co", "name": "Test AS"}}
+    holder["t"] = Mock((200, FIKEN_COMPANIES))
+    assert api.post(base + "/select", json={"company": "real-co"}, headers=A).status_code == 422
+    holder["t"] = Mock((200, BAL_NO))
+    out = api.post(base + "/sync", json={"module": "risk", "period": "2025"}, headers=A)
+    assert out.status_code == 200 and out.json()["confirmationRequired"] is True and out.json()["fields"]["total_assets"] == 900000.0
+    fk = next(c for c in api.get("/global/smb/connections", headers=A).json()["connections"] if c["provider"] == "fiken")
+    assert fk["lastSyncAt"] == "1970-01-12T13:46:40Z" and fk["company"]["id"] == "test-co" and "access" not in fk
+    assert api.get("/global/smb/datasets", headers=A).json()["datasets"] == {}               # nothing is saved by a sync
+    assert api.post(base + "/sync", json={"module": "pricing"}, headers=A).status_code == 422
+    assert api.get(base + "/companies").status_code == 401
+    assert api.get(base + "/companies", headers={"Authorization": "Bearer tenant-b"}).status_code == 409      # another customer is not connected
+
+
+def test_routes_error_mapping_outage_refusal_and_missing_credentials(rapi, monkeypatch):
+    api, holder, routes = rapi
+    base = "/global/smb/connections/fiken"
+    routes._store().put_connection(UID_A, "fiken", {"access": "T", "refresh": "R", "expiresAt": 2_000_000.0, "connectedAt": "x"})
+    holder["t"] = Mock((503, None))
+    out = api.get(base + "/companies", headers=A)
+    assert out.status_code == 502 and "not reachable" in out.json()["detail"]
+    assert next(c for c in api.get("/global/smb/connections", headers=A).json()["connections"] if c["provider"] == "fiken")["connected"] is True       # an outage keeps the connection
+    holder["t"] = Mock((403, None))
+    out = api.get(base + "/companies", headers=A)
+    body = out.json()
+    assert out.status_code == 422 and body["needsReconnect"] is True and "reconnect" in body["detail"]
+    assert next(c for c in api.get("/global/smb/connections", headers=A).json()["connections"] if c["provider"] == "fiken")["needsReconnect"] is True
+    for name in ("BIAP_FIKEN_CLIENT_ID", "BIAP_FIKEN_CLIENT_SECRET"):
+        monkeypatch.delenv(name)
+    for method, path, body in (("get", "/companies", None), ("post", "/start", {}), ("post", "/sync", {"module": "kpi"}), ("post", "/select", {"company": "x"})):
+        res = getattr(api, method)(base + path, headers=A, **({"json": body} if body is not None else {}))
+        assert res.status_code == 503 and res.json()["missingEnv"] == ["BIAP_FIKEN_CLIENT_ID", "BIAP_FIKEN_CLIENT_SECRET"], path
+        assert SECRET not in res.text and "fid" not in res.text

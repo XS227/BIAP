@@ -4,9 +4,9 @@ import { useFocusEffect } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Brand } from '@/constants/theme';
-import { SmbButton, SmbCard, SmbChip, SmbScreen, SmbText, smbStyles, useSmbColors, useSmbLang } from '@/components/smb-ui';
-import { smbExtractPdf, smbPutFile, smbPutRows, smbSpec, type PutResult } from '@/lib/smb-api';
-import { buildRows, confirmedPdfRow, localProblems, pdfCanSave, pdfToDraft, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
+import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, smbStyles, useSmbColors, useSmbLang } from '@/components/smb-ui';
+import { smbDelete, smbDemo, smbExtractPdf, smbGetDataset, smbPutFile, smbPutRows, smbSpec, type PutResult, type SavedDataset } from '@/lib/smb-api';
+import { buildRows, confirmedPdfRow, localProblems, pdfCanSave, pdfToDraft, readableField, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
 
 type Mode = 'form' | 'file' | 'pdf';
@@ -30,20 +30,30 @@ export default function SmbDataScreen() {
   const [pdfPeriod, setPdfPeriod] = useState('');
   const [pdfCurrency, setPdfCurrency] = useState('');
   const [pdfConfirmed, setPdfConfirmed] = useState(false);
+  const [saved, setSaved] = useState<SavedDataset | null>(null);
+
+  /** Rows as text for the form (what the user saved), so a saved module can be edited instead of retyped. */
+  const toForm = (rows: Record<string, any>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === null || v === undefined ? '' : String(v)])));
+  const loadSaved = async (id: string, fill: boolean) => {
+    try { const d = await smbGetDataset(id, lang); setSaved(d); if (fill) { setForms(toForm(d.rows)); setMode('form'); setChecked(null); setProblems([]); setMsg(t('editSaved')); } }
+    catch { setSaved(null); }
+  };
+  const loadDemo = () => run(async () => { const d = await smbDemo(moduleId, lang); setForms(toForm(d.rows)); setMode('form'); setChecked(null); setProblems([]); setMsg(t('demoLoaded')); });
 
   useFocusEffect(useCallback(() => { smbSpec(lang).then((r) => setSpecs(r.modules)).catch((e) => setMsg(e instanceof Error ? e.message : t('serverError'))); }, [lang]));   // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { void loadSaved(moduleId, false); }, [moduleId]));   // eslint-disable-line react-hooks/exhaustive-deps
   const spec = specs.find((m) => m.id === moduleId);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); } };
   const reset = () => { setForms([{}]); setChecked(null); setProblems([]); setFile(null); setPdf(null); setPdfVals({}); setPdfConfirmed(false); setMsg(''); };
   const describe = (r: PutResult) => [
-    ...(r.missingColumns.length ? [`${t('missingColumns')}: ${r.missingColumns.join(', ')}`] : []),
-    ...r.issues.map((i) => `${i.row ? `Row ${i.row}: ` : ''}${i.column ? `${i.column}: ` : ''}${i.message || ''}`.trim()),
+    ...(r.missingColumns.length ? [`${t('missingColumns')}: ${r.missingColumns.map(readableField).join(', ')}`] : []),
+    ...r.issues.map((i) => `${i.row ? `Row ${i.row}: ` : ''}${i.column ? `${readableField(String(i.column))}: ` : ''}${i.message || ''}`.trim()),
   ];
 
   // ---- manual form
   const rows = buildRows(forms);
   const checkForm = () => { const p = spec ? localProblems(spec, rows) : []; setProblems(p); if (p.length) return; void run(async () => { const r = await smbPutRows(moduleId, rows, { dryRun: true }, lang); setChecked(r); setProblems(describe(r)); }); };
-  const saveForm = () => run(async () => { const r = await smbPutRows(moduleId, rows, {}, lang); setChecked(r); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setForms([{}]); setChecked(null); } });
+  const saveForm = () => run(async () => { const r = await smbPutRows(moduleId, rows, {}, lang); setChecked(r); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setChecked(null); await loadSaved(moduleId, false); } });
 
   // ---- CSV / Excel
   const pickFile = () => run(async () => {
@@ -55,7 +65,7 @@ export default function SmbDataScreen() {
     const res = await smbPutFile(moduleId, a.name || 'data', b64, true, lang);
     setChecked(res); setProblems(describe(res));
   });
-  const saveFile = () => file && run(async () => { const r = await smbPutFile(moduleId, file.name, file.b64, false, lang); setChecked(r); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setFile(null); setChecked(null); } });
+  const saveFile = () => file && run(async () => { const r = await smbPutFile(moduleId, file.name, file.b64, false, lang); setChecked(r); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setFile(null); setChecked(null); await loadSaved(moduleId, true); } });
 
   // ---- PDF (risk module only: annual accounts)
   const pickPdf = () => run(async () => {
@@ -69,7 +79,7 @@ export default function SmbDataScreen() {
   const requiredRisk = (specs.find((m) => m.id === 'risk')?.columns || []).filter((c) => c.required).map((c) => c.name);
   const pdfRow = confirmedPdfRow(pdfVals, pdfPeriod, pdfCurrency);
   const pdfBlockers = pdfCanSave(pdfRow, requiredRisk, pdfConfirmed);
-  const savePdf = () => run(async () => { const r = await smbPutRows('risk', [pdfRow], { source: 'pdf', confirmed: true }, lang); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setPdf(null); setPdfConfirmed(false); } });
+  const savePdf = () => run(async () => { const r = await smbPutRows('risk', [pdfRow], { source: 'pdf', confirmed: true }, lang); setProblems(describe(r)); if (r.saved) { setMsg(t('savedOk')); setPdf(null); setPdfConfirmed(false); await loadSaved('risk', false); } });
   const draft = pdf ? pdfToDraft(pdf) : null;
 
   const input = (value: string, onChange: (v: string) => void, placeholder?: string) =>
@@ -79,8 +89,14 @@ export default function SmbDataScreen() {
     {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
     <SmbCard>
       <SmbText bold>{t('chooseModule')}</SmbText>
-      <View style={smbStyles.rowWrap}>{specs.map((m) => <SmbChip key={m.id} label={m.title.en} on={m.id === moduleId} onPress={() => { setModuleId(m.id); reset(); if (m.id !== 'risk' && mode === 'pdf') setMode('form'); }} />)}</View>
+      <View style={smbStyles.rowWrap}>{specs.map((m) => <SmbChip key={m.id} label={m.title.en} on={m.id === moduleId} onPress={() => { setModuleId(m.id); reset(); setSaved(null); if (m.id !== 'risk' && mode === 'pdf') setMode('form'); }} />)}</View>
       {spec ? <SmbText small secondary>{spec.purpose.en}</SmbText> : null}
+      {saved ? <SmbText small>{t('savedInfo')}: {saved.rows.length} · {String(saved.source || '—')}{saved.savedAt ? ` · ${t('savedOnDate')} ${String(saved.savedAt).slice(0, 10)}` : ''}</SmbText> : <SmbText small secondary>{t('noDataForModule')}</SmbText>}
+      <View style={smbStyles.rowWrap}>
+        {saved ? <SmbButton label="Edit saved data" onPress={() => void loadSaved(moduleId, true)} tone="#0ea5e9" /> : null}
+        <SmbButton label={t('loadDemo')} onPress={() => void loadDemo()} disabled={busy} tone="#7c3aed" />
+        {saved ? <SmbButton label="Delete saved data" tone="#dc2626" onPress={() => void run(async () => { await smbDelete(moduleId, lang); setSaved(null); setForms([{}]); setMsg('Saved data deleted.'); })} /> : null}
+      </View>
     </SmbCard>
     <SmbCard>
       <SmbText bold>{t('howTo')}</SmbText>
@@ -92,15 +108,15 @@ export default function SmbDataScreen() {
     </SmbCard>
 
     {mode === 'form' && spec ? <>
-      {forms.map((f, i) => <SmbCard key={i}>
+      <SmbGrid>{forms.map((f, i) => <SmbCard key={i}>
         <View style={smbStyles.rowBetween}><SmbText bold>{t('row')} {i + 1}</SmbText></View>
         {spec.columns.map((c) => <View key={c.name} style={smbStyles.field}>
-          <SmbText small bold>{c.name}{c.required ? ' *' : ''}</SmbText>
+          <SmbText small bold>{readableField(c.name)}{c.required ? ' *' : ''}</SmbText>
           {input(f[c.name] || '', (v) => setForms(forms.map((x, k) => k === i ? { ...x, [c.name]: v } : x)), c.example === null || c.example === undefined ? '' : String(c.example))}
           <SmbText small secondary>{c.description.en}</SmbText>
         </View>)}
         {forms.length > 1 ? <SmbButton label={t('removeRow')} tone="#64748b" onPress={() => setForms(forms.filter((_, k) => k !== i))} /> : null}
-      </SmbCard>)}
+      </SmbCard>)}</SmbGrid>
       <View style={smbStyles.rowWrap}>
         <SmbButton label={t('addRow')} tone="#0ea5e9" onPress={() => setForms([...forms, {}])} />
         <SmbButton label={busy ? t('checking') : t('check')} onPress={checkForm} disabled={busy} />
@@ -125,13 +141,13 @@ export default function SmbDataScreen() {
         <View style={smbStyles.field}><SmbText small bold>{t('period')} *</SmbText>{input(pdfPeriod, setPdfPeriod, '2025')}</View>
         <View style={smbStyles.field}><SmbText small bold>{t('currency')} *</SmbText>{input(pdfCurrency, setPdfCurrency, 'NOK / SEK / DKK / EUR')}</View>
         {Object.keys(draft.values).map((name) => <View key={name} style={smbStyles.field}>
-          <SmbText small bold>{name}{requiredRisk.includes(name) ? ' *' : ''}</SmbText>
+          <SmbText small bold>{readableField(name)}{requiredRisk.includes(name) ? ' *' : ''}</SmbText>
           {input(pdfVals[name] || '', (v) => setPdfVals({ ...pdfVals, [name]: v }))}
           {draft.flags[name]?.ambiguous ? <SmbText small color="#dc2626">{t('pdfAmbiguous')}</SmbText> : null}
           <SmbText small secondary>{t('pdfFromLine')}: “{draft.flags[name]?.line}”</SmbText>
         </View>)}
         {pdf.stillMissing.length ? <SmbText small bold>{t('pdfStillMissing')}</SmbText> : null}
-        {pdf.stillMissing.map((name) => <View key={name} style={smbStyles.field}><SmbText small bold>{name}{requiredRisk.includes(name) ? ' *' : ''}</SmbText>{input(pdfVals[name] || '', (v) => setPdfVals({ ...pdfVals, [name]: v }))}</View>)}
+        {pdf.stillMissing.map((name) => <View key={name} style={smbStyles.field}><SmbText small bold>{readableField(name)}{requiredRisk.includes(name) ? ' *' : ''}</SmbText>{input(pdfVals[name] || '', (v) => setPdfVals({ ...pdfVals, [name]: v }))}</View>)}
         {pdf.notes.map((n, i) => <SmbText key={i} small secondary>{n}</SmbText>)}
         <View style={smbStyles.rowWrap}><SmbChip label={`${pdfConfirmed ? '☑' : '☐'} ${t('pdfConfirmCheckbox')}`} on={pdfConfirmed} onPress={() => setPdfConfirmed(!pdfConfirmed)} /></View>
         {pdfBlockers.map((b, i) => <SmbText key={i} small color="#dc2626">{b}</SmbText>)}
