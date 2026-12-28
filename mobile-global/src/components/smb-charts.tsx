@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Fonts } from '@/constants/theme';
 import { SmbCard, SmbText, useSmbColors } from '@/components/smb-ui';
 import { compact, formatValue, type ChartSpec, type Series, type Unit } from '@/lib/smb-charts-data';
@@ -8,9 +8,11 @@ import { compact, formatValue, type ChartSpec, type Series, type Unit } from '@/
 const H = 170;
 const AXIS_W = 40;
 
+/** Width of the plot area. Never wider than the window minus the screen and card padding, so a wrong first measurement (before the card has its final width) cannot push columns out of the card. */
 function useWidth() {
   const [w, setW] = useState(0);
-  return [w, (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))] as const;
+  const win = useWindowDimensions().width;
+  return [w > 0 ? Math.min(w, win - 56) : 0, (e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))] as const;
 }
 
 function Legend({ series }: { series: Series[] }) {
@@ -18,10 +20,16 @@ function Legend({ series }: { series: Series[] }) {
   return <View style={st.legend}>{series.map((s) => <View key={s.name} style={st.legendItem}><View style={[st.dot, { backgroundColor: s.color }]} /><Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 10.5 }}>{s.name}</Text></View>)}</View>;
 }
 
-function range(series: Series[], ref?: number) {
+/** Bars start at zero; lines are scaled to their own values (with a margin) so small changes stay visible. */
+function range(series: Series[], ref: number | undefined, kind: 'bars' | 'line') {
   const vals = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   if (ref !== undefined) vals.push(ref);
   let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  if (kind === 'line' && vals.length) {
+    const mn = Math.min(...vals), mx = Math.max(...vals), pad = (mx - mn || Math.abs(mx) || 1) * 0.15;
+    lo = mn - pad; hi = mx + pad;
+    if (mn >= 0 && lo < 0) lo = 0;
+  }
   if (hi === lo) hi = lo + 1;
   return { lo, hi };
 }
@@ -39,8 +47,9 @@ function Plot({ spec }: { spec: Extract<ChartSpec, { kind: 'bars' | 'line' }> })
   const c = useSmbColors();
   const [w, onLayout] = useWidth();
   const [sel, setSel] = useState<number | null>(null);
-  const { lo, hi } = range(spec.series, spec.refLine?.value);
-  const y = (v: number) => ((hi - v) / (hi - lo)) * H;
+  const { lo, hi } = range(spec.series, spec.refLine?.value, spec.kind);
+  const TOP = 10;
+  const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP);
   const plotW = Math.max(0, w - AXIS_W);
   const n = Math.max(1, spec.labels.length);
   const gw = plotW / n;
@@ -48,11 +57,11 @@ function Plot({ spec }: { spec: Extract<ChartSpec, { kind: 'bars' | 'line' }> })
   const cx = (i: number) => AXIS_W + gw * i + gw / 2;
   const every = Math.ceil(n / Math.max(1, Math.floor(plotW / 54)));
   return <View>
-    <View onLayout={onLayout} style={{ height: H + 22 }}>
+    <View onLayout={onLayout} style={{ height: H + 24, overflow: 'hidden' }}>
       {w > 0 ? <>
-        <Text style={[st.axis, { top: -6, color: c.textSecondary }]}>{compact(hi)}{spec.unit === 'pct' ? ' %' : ''}</Text>
+        <Text style={[st.axis, { top: TOP - 7, color: c.textSecondary }]}>{compact(hi)}{spec.unit === 'pct' ? ' %' : ''}</Text>
         <Text style={[st.axis, { top: H - 7, color: c.textSecondary }]}>{compact(lo)}{spec.unit === 'pct' ? ' %' : ''}</Text>
-        <View style={[st.grid, { top: y(0), left: AXIS_W, width: plotW, backgroundColor: c.textSecondary }]} />
+        {lo <= 0 && hi >= 0 ? <View style={[st.grid, { top: y(0), left: AXIS_W, width: plotW, backgroundColor: c.textSecondary }]} /> : null}
         {spec.refLine ? <><View style={[st.grid, { top: y(spec.refLine.value), left: AXIS_W, width: plotW, backgroundColor: '#d97706', opacity: 0.9 }]} /><Text style={[st.refLabel, { top: y(spec.refLine.value) - 13, right: 0 }]}>{spec.refLine.label}</Text></> : null}
         {spec.kind === 'bars' ? spec.labels.map((_, i) => spec.series.map((s, k) => {
           const v = s.values[i]; if (v === null) return null;

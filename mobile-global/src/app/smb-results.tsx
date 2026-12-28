@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -29,6 +29,7 @@ export default function SmbResultsScreen() {
   const [view, setView] = useState<View3 | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const params = useLocalSearchParams<{ view?: string; module?: string }>();   // deep links: /smb-results?module=kpi&view=both
 
   const calc = useCallback(async (id: string, has: boolean) => {
     setResult(null); setRows([]); setMsg('');
@@ -39,10 +40,11 @@ export default function SmbResultsScreen() {
   useFocusEffect(useCallback(() => {
     (async () => {
       try {
-        const stored = (await AsyncStorage.getItem(VIEW_KEY)) as View3 | null; if (stored) setView(stored);
+        const stored = (['table', 'charts', 'both'].includes(String(params.view)) ? params.view : await AsyncStorage.getItem(VIEW_KEY)) as View3 | null; if (stored) setView(stored);
         const [sp, ds] = await Promise.all([smbSpec(lang), smbList(lang)]);
         setSpecs(sp.modules); setDatasets(ds.datasets);
-        const first = ds.datasets[moduleId] ? moduleId : Object.keys(ds.datasets)[0] || moduleId;
+        const want = params.module && ds.datasets[String(params.module)] ? String(params.module) : moduleId;
+        const first = ds.datasets[want] ? want : Object.keys(ds.datasets)[0] || want;
         setModuleId(first); await calc(first, Boolean(ds.datasets[first]));
       } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); }
     })();
