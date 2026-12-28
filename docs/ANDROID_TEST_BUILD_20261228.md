@@ -39,3 +39,10 @@ Alternative without touching nginx: a separate DNS name with its own certificate
 * Own signing key (created by EAS for this package): certificate SHA-256 `f64f6891af71337adbf3e64da82c40044f1baf53897c48a8a946c1a0df7425be`. Checked with `deploy/staging-smb/apk_info.py`: zip intact, signature scheme v2 present, manifest holds the new package name. (The signature maths themselves were not verified: `apksigner` is not on the server.)
 * **Download:** https://expo.dev/artifacts/eas/Jc11hC6-5Z9emNzwpHk921ZGLQ9kULj9OfUJHeTsJ_A.apk  (build `172b72ea-34b2-4add-9547-3292abee7236`; downloaded and read by me: HTTP 200, 129,751,296 bytes).
 * No token in the APK. Secure connection to the test backend still needs the public HTTPS address described above (nginx change that I did not make); until then use the Termius web test. The main service, the market caches and Research are untouched; nothing merged.
+
+---
+# Status of the HTTPS connection (checked 2026-12-28)
+* **Not active.** `https://<production-domain>/smb-test/...` answers 404 (no route exists). The test API listens on `127.0.0.1:8301` only.
+* **I cannot enable it:** adding the route needs a change in the root-owned nginx configuration (and the certificates are root-readable only); I have no root and did not work around that. Ready-to-apply block: `deploy/staging-smb/nginx-smb-test.conf.example` (apply with `nginx -t && systemctl reload nginx`).
+* **After it is applied**, the address to type in *Test server* is `https://<production-domain>/smb-test` (no trailing slash), and the token is read in Termius with `cat ~/biap-smb-staging/secrets/tester.token` (long-press to copy; paste it into the app's token field). A new token: `python deploy/staging-smb/mint_token.py tester`. I will then test the public address end to end.
+* Sample files and expected numbers: `docs/smb/samples/README.md`.
