@@ -2,8 +2,16 @@ import { GLOBAL_API_BASE } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 import { errorText, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
+import { getSmbTestServer } from '@/lib/smb-test-server';
 
 const BASE = `${GLOBAL_API_BASE}/global/smb`;
+
+/** Normal builds: the signed-in session and the normal server. Test builds with a saved test server: that server and its test token only (the real session is never sent there). */
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const t = await getSmbTestServer();
+  if (!t) return authFetch(`${BASE}${path}`, init);
+  return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${t.token}` } });
+}
 
 /** Thrown for every failed call; ``message`` is already user-readable (English; other languages use smbText keys). */
 export class SmbError extends Error { constructor(message: string, public status: number) { super(message); } }
@@ -13,7 +21,7 @@ async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en
   const timer = setTimeout(() => stop.abort(), 90000);                      // PDF reading can run OCR; never spin for ever
   let r: Response;
   try {
-    r = await authFetch(`${BASE}${path}`, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) }, signal: stop.signal });
+    r = await send(path, { ...init, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) }, signal: stop.signal });
   } catch {
     throw new SmbError(smbText(lang, 'network'), 0);
   } finally { clearTimeout(timer); }
@@ -44,7 +52,8 @@ export const smbDelete = (module: string, lang: SmbLang = 'en') => call<{ delete
 /** Accounting providers: reuses the accounting module's status route (404 when that module is off). */
 export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ providers: any[]; note?: string } | null> {
   try {
-    const r = await authFetch(`${GLOBAL_API_BASE}/global/accounting/status`, { headers: { Accept: 'application/json' } });
+    const t = await getSmbTestServer();
+    const r = t ? await fetch(`${t.base}/global/accounting/status`, { headers: { Accept: 'application/json', Authorization: `Bearer ${t.token}` } }) : await authFetch(`${GLOBAL_API_BASE}/global/accounting/status`, { headers: { Accept: 'application/json' } });
     if (!r.ok) return null;
     return await r.json();
   } catch { return null; }

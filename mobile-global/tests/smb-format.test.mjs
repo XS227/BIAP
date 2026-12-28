@@ -81,3 +81,11 @@ test('accounting import: proposal becomes editable text, connection states and i
   assert.deepEqual(F.importProblems('fortnox', '2025', ''), []);
   assert.equal(F.importProblems('fiken', '2025', '').length, 1); assert.equal(F.importProblems('fiken', '25', 'x').length, 1);
 });
+
+test('test-server address check: http(s) host only, no credentials or odd characters', () => {
+  assert.equal(F.cleanBase(' https://test.example.org/ '), 'https://test.example.org');
+  assert.equal(F.cleanBase('http://10.0.0.5:8301'), 'http://10.0.0.5:8301');
+  assert.equal(F.cleanBase('https://user:pw@host'), null);
+  assert.equal(F.cleanBase('ftp://host'), null);
+  assert.equal(F.cleanBase('https://host/a b'), null);
+});

@@ -15,6 +15,7 @@ import { AI_ANALYSIS_SERVER_ROUTE_AVAILABLE } from '@/lib/help-guides';
 import { tr } from '@/lib/agent-i18n';
 import { smbAvailable } from '@/lib/smb-api';
 import { smbText } from '@/lib/smb-i18n';
+import { SMB_TEST_BUILD } from '@/lib/smb-test-server';
 
 type Item = { icon:string; title:string; sub:string; onPress:()=>void; accent?:string };
 
@@ -47,6 +48,7 @@ export default function MoreScreen(){
     ...(AI_ANALYSIS_SERVER_ROUTE_AVAILABLE?[{icon:'✨',title:'AI Company Analysis',sub:'Strengths, weaknesses, risks and missing data written from stored BIAP results. AI-generated, not investment advice.',onPress:()=>router.push('/ai-analysis' as never),accent:'#7c3aed'} as Item]:[]),
     {icon:'🔎',title:'Audit Analysis',sub:'Accruals, cash-flow divergence, Beneish, Altman and Zmijewski checks on stored data, with inputs and sources.',onPress:()=>router.push('/audit' as never),accent:Brand.warning},
     {icon:'📒',title:'Accounting & ERP Agent',sub:'Scan or upload invoices, check them, and prepare journal entries for your approval. Drafts only; nothing is posted or paid.',onPress:()=>router.push('/accounting' as never),accent:Brand.dataViolet},
+    ...(SMB_TEST_BUILD?[{icon:'🧪',title:'My Company: test server',sub:'Test build only. Address and test token of the test backend.',onPress:()=>router.push('/smb-test-server' as never),accent:Brand.warning} as Item]:[]),
     ...(smbOn?[
       {icon:'🏪',title:smbText('en','moreDataTitle'),sub:smbText('en','moreDataSub'),onPress:()=>router.push('/smb-data' as never),accent:Brand.positive} as Item,
       {icon:'📊',title:smbText('en','moreResultsTitle'),sub:smbText('en','moreResultsSub'),onPress:()=>router.push('/smb-results' as never),accent:Brand.primary} as Item,

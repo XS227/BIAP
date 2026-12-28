@@ -133,3 +133,10 @@ export function importProblems(provider: string, period: string, company: string
   if (provider === 'fiken' && !company.trim()) out.push('Enter the Fiken company slug.');
   return out;
 }
+
+/** Accepts https://host[:port][/path] (or http:// for a tunnel/LAN test); returns the clean base or null. */
+export function cleanBase(raw: string): string | null {
+  const v = raw.trim().replace(/\/+$/, '');
+  return /^https?:\/\/[A-Za-z0-9.-]+(:\d{2,5})?(\/[A-Za-z0-9._~\-\/]*)?$/.test(v) ? v : null;
+}
+
