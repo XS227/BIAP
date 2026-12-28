@@ -45,7 +45,7 @@ test('toSections: lists of objects become sections; nested objects and bookkeepi
   assert.equal(u[0].title, 'Customer acquisition cost'); assert.equal(u[0].rows[0].value, '120 NOK');
 });
 test('server errors map to honest messages', () => {
-  assert.equal(F.errorText(404, {}), 'notEnabled'); assert.equal(F.errorText(401, {}), 'notSignedIn'); assert.equal(F.errorText(503, {}), 'storeNotReady');
+  assert.equal(F.errorText(404, { detail: 'Not Found' }), 'notEnabled'); assert.equal(F.errorText(401, {}), 'notSignedIn'); assert.equal(F.errorText(503, {}), 'storeNotReady');
   assert.deepEqual(F.errorText(422, { detail: 'bad file' }), { detail: 'bad file' }); assert.equal(F.errorText(500, {}), 'serverError');
 });
 test('accounting providers: the four Nordic ones come first, status only, sandbox hidden, "built" only for a read-only client', () => {
@@ -88,4 +88,10 @@ test('test-server address check: http(s) host only, no credentials or odd charac
   assert.equal(F.cleanBase('https://user:pw@host'), null);
   assert.equal(F.cleanBase('ftp://host'), null);
   assert.equal(F.cleanBase('https://host/a b'), null);
+});
+
+test('404 from the API (modules off) differs from a 404 page that never reached the API', () => {
+  assert.equal(F.errorText(404, { detail: 'Not Found' }), 'notEnabled');
+  assert.equal(F.errorText(404, {}), 'routeMissing');
+  assert.ok(I.smbText('en', 'routeMissing').includes('address'));
 });

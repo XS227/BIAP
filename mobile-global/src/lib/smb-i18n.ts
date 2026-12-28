@@ -14,6 +14,7 @@ const EN = {
   // common
   back: 'Back',
   notEnabled: 'Small-business modules are not enabled on this server yet.',
+  routeMissing: 'This address does not reach the BIAP server (no API answered). Check the address.',
   notSignedIn: 'Sign in again to use your company data.',
   storeNotReady: 'The encrypted store is not set up on this server yet. Nothing was saved.',
   serverError: 'The server could not complete the request. Nothing was changed.',

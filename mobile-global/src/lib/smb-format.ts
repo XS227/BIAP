@@ -102,8 +102,8 @@ export function toSections(result: Record<string, any>): Section[] {
   return top.rows.length ? [top, ...out] : out;
 }
 
-export function errorText(status: number, body: any): 'notEnabled' | 'notSignedIn' | 'storeNotReady' | 'serverError' | { detail: string } {
-  if (status === 404) return 'notEnabled';
+export function errorText(status: number, body: any): 'notEnabled' | 'routeMissing' | 'notSignedIn' | 'storeNotReady' | 'serverError' | { detail: string } {
+  if (status === 404) return body && typeof body.detail === 'string' ? 'notEnabled' : 'routeMissing';   // JSON 404 = the API has the modules off; a page without JSON = the address does not reach the API (web server route missing)
   if (status === 401 || status === 403) return 'notSignedIn';
   if (status === 503) return 'storeNotReady';
   if (status === 422 && body && typeof body.detail === 'string') return { detail: body.detail };

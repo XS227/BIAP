@@ -58,3 +58,11 @@ What it does, in order: checks that the anchor line exists exactly once and that
 Nothing else in the file changes. The script is repeatable (it detects its own markers). Re-run only the checks: `bash …/enable-https-route.sh check`. **Undo:** `bash …/enable-https-route.sh rollback` (restores the newest backup, `nginx -t`, reload).
 The block holds no token. Not covered: rate limiting (needs a zone in the `http` context); the 7-day token expiry and the API's own 401 are the access control. Address for the app: `https://biap.dadashi.no/smb-test`.
 The main service, research datasets and `main` are not touched by the script; I tested only its insertion step on a copy of the config (one anchor, 15 lines added, inside the TLS server block) and the shell syntax; `nginx -t` itself needs root and was not run.
+
+---
+# Diagnosis 2026-12-28 evening: "Small-business modules are not enabled on this server yet"
+* **Backend is fine:** the test API runs (`SMB_MODULES_ENABLED=1`), spec/datasets/connections/compute answer 200 with a valid token. Token `tester`: HS256, claim `userId`, about 150 h left. Verified locally: no token 401, valid 200, **expired 401**, wrong signature 401, garbage 401.
+* **Cause:** the nginx route is **not installed yet**. `https://biap.dadashi.no/smb-test/global/smb/spec` answers an nginx HTML 404 with and without a token, and `/etc/nginx/sites-enabled/biap-dadashi` is unchanged (last modified 1 Sep). The installed APK (0.3.29) shows the "not enabled" text for *every* 404, so an nginx 404 looks like a switched-off feature.
+* **Fix needed (root, one command):** `bash /home/ubuntu/wt-smb-nordic/deploy/staging-smb/enable-https-route.sh` (backup, `nginx -t`, reload only on success, then 401/401/200 checks). I cannot run it: no root.
+* **App wording fixed in the source (not in the installed APK, no new build made):** a 404 without JSON now says "This address does not reach the BIAP server…" (`routeMissing`); only a JSON 404 means "modules off". Test added (mobile tests pass).
+* **Compatibility with the installed APK:** it calls `<address>/global/smb/...` with `Authorization: Bearer <token>`, which is exactly what the route forwards (prefix `/smb-test/` is stripped); typed address: `https://biap.dadashi.no/smb-test`. No token change needed (not expired); to mint another: `python deploy/staging-smb/mint_token.py tester`.
