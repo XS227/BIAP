@@ -5,7 +5,7 @@ export type Series = { name: string; color: string; values: (number | null)[] };
 export type ChartSpec =
   | { kind: 'bars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; note?: string }
   | { kind: 'line'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; note?: string }
-  | { kind: 'hbars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; values: (number | null)[]; colors?: string[]; note?: string }
+  | { kind: 'hbars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; values: (number | null)[]; colors?: string[]; ref?: { value: number; label: string }; note?: string }
   | { kind: 'gauge'; id: string; title: string; value: number; min: number; max: number; zones: { from: number; to: number; color: string; label: string }[]; caption: string }
   | { kind: 'heat'; id: string; title: string; rowLabels: string[]; colLabels: string[]; values: (number | null)[][]; note?: string }
   | { kind: 'funnel'; id: string; title: string; labels: string[]; values: number[]; notes: string[] };
@@ -43,7 +43,7 @@ export function fieldLabel(name: string, spec?: { columns?: { name: string; labe
   return spec?.columns?.find((c) => c.name === name)?.label || field(name);
 }
 
-export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec[] {
+export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: ChartContext): ChartSpec[] {
   const out: ChartSpec[] = [];
   const cur = String(rows.find((r) => r.currency)?.currency || '') || undefined;
   if (!result || result.available === false) return out;
@@ -62,6 +62,26 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
     const rpc = ps.map((p) => num(p.revenuePerCustomer));
     if (ok(rpc)) out.push({ kind: 'line', id: 'kpi-rpc', title: 'Revenue per customer', unit: 'money', currency: cur, labels: pl, series: [{ name: 'Revenue per customer', color: PALETTE[1], values: rpc }] });
   }
+  if (moduleId === 'kpi') {
+    const rs = sorted(rows, 'period'); const labels = rs.map((r) => String(r.period));
+    const rev = rs.map((r) => num(r.revenue)), cost = rs.map((r) => num(r.costs));
+    const profit = rev.map((v, i) => (v !== null && cost[i] !== null ? v - (cost[i] as number) : null));
+    if (ok(rev) && ok(cost)) out.push({ kind: 'line', id: 'kpi-trend', title: 'Revenue and cost trend', unit: 'money', currency: cur, labels, series: [{ name: 'Revenue', color: PALETTE[0], values: rev }, { name: 'Costs', color: PALETTE[1], values: cost }] });
+    if (ok(profit)) out.push({ kind: 'bars', id: 'kpi-profit', title: 'Profitability (revenue minus costs)', unit: 'money', currency: cur, labels, series: [{ name: 'Profit', color: PALETTE[2], values: profit }], note: 'Calculated from the saved revenue and costs; a negative bar is a loss.' });
+    const tg = rs.map((r) => num(r.target_revenue));
+    if (ok(tg) && ok(rev)) out.push({ kind: 'bars', id: 'kpi-target-actual', title: 'Revenue: target and actual', unit: 'money', currency: cur, labels, series: [{ name: 'Actual', color: PALETTE[0], values: rev }, { name: 'Target', color: PALETTE[4], values: tg }] });
+    if (rs.length >= 2) {
+      const a = rs[rs.length - 2], b = rs[rs.length - 1];
+      const m = (k: string) => [num(a[k]), num(b[k])];
+      const pr = (r: Row) => (num(r.revenue) !== null && num(r.costs) !== null ? (num(r.revenue) as number) - (num(r.costs) as number) : null);
+      const items: { label: string; metric: string; prev: number | null; cur: number | null }[] = [
+        { label: 'Revenue', metric: 'revenue', prev: m('revenue')[0], cur: m('revenue')[1] }, { label: 'Costs', metric: 'costs', prev: m('costs')[0], cur: m('costs')[1] }, { label: 'Profit', metric: 'profit', prev: pr(a), cur: pr(b) }];
+      const ch = changeBars(`Change ${String(a.period)} to ${String(b.period)} (green = better, red = worse)`, 'kpi-changes', items.map((x) => ({ label: x.label, metric: x.metric, previous: x.prev, current: x.cur })));
+      if (ch) out.push(ch);
+      if (items.every((x) => x.prev !== null && x.cur !== null)) out.push({ kind: 'bars', id: 'kpi-period-compare', title: `Period comparison: ${String(a.period)} vs ${String(b.period)}`, unit: 'money', currency: cur, labels: items.map((x) => x.label),
+        series: [{ name: String(a.period), color: PALETTE[5], values: items.map((x) => x.prev) }, { name: String(b.period), color: PALETTE[0], values: items.map((x) => x.cur) }] });
+    }
+  }
   if (moduleId === 'risk') {
     const ys: Row[] = [...(result.years || [])].sort((a, b) => String(a.period).localeCompare(String(b.period)));
     const latest = ys[ys.length - 1];
@@ -70,12 +90,12 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
       const lo = z.thresholds?.distressBelow ?? 1.1, hi = z.thresholds?.safeAbove ?? 2.6;
       const max = Math.max(hi + 2, Math.ceil(z.value + 0.5)), min = Math.min(0, Math.floor(z.value - 0.5));
       out.push({ kind: 'gauge', id: 'risk-gauge', title: `Altman Z″ risk gauge (${latest.period})`, value: z.value, min, max,
-        zones: [{ from: min, to: lo, color: '#dc2626', label: 'Distress' }, { from: lo, to: hi, color: '#d97706', label: 'Grey zone' }, { from: hi, to: max, color: '#16a34a', label: 'Safe' }],
-        caption: `Z″ = ${z.value.toFixed(2)} · distress below ${lo}, safe above ${hi}` });
+        zones: [{ from: min, to: lo, color: '#dc2626', label: 'Distress' }, { from: lo, to: hi, color: '#d97706', label: 'Grey zone' }, { from: hi, to: max, color: '#16a34a', label: 'Safe zone' }],
+        caption: `Z″ = ${z.value.toFixed(2)} · distress zone below ${lo}, safe zone above ${hi}. Screening signal, not a guarantee: the safe zone does not rule out bankruptcy.` });
     }
     const labels = ys.map((y) => String(y.period)); const rs = sorted(rows, 'period');
     const zs = ys.map((y) => (y.altman?.available ? num(y.altman.value) : null));
-    if (ys.length > 1 && ok(zs)) out.push({ kind: 'bars', id: 'risk-zyear', title: 'Altman Z″ by year', unit: 'num', labels, series: [{ name: 'Z″', color: PALETTE[4], values: zs }], refLine: { value: z?.thresholds?.safeAbove ?? 2.6, label: 'Safe above' } });
+    if (ys.length > 1 && ok(zs)) out.push({ kind: 'bars', id: 'risk-zyear', title: 'Altman Z″ by year', unit: 'num', labels, series: [{ name: 'Z″', color: PALETTE[4], values: zs }], refLine: { value: z?.thresholds?.safeAbove ?? 2.6, label: 'Safe-zone threshold' }, note: 'Screening signal, not a guarantee.' });
     const get = (k: string) => rs.map((r) => num(r[k]));
     const hist: Series[] = ([['revenue', 'Revenue', 0], ['gross_profit', 'Gross profit', 5], ['operating_income', 'Operating income', 1], ['net_income', 'Net income', 2]] as [string, string, number][])
       .map(([k, n, c]) => ({ name: n, color: PALETTE[c], values: get(k) })).filter((s) => ok(s.values));
@@ -97,7 +117,10 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
     const ch: Row[] = result.channels || []; const labels = ch.map((c) => String(c.channel));
     const rs = rows; const by = (k: string) => labels.map((l) => rs.filter((r) => String(r.channel) === l).reduce((a, r) => a + (num(r[k]) || 0), 0));
     out.push({ kind: 'bars', id: 'camp-spend', title: 'Spend vs revenue by channel', unit: 'money', currency: cur, labels, series: [{ name: 'Spend', color: PALETTE[1], values: by('spend') }, { name: 'Revenue', color: PALETTE[0], values: by('revenue') }] });
-    out.push({ kind: 'hbars', id: 'camp-roas', title: 'Return on ad spend (ROAS)', unit: 'x', labels, values: ch.map((c) => num(c.roas)), colors: ch.map((c) => (num(c.roas) !== null && (num(c.roas) as number) >= 1 ? '#16a34a' : '#dc2626')), note: 'Above 1× the channel earned more than it cost.' });
+    const be = breakEvenRoas(ctx, result);
+    out.push({ kind: 'hbars', id: 'camp-roas', title: 'Return on ad spend (ROAS)', unit: 'x', labels, values: ch.map((c) => num(c.roas)),
+      colors: ch.map((c) => (be !== null && num(c.roas) !== null ? ((num(c.roas) as number) >= be ? DIR.better : DIR.worse) : DIR.neutral)), ref: be !== null ? { value: be, label: `Break-even ROAS ${be.toFixed(2)}×` } : undefined,
+      note: be !== null ? 'Above the break-even line the channel covered its direct costs; ROAS above 1 or above break-even is not a guarantee of profit (other costs are not included).' : 'ROAS is revenue per unit of ad spend. ROAS above 1 is not a guarantee of profit; no break-even ROAS is available for these data.' });
     out.push({ kind: 'hbars', id: 'camp-cpa', title: 'Cost per conversion', unit: 'money', currency: cur, labels, values: ch.map((c) => num(c.cpa)) });
     out.push({ kind: 'hbars', id: 'camp-ctr', title: 'Click-through rate', unit: 'pct', labels, values: ch.map((c) => num(c.ctrPct)) });
     const periods = [...new Set(rs.map((r) => String(r.period)))].sort();
@@ -144,8 +167,9 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
     out.push({ kind: 'hbars', id: 'gov-status', title: 'KPI status', unit: 'num', labels: ['On track', 'At risk', 'Off track'], values: [cnt('on_track'), cnt('at_risk'), cnt('off_track')], colors: ['#16a34a', '#d97706', '#dc2626'] });
     const dir = (k: string) => String(rows.find((r) => String(r.kpi_name) === k)?.direction || 'higher').toLowerCase();
     const att = it.map((x) => { const c = num(x.current), t = num(x.target); if (c === null || t === null || t === 0) return null; const lower = dir(String(x.kpi)).startsWith('l'); return lower ? (c === 0 ? 200 : (t / c) * 100) : (c / t) * 100; });
-    out.push({ kind: 'hbars', id: 'gov-att', title: 'Progress towards target', unit: 'pct', labels: it.map((x) => String(x.kpi)), values: att.map((v) => (v === null ? null : Math.round(v * 10) / 10)), colors: it.map((x) => (x.status === 'off_track' ? '#dc2626' : x.status === 'at_risk' ? '#d97706' : '#16a34a')), note: '100 % = target reached (for "lower is better" KPIs the ratio is inverted).' });
+    out.push({ kind: 'hbars', id: 'gov-att', title: 'Progress towards target', unit: 'pct', ref: { value: 100, label: 'Target 100 %' }, labels: it.map((x) => String(x.kpi)), values: att.map((v) => (v === null ? null : Math.round(v * 10) / 10)), colors: it.map((x) => (x.status === 'off_track' ? '#dc2626' : x.status === 'at_risk' ? '#d97706' : '#16a34a')), note: '100 % = target reached (for "lower is better" KPIs the ratio is inverted).' });
   }
+  if (ctx?.insight) { const ic = insightCharts(ctx.insight); for (const c of ic) if (!out.some((o) => o.id === c.id)) out.push(c); }
   return out.filter((c) => (c.kind === 'bars' || c.kind === 'line' ? c.series.some((s) => ok(s.values)) : c.kind === 'hbars' ? ok(c.values) : true));
 }
 
@@ -159,4 +183,103 @@ export function forecastChart(fc: Record<string, any> | null | undefined, curren
   return { kind: 'line', id: 'advisor-forecast', title: 'Monthly revenue: history and straight-line forecast', unit: 'money', currency, labels, note: 'Estimate. The range is the typical deviation of past months around the line, not a confidence level.',
     series: [{ name: 'Revenue (calculated)', color: PALETTE[0], values: pad(hist.map((h) => h.revenue), true) }, { name: 'Forecast (estimate)', color: PALETTE[1], values: pad(pts.map((p) => p.value), false) },
       { name: 'Low', color: PALETTE[5], values: pad(pts.map((p) => p.low), false) }, { name: 'High', color: PALETTE[5], values: pad(pts.map((p) => p.high), false) }] };
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// v0.3.33: direction semantics, insights and what-if types, extra charts. Every number is read from the server's results; nothing is estimated here.
+export type Direction = 'better' | 'worse' | 'neutral' | 'unknown';
+/** Colours mean "better / worse", never "up / down". */
+export const DIR = { better: '#16a34a', worse: '#dc2626', neutral: '#64748b', unknown: '#94a3b8' } as const;
+export const directionColor = (d: string | null | undefined): string => (d === 'better' ? DIR.better : d === 'worse' ? DIR.worse : d === 'neutral' ? DIR.neutral : DIR.unknown);
+export const directionWord = (d: string | null | undefined): string => (d === 'better' ? 'Better' : d === 'worse' ? 'Worse' : d === 'neutral' ? 'Neutral' : 'Unknown');
+const RISE_BAD = /cost|expense|churn|cac\b|acquisition cost|debt|liabilit|cpa|cpc|complaint|payback|drop.?off|leverage|overdue/i;
+/** True when a rise in this metric is worse (costs, churn, CAC, debt). Used only when the server did not supply a direction. */
+export const risesIsWorse = (metric: string): boolean => RISE_BAD.test(String(metric));
+export function directionOfChange(metric: string, previous: number | null, current: number | null): Direction {
+  if (previous === null || current === null || previous === current) return previous === null || current === null ? 'unknown' : 'neutral';
+  const up = current > previous; return risesIsWorse(metric) ? (up ? 'worse' : 'better') : (up ? 'better' : 'worse');
+}
+
+export type InsightEvidence = { metric: string; value: number | string | null; unit?: string | null };
+export type InsightRow = { label: string; previous: number | null; current: number | null; change: number | null; changePct: number | null; unit?: string | null; direction: Direction };
+export type Insight = {
+  module: string; available: boolean; reason?: string; sample: boolean; currency: string | null; period: { from?: string | null; to?: string | null; label?: string | null } | null; source: string;
+  executiveSummary: string; keyFindings: { text: string; basis: 'calculated' | 'estimated' }[]; positive: { text: string; evidence?: InsightEvidence[] }[];
+  risks: { text: string; severity: 'high' | 'medium' | 'low'; evidence?: InsightEvidence[] }[];
+  periodComparison: { available: boolean; reason?: string; rows: InsightRow[] };
+  actions: { priority: number; text: string; horizon: 'short' | 'long' }[]; missingInformation: { field: string; neededFor: string }[]; improve: { field: string; unlocks: string }[]; limits: string[];
+};
+export type ScenarioChanges = { priceChangePct?: number; volumeChangePct?: number; costChangePct?: number; adBudgetChangePct?: number; marginChangePct?: number; cashChange?: number; debtChange?: number };
+export type ScenarioResult = {
+  simulation: boolean; label: string; assumptions: string[]; baseline: Record<string, any>; scenario: Record<string, any>;
+  delta: { metric: string; baseline: number | null; scenario: number | null; change: number | null; unit?: string | null; direction: Direction }[]; unavailable: { what: string; why: string }[]; unchanged: string;
+};
+export type ChartContext = { insight?: Insight | null; breakEvenRoas?: number | null };
+
+/** Break-even ROAS only when the server provides it (context, result or insight evidence). Never computed or assumed here. */
+export function breakEvenRoas(ctx: ChartContext | undefined, result?: Row): number | null {
+  const direct = num(ctx?.breakEvenRoas) ?? num(result?.breakEvenRoas);
+  if (direct !== null && direct > 0) return direct;
+  for (const e of [...(ctx?.insight?.positive || []), ...(ctx?.insight?.risks || [])].flatMap((x) => x.evidence || [])) {
+    if (/break.?even\s*roas/i.test(e.metric)) { const v = num(e.value); if (v !== null && v > 0) return v; }
+  }
+  return null;
+}
+
+export const unitOf = (u: string | null | undefined): Unit => { const x = String(u ?? '').toLowerCase(); return x === 'pct' || x === '%' || x === 'percent' ? 'pct' : x === 'x' || x === '×' || x === 'ratio_x' ? 'x' : x === 'money' || /^[A-Z]{3}$/.test(String(u ?? '')) ? 'money' : 'num'; };
+
+/** Horizontal change bars: width = size of the % change, colour = better/worse by the metric's real meaning, arrow = direction of the number. */
+export function changeBars(title: string, id: string, items: { label: string; metric?: string; previous: number | null; current: number | null; changePct?: number | null; direction?: Direction }[]): ChartSpec | null {
+  const rows = items.map((x) => {
+    const pct = x.changePct ?? (x.previous !== null && x.current !== null && x.previous !== 0 ? ((x.current - x.previous) / Math.abs(x.previous)) * 100 : null);
+    const dir = x.direction ?? directionOfChange(x.metric || x.label, x.previous, x.current);
+    return { label: `${x.label}${pct === null ? '' : pct > 0 ? ' ▲' : pct < 0 ? ' ▼' : ''}`, pct, dir };
+  }).filter((r) => r.pct !== null);
+  if (!rows.length) return null;
+  return { kind: 'hbars', id, title, unit: 'pct', labels: rows.map((r) => r.label), values: rows.map((r) => r.pct), colors: rows.map((r) => directionColor(r.dir)),
+    note: 'Colour shows whether the change is better or worse for the business (a rise in costs, churn, CAC or debt is worse). Grey = neutral or unknown.' };
+}
+
+/** Charts from /insights/{module}: period comparison (same-unit rows only) and signed change bars coloured by the server's `direction`. */
+export function insightCharts(ins: Insight | null | undefined): ChartSpec[] {
+  const out: ChartSpec[] = [];
+  const pc = ins?.periodComparison; if (!ins || !pc?.available || !pc.rows?.length) return out;
+  const cur = ins.currency || undefined;
+  const money = pc.rows.filter((r) => unitOf(r.unit) === 'money' && num(r.previous) !== null && num(r.current) !== null);
+  if (money.length >= 1) out.push({ kind: 'bars', id: 'insight-period', title: `Period comparison${ins.period?.label ? ` (${ins.period.label})` : ''}`, unit: 'money', currency: cur, labels: money.map((r) => r.label),
+    series: [{ name: 'Previous', color: PALETTE[5], values: money.map((r) => num(r.previous)) }, { name: 'Current', color: PALETTE[0], values: money.map((r) => num(r.current)) }] });
+  const ch = changeBars('Changes vs previous period (green = better, red = worse)', 'insight-changes', pc.rows.map((r) => ({ label: r.label, previous: num(r.previous), current: num(r.current), changePct: num(r.changePct), direction: r.direction || 'unknown' })));
+  if (ch) out.push(ch);
+  return out;
+}
+
+/** Scenario deltas as change bars (coloured by the server's direction). Simulation values only; never mixed with real data. */
+export function scenarioChart(r: ScenarioResult | null | undefined): ChartSpec | null {
+  if (!r?.delta?.length) return null;
+  const rows = r.delta.filter((d) => d.baseline !== null && d.scenario !== null && d.baseline !== 0);
+  return changeBars('Simulation: change vs baseline (green = better, red = worse)', 'scenario-delta', rows.map((d) => ({ label: d.metric, previous: d.baseline, current: d.scenario, direction: d.direction })));
+}
+
+export const SCENARIO_FIELDS: { key: keyof ScenarioChanges; label: string; unit: 'pct' | 'money'; hint: string }[] = [
+  { key: 'priceChangePct', label: 'Product price change', unit: 'pct', hint: 'e.g. 5 or -3' },
+  { key: 'volumeChangePct', label: 'Sales volume change', unit: 'pct', hint: 'e.g. 10' },
+  { key: 'costChangePct', label: 'Cost change', unit: 'pct', hint: 'e.g. 4' },
+  { key: 'adBudgetChangePct', label: 'Advertising budget change', unit: 'pct', hint: 'e.g. -20' },
+  { key: 'marginChangePct', label: 'Profit margin change (percentage points)', unit: 'pct', hint: 'e.g. 2' },
+  { key: 'cashChange', label: 'Cash change (amount)', unit: 'money', hint: 'e.g. 50000 or -20000' },
+  { key: 'debtChange', label: 'Debt change (amount)', unit: 'money', hint: 'e.g. -100000' },
+];
+/** "5", "-3,5", "+10", "1 000" -> number; "" -> null (field left out); anything else -> 'invalid'. */
+export function parseScenarioNumber(text: string): number | null | 'invalid' {
+  const t = String(text ?? '').replace(/[\s\u00a0]/g, '').replace('−', '-').replace(',', '.');
+  if (t === '') return null;
+  if (!/^[+-]?\d+(\.\d+)?$/.test(t)) return 'invalid';
+  const n = Number(t); return Number.isFinite(n) ? n : 'invalid';
+}
+/** Only the fields the user filled in are sent; blank means "no change", never zero-as-data. */
+export function scenarioRequest(inputs: Record<string, string>): { changes: ScenarioChanges; invalid: string[] } {
+  const changes: Record<string, number> = {}; const invalid: string[] = [];
+  for (const f of SCENARIO_FIELDS) { const v = parseScenarioNumber(inputs[f.key] ?? ''); if (v === 'invalid') invalid.push(f.label); else if (v !== null) changes[f.key] = v; }
+  return { changes: changes as ScenarioChanges, invalid };
 }

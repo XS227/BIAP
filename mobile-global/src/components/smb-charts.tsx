@@ -89,16 +89,17 @@ function Plot({ spec }: { spec: Extract<ChartSpec, { kind: 'bars' | 'line' }> })
 function HBars({ spec }: { spec: Extract<ChartSpec, { kind: 'hbars' }> }) {
   const c = useSmbColors();
   const vals = spec.values.filter((v): v is number => v !== null);
-  const max = Math.max(1e-9, ...vals.map((v) => Math.abs(v)));
+  const max = Math.max(1e-9, ...vals.map((v) => Math.abs(v)), spec.ref ? Math.abs(spec.ref.value) : 0);
   const [sel, setSel] = useState<number | null>(null);
   return <View style={{ gap: 7 }}>
+    {spec.ref ? <Text style={{ color: '#d97706', fontFamily: Fonts.sans, fontSize: 10.5, fontWeight: '700' }}>| {spec.ref.label}</Text> : null}
     {spec.labels.map((l, i) => { const v = spec.values[i]; const frac = v === null ? 0 : Math.abs(v) / max;
       return <Pressable key={l + i} onPress={() => setSel(sel === i ? null : i)} accessibilityLabel={`${l}: ${formatValue(v, spec.unit, spec.currency)}`} style={{ gap: 3 }}>
         <View style={st.hRow}>
           <Text numberOfLines={2} style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flex: 1 }}>{l}</Text>
           <Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, fontWeight: '800', flexShrink: 0 }}>{formatValue(v, spec.unit, spec.currency, sel !== i)}</Text>
         </View>
-        <View style={[st.track, { backgroundColor: c.backgroundSelected }]}><View style={{ width: `${Math.max(2, frac * 100)}%`, height: 9, borderRadius: 5, backgroundColor: v !== null && v < 0 ? '#dc2626' : spec.colors?.[i] || '#2563eb' }} /></View>
+        <View style={[st.track, { backgroundColor: c.backgroundSelected }]}><View style={{ width: `${Math.max(2, frac * 100)}%`, height: 9, borderRadius: 5, backgroundColor: spec.colors?.[i] || (v !== null && v < 0 ? '#dc2626' : '#2563eb') }} />{spec.ref ? <View style={{ position: 'absolute', left: `${(Math.abs(spec.ref.value) / max) * 100}%`, top: 0, width: 2, height: 9, backgroundColor: '#d97706' }} /> : null}</View>
       </Pressable>; })}
   </View>;
 }

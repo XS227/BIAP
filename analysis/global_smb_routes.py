@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import os
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -20,8 +21,9 @@ from auth import require_user_id
 from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
 from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, demo, enabled, export, importer, modules, shared, templates
+from global_markets.smb import dashboard as _dash, insights as _ins, scenario as _scn
 from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
-from global_markets.smb.store import CustomerStore, StoreCorrupt, StoreUnavailable
+from global_markets.smb.store import CurrencyChangeError, CustomerStore, StoreCorrupt, StoreUnavailable
 from global_markets.source_cache import data_root
 
 router = APIRouter(prefix="/global/smb", tags=["BIAP Global SMB"])
@@ -80,8 +82,10 @@ def get_spec(_: str = Depends(require_user_id)) -> dict:
 
 class ProfileRequest(BaseModel):
     companyName: Optional[str] = Field(default=None, max_length=120)
-    currency: str = Field(pattern="^(NOK|SEK|DKK|EUR)$")
+    currency: str = Field(pattern="^(" + "|".join(CURRENCIES) + ")$")
     market: Optional[str] = Field(default=None, pattern="^(NO|SE|DK|FI)$")
+    currencyAction: Optional[str] = Field(default=None, pattern="^(relabel|convert)$")
+    rate: Optional[float] = Field(default=None, gt=0, le=1e9)       # only with currencyAction=convert: the rate the user typed
 
 
 @router.get("/profile")
@@ -94,7 +98,41 @@ def get_profile(user: str = Depends(require_user_id)) -> dict:
 @router.put("/profile")
 def put_profile(req: ProfileRequest, user: str = Depends(require_user_id)) -> dict:
     _gate()
-    return {"profile": _guard(lambda: _store().put_profile(user, {k: v for k, v in req.model_dump().items() if v not in (None, "")}))}
+    profile = {k: v for k, v in req.model_dump().items() if k not in ("currencyAction", "rate") and v not in (None, "")}
+    store = _store()
+    data = _guard(lambda: store.load(user))
+    old = (data.get("profile") or {}).get("currency")
+    datasets = data.get("datasets") or {}
+    if old and old != req.currency and datasets:
+        if not req.currencyAction:
+            return JSONResponse(status_code=409, content={
+                "detail": f"Saved data is labelled {old}. Changing the currency to {req.currency} needs your decision: relabel (labels change, figures stay) or convert (figures multiplied by a rate you type).",
+                "needsDecision": True, "from": old, "to": req.currency, "datasets": sorted(datasets), "actions": ["relabel", "convert"]})
+        try:
+            return _guard(lambda: store.change_currency(user, profile, action=req.currencyAction, rate=req.rate))
+        except CurrencyChangeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"profile": _guard(lambda: store.put_profile(user, profile))}
+
+
+RESEARCH_ENV = "BIAP_RESEARCH_USER_IDS"
+
+
+def research_allowed(user: str) -> bool:
+    """Research is only for user ids listed (comma separated) in the server setting named by RESEARCH_ENV. The list itself is never returned."""
+    return user in {x.strip() for x in os.environ.get(RESEARCH_ENV, "").split(",") if x.strip()}
+
+
+@router.get("/workspaces")
+def get_workspaces(user: str = Depends(require_user_id)) -> dict:
+    """The three BIAP workspaces and which ones this user may open. Research is licence-gated on the server."""
+    _gate()
+    ok = research_allowed(user)
+    return {"workspaces": [
+        {"id": "markets", "title": "BIAP Markets", "allowed": True},
+        {"id": "smb", "title": "BIAP My Company (SMB)", "allowed": True},
+        {"id": "research", "title": "BIAP Research (FDA)", "allowed": ok, **({} if ok else {"reason": "Research access is licensed and not enabled for this account."})},
+    ], "default": "markets"}
 
 
 @router.get("/suggestions/{module}")
@@ -130,10 +168,11 @@ def get_demo(module: str, _: str = Depends(require_user_id)) -> dict:
 def export_xlsx(user: str = Depends(require_user_id)) -> dict:
     """Excel workbook of the user's saved, confirmed datasets (data, results and native charts)."""
     _gate()
-    datasets = _guard(lambda: _store().load(user)).get("datasets", {})
+    data = _guard(lambda: _store().load(user))
+    datasets = data.get("datasets", {})
     if not export.included_modules(datasets):
         raise HTTPException(status_code=422, detail="nothing to export: save and confirm data for at least one module first")
-    content = export.build_workbook(datasets)
+    content = export.build_workbook(datasets, profile=data.get("profile"))
     return {"filename": f"BIAP-My-Company-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
 
 
@@ -155,8 +194,59 @@ def advisor_export_xlsx(user: str = Depends(require_user_id)) -> dict:
     if not adv.get("available"):
         raise HTTPException(status_code=422, detail="nothing to report: save and confirm data for at least one module first")
     keep = {m: datasets[m] for m in export.included_modules(datasets) if (datasets[m].get("source") == "demo") == bool(adv["sample"])}
-    content = export.build_workbook(keep, adv)
+    content = export.build_workbook(keep, adv, profile=data.get("profile"))
     return {"filename": f"BIAP-Business-Advisor-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
+
+
+# ---------------------------------------------------------------------- management intelligence, dashboard, what-if (read only, rule based)
+class ScenarioChanges(BaseModel):
+    priceChangePct: Optional[float] = Field(default=None, allow_inf_nan=False)
+    volumeChangePct: Optional[float] = Field(default=None, allow_inf_nan=False)
+    costChangePct: Optional[float] = Field(default=None, allow_inf_nan=False)
+    adBudgetChangePct: Optional[float] = Field(default=None, allow_inf_nan=False)
+    marginChangePct: Optional[float] = Field(default=None, allow_inf_nan=False)
+    cashChange: Optional[float] = Field(default=None, allow_inf_nan=False)
+    debtChange: Optional[float] = Field(default=None, allow_inf_nan=False)
+
+
+class ScenarioRequest(BaseModel):
+    changes: ScenarioChanges
+
+
+@router.get("/insights/{module}")
+def get_insight(module: str, user: str = Depends(require_user_id)) -> dict:
+    """Management reading of one module (executive summary, findings, positives, risks, comparison, actions, gaps). Rule based; nothing is stored."""
+    _gate()
+    _module(module)
+    data = _guard(lambda: _store().load(user))
+    used, _sample = _ins.select(data.get("datasets", {}))
+    return _ins.insight(module, used.get(module), data.get("profile"))
+
+
+@router.get("/insights")
+def get_insights(user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    return _ins.all_insights(data.get("datasets", {}), data.get("profile"))
+
+
+@router.get("/dashboard")
+def get_dashboard(user: str = Depends(require_user_id)) -> dict:
+    """My Company dashboard: revenue, costs, profit, growth, liquidity, health tiles (null plus reason when the data is missing), alerts and module status."""
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    return _dash.build(data.get("datasets", {}), data.get("profile"))
+
+
+@router.post("/scenario")
+def post_scenario(req: ScenarioRequest, user: str = Depends(require_user_id)) -> dict:
+    """What-if Simulation on the saved figures. Computes on copies; saves nothing and changes nothing."""
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    try:
+        return _scn.simulate(data.get("datasets", {}), data.get("profile"), req.changes.model_dump())
+    except _scn.ScenarioRefused as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.post("/pdf/extract")
@@ -199,7 +289,9 @@ def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_us
     out = {"module": module, "source": source, "ok": result["ok"], "rowCount": len(result["rows"]), "issues": result["issues"][:50],
            "missingColumns": result["missingColumns"], "unknownColumns": result["unknownColumns"], "saved": False}
     if result["ok"] and not req.dryRun:
-        out["dataset"] = _guard(lambda: _store().put_dataset(user, module, result["rows"], source=source, confirmed=True))
+        row_cur = {str(r.get("currency")).upper() for r in result["rows"] if r.get("currency")}
+        ds_cur = next(iter(row_cur)) if len(row_cur) == 1 else profile.get("currency")
+        out["dataset"] = _guard(lambda: _store().put_dataset(user, module, result["rows"], source=source, confirmed=True, extra={"currency": ds_cur}))
         out["saved"] = True
     return out
 
@@ -278,7 +370,7 @@ class ImportRequest(BaseModel):
 @router.get("/connections")
 def connections_status(user: str = Depends(require_user_id)) -> dict:
     _gate()
-    return {"connections": _connector(lambda: _service().status(user)), "readOnly": True,
+    return {"connections": _connector(lambda: _service().status(user)), "notConnectedSystems": conn.ConnectionService.unverified_status(), "readOnly": True,
             "note": "BIAP only reads figures. It never posts, pays or changes anything in your accounting system."}
 
 

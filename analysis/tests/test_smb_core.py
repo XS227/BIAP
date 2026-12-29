@@ -89,7 +89,7 @@ def test_manual_records_and_unknown_columns_reported():
 
 
 def test_currency_must_be_a_supported_one():
-    rows = templates.csv_template("risk").replace("NOK", "USD").encode()
+    rows = templates.csv_template("risk").replace("NOK", "XXX").encode()
     assert any(i["column"] == "currency" for i in importer.from_csv("risk", rows)["issues"])
 
 

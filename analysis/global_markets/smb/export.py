@@ -6,13 +6,16 @@ can never run as a formula in the exported file.
 from __future__ import annotations
 
 import io
+from datetime import datetime, timezone
 from typing import Optional
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, Reference, Series
+from openpyxl.comments import Comment
+from openpyxl.formatting.rule import CellIsRule, FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from . import NOTICE_EN, modules
+from . import NOTICE_EN, dashboard as _dash, insights as _ins, modules
 from .fields import MODULES, ORDER
 
 _HEAD = Font(bold=True, color="FFFFFF")
@@ -84,6 +87,10 @@ def _res_kpi(ws, result: dict, rows: list) -> None:
     data = [[p["period"], p["revenue"], (by.get(p["period"]) or {}).get("costs"), p["growthPct"], p["marginPct"], p["revenuePerCustomer"], p["targetAttainmentPct"]] for p in result["periods"]]
     top = _table(ws, ["Period", "Revenue", "Costs", "Revenue growth (%)", "Profit margin (%)", "Revenue per customer", "Target attainment (%)"], data,
                  {2: "#,##0", 3: "#,##0", 4: "0.0", 5: "0.0", 6: "#,##0", 7: "0.0"})
+    n = len(data)
+    ws.conditional_formatting.add(f"D{top + 1}:E{top + n}", CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))      # negative growth or margin
+    ws.conditional_formatting.add(f"D{top + 1}:D{top + n}", CellIsRule(operator="greaterThan", formula=["0"], font=Font(color="2E7D32")))              # revenue growth up is better
+    ws.conditional_formatting.add(f"G{top + 1}:G{top + n}", CellIsRule(operator="lessThan", formula=["90"], fill=PatternFill("solid", bgColor="FFE699")))   # below 90% of target
     _chart("bar", "Revenue and costs", ws, top, len(data), [2], _below(ws), y_title="Amount", line_cols=[3])
     _chart("line", "Revenue growth and profit margin (%)", ws, top, len(data), [4, 5], f"K{top}")
 
@@ -92,8 +99,9 @@ def _res_risk(ws, result: dict, rows: list) -> None:
     by = {str(r["period"]): r for r in rows}
     years = sorted(result["years"], key=lambda y: str(y["period"]))
     data = [[y["period"], y["altman"]["value"], y["altman"].get("zone") or "n/a", (by.get(str(y["period"])) or {}).get("revenue"), (by.get(str(y["period"])) or {}).get("net_income")] for y in years]
-    top = _table(ws, ["Year", "Altman Z'' score", "Zone (safe above 2.6, distress below 1.1)", "Revenue", "Net income"], data, {2: "0.00", 4: "#,##0", 5: "#,##0"})
+    top = _table(ws, ["Year", "Altman Z'' score", "Zone (screening signal; safe above 2.6, distress below 1.1)", "Revenue", "Net income"], data, {2: "0.00", 4: "#,##0", 5: "#,##0"})
     n = len(data)
+    _zone_colours(ws, f"C{top + 1}:C{top + n}")
     _chart("bar", "Altman Z'' by year", ws, top, n, [2], _below(ws), y_title="Z''")
     _chart("bar", "Revenue and net income", ws, top, n, [4, 5], f"K{top}")
     labels: dict = {}
@@ -208,9 +216,9 @@ def included_modules(datasets: dict) -> list:
     return [m for m in ORDER if m in datasets and datasets[m].get("confirmed") and datasets[m].get("rows")]
 
 
-def _advisor_sheets(wb, adv: dict) -> None:
+def _advisor_sheets(wb, adv: dict, base: int = 0) -> None:
     """Advisor sheets placed first: summary, findings, plan, metrics (calculated vs estimated), data quality and forecast (with a native chart)."""
-    ws = wb.create_sheet("Advisor summary", 0)
+    ws = wb.create_sheet("Advisor summary", base)
     _put(ws, ["BIAP Business Advisor"]); ws["A1"].font = Font(bold=True, size=14)
     _put(ws, [adv["notice"]])
     if adv.get("sample"):
@@ -223,22 +231,22 @@ def _advisor_sheets(wb, adv: dict) -> None:
     for m in adv.get("modulesMissing", []):
         _put(ws, ["Data gap: " + MODULES[m["module"]].en, "adds " + m["adds"]])
     _widths(ws); ws.column_dimensions["A"].width = 44; ws.column_dimensions["B"].width = 90
-    fs = wb.create_sheet("Advisor findings", 1)
+    fs = wb.create_sheet("Advisor findings", base + 1)
     _table(fs, ["Priority", "Severity", "Kind", "Finding", "Detail", "Basis", "Modules", "Rule used"],
            [[i + 1, f["severity"], f["kind"], f["title"], f["detail"], f["basis"], ", ".join(f["modules"]), f.get("rule", "")] for i, f in enumerate(adv["findings"])])
     _widths(fs)
-    ps = wb.create_sheet("Advisor plan", 2)
+    ps = wb.create_sheet("Advisor plan", base + 2)
     _table(ps, ["Horizon", "Priority", "Action", "Because", "Basis"], [["short term" if r["horizon"] == "short" else "long term", r["priority"], r["action"], r["because"], r["basis"]] for r in adv["recommendations"]])
     _widths(ps)
-    ms = wb.create_sheet("Advisor metrics", 3)
+    ms = wb.create_sheet("Advisor metrics", base + 3)
     _table(ms, ["Module", "Metric", "Value", "Unit", "Calculated or estimated", "Data adequacy (periods)", "Assumptions"],
            [[MODULES[m["module"]].en, m["name"], m["value"], m["unit"], m["basis"], (f"{m['adequacy']['level']} ({m['adequacy']['periods']})" if m.get("adequacy") else ""), "; ".join(m.get("assumptions", []))] for m in adv["metrics"]])
     _widths(ms)
-    qs = wb.create_sheet("Advisor data quality", 4)
+    qs = wb.create_sheet("Advisor data quality", base + 4)
     _table(qs, ["Module", "Rows", "Periods", "Completeness (%)", "Source", "Limitations"], [[MODULES[q["module"]].en, q["rows"], ", ".join(q["periods"]), q["completenessPct"], q["source"], "; ".join(q["limitations"])] for q in adv["dataQuality"]])
     _widths(qs)
     fc = adv.get("forecast") or {}
-    fs2 = wb.create_sheet("Advisor forecast", 5)
+    fs2 = wb.create_sheet("Advisor forecast", base + 5)
     if not fc.get("available"):
         _put(fs2, ["Forecast withheld: " + str(fc.get("reason"))])
     else:
@@ -250,36 +258,230 @@ def _advisor_sheets(wb, adv: dict) -> None:
             _put(fs2, [lim])
         _put(fs2, [f"Data adequacy: {fc['adequacy']['level']} ({fc['months']} months). Range = typical deviation of past months around the line, not a confidence level."])
     _widths(fs2)
-    fs3 = wb.create_sheet("Advisor findings chart", 6)
+    fs3 = wb.create_sheet("Advisor findings chart", base + 6)
     top = _table(fs3, ["Severity", "Number of findings"], [[k, v] for k, v in adv["counts"].items()])
     _chart("bar", "Findings by severity", fs3, top, 4, [2], _below(fs3))
 
 
-def build_workbook(datasets: dict, advisor: Optional[dict] = None) -> bytes:
-    """``datasets``: {module: {rows, source, savedAt, confirmed}}. Only confirmed datasets are included."""
+_GREEN, _RED, _AMBER, _GREY = "C6EFCE", "FFC7CE", "FFEB9C", "E7E6E6"
+_SAMPLE_FILL = PatternFill("solid", fgColor="F4B183")
+_SAMPLE_TEXT = "SAMPLE DATA: fictional example figures, not this company's data."
+_UNIT_FMT = {"%": "0.0", "x": "0.00", "score": "0.00"}
+
+
+def _fill(color: str, key: str = "bgColor") -> PatternFill:
+    return PatternFill("solid", **{key: color, "fgColor" if key == "bgColor" else "bgColor": color})
+
+
+def _zone_colours(ws, rng: str) -> None:
+    """Zone colours are a screening signal only (safe is never a guarantee), so the cell text keeps the zone word."""
+    for word, colour in (("safe", _GREEN), ("grey", _AMBER), ("distress", _RED)):
+        ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=[f'"{word}"'], fill=_fill(colour)))
+
+
+def _cf_text(ws, rng: str, first: str, mapping: dict) -> None:
+    """Colour a range by the text in column ``first`` of the same row (formula rule): {text: colour}."""
+    for word, colour in mapping.items():
+        ws.conditional_formatting.add(rng, FormulaRule(formula=[f'{first}="{word}"'], fill=_fill(colour)))
+
+
+def _title(ws, text: str, sub: Optional[str] = None) -> None:
+    _put(ws, [text])
+    ws["A1"].font = Font(bold=True, size=14)
+    if sub:
+        _put(ws, [sub])
+
+
+def _sample_banner(ws) -> None:
+    _put(ws, [_SAMPLE_TEXT])
+    for c in ws[ws.max_row]:
+        c.fill, c.font = _SAMPLE_FILL, Font(bold=True)
+    ws.sheet_properties.tabColor = "ED7D31"
+
+
+def _fmt_value(unit: str, cur: Optional[str]) -> str:
+    return _UNIT_FMT.get(unit, "#,##0")
+
+
+def _executive_dashboard(ws, dash: dict, ins: dict, kpi_rows: list, risk_res: Optional[dict], company: Optional[str]) -> None:
+    _title(ws, "BIAP My Company: Executive Dashboard", NOTICE_EN + " Rule based reading, no AI service.")
+    if dash["sample"]:
+        _sample_banner(ws)
+    _put(ws, ["Company", company or "(not named)", "Currency", dash.get("currency") or "(not set)", "Generated (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d")])
+    for c in ("A", "C", "E"):
+        ws[f"{c}{ws.max_row}"].font = Font(bold=True)
+    ws.append([])
+    names = {"revenue": "Revenue", "costs": "Costs", "profit": "Revenue minus entered costs (profit)", "growthPct": "Revenue growth", "liquidity": "Liquidity (current ratio)", "health": "Financial health (Altman Z'')"}
+    rows = []
+    for k, label in names.items():
+        t = dash["tiles"][k]
+        ex = t.get("extra") or {}
+        note = t["reason"] or ex.get("basis") or ex.get("note") or ""
+        if k == "liquidity" and t["value"] is not None and ex.get("cashRatio") is not None:
+            note = f"Cash ratio {ex['cashRatio']:.2f}"
+        rows.append([label, t["value"] if t["value"] is not None else "not available", t["unit"] if t["unit"] != "currency" else (dash.get("currency") or "currency"), t["period"] or "", ex.get("zone", ""), note])
+    top = _table(ws, ["Indicator", "Value", "Unit", "Period", "Zone (screening signal)", "Note"], rows)
+    for i, k in enumerate(names):
+        t = dash["tiles"][k]
+        ws.cell(row=top + 1 + i, column=2).number_format = _fmt_value(t["unit"], None)
+    _zone_colours(ws, f"E{top + 1}:E{top + len(rows)}")
+    ws.conditional_formatting.add(f"B{top + 4}", CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))
+    ws.conditional_formatting.add(f"B{top + 4}", CellIsRule(operator="greaterThan", formula=["0"], font=Font(color="2E7D32", bold=True)))
+    ws.append([])
+    _put(ws, ["Alerts (from the risk indicators of each module)"])
+    ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    alerts = [[a["severity"], MODULES[a["module"]].en, a["text"]] for a in dash["alerts"]] or [["none", "", "No high or medium risk indicator from the saved figures."]]
+    at = _table(ws, ["Severity", "Module", "Alert"], alerts)
+    _cf_text(ws, f"A{at + 1}:C{at + len(alerts)}", f"$A{at + 1}", {"high": _RED, "medium": _AMBER, "low": _GREY})
+    ws.append([])
+    _put(ws, ["Management summary by module"])
+    ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    srows = [[MODULES[m].en, "analysed" if i["available"] else "no data", i["executiveSummary"] if i["available"] else (i.get("reason") or "")] for m, i in ins.items()]
+    _table(ws, ["Module", "Status", "Executive summary"], srows)
+    for r in ws.iter_rows(min_row=ws.max_row - len(srows) + 1, max_row=ws.max_row):
+        r[2].alignment = Alignment(wrap_text=True, vertical="top")
+    if kpi_rows:
+        ws.append([])
+        _put(ws, ["Chart data: revenue and costs entered in KPI"])
+        ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+        ordered = sorted(kpi_rows, key=lambda r: r["period"])
+        data = [[r["period"], r["revenue"], r.get("costs"), None if r.get("costs") is None else r["revenue"] - r["costs"]] for r in ordered]
+        t2 = _table(ws, ["Period", "Revenue", "Costs", "Revenue minus entered costs"], data, {2: "#,##0", 3: "#,##0", 4: "#,##0"})
+        _chart("bar", "Revenue and costs by period", ws, t2, len(data), [2, 3], "H4", y_title=dash.get("currency") or "Amount", line_cols=[4])
+    if risk_res:
+        ys = sorted(risk_res["years"], key=lambda y: str(y["period"]))
+        ys = [y for y in ys if y["altman"]["available"]]
+        if ys:
+            ws.append([])
+            _put(ws, ["Chart data: Altman Z'' (screening signal; safe above 2.6, distress below 1.1)"])
+            ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+            t3 = _table(ws, ["Year", "Altman Z''", "Safe above", "Distress below"], [[y["period"], y["altman"]["value"], ratios_safe(), ratios_dist()] for y in ys], {2: "0.00"})
+            _chart("bar", "Altman Z'' by year with zone limits", ws, t3, len(ys), [2], "H22", y_title="Z''", line_cols=[3, 4])
+    _put(ws, [])
+    for col, w in zip("ABCDEF", (38, 22, 18, 16, 24, 70)):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A4"
+
+
+def ratios_safe() -> float:
+    from .ratios import SAFE_ABOVE
+    return SAFE_ABOVE
+
+
+def ratios_dist() -> float:
+    from .ratios import DISTRESS_BELOW
+    return DISTRESS_BELOW
+
+
+def _management_sheets(wb, ins: dict, sample: bool) -> None:
+    ws = wb.create_sheet("Management summary")
+    _title(ws, "Management summary", "Rule based reading of the saved figures; thresholds in the text are management rules of thumb. Basis: calculated = formula on entered figures; estimated = rests on assumptions.")
+    if sample:
+        _sample_banner(ws)
+    rows = []
+    for m, i in ins.items():
+        name = MODULES[m].en
+        if not i["available"]:
+            rows.append([name, "Status", "", i.get("reason") or "not available", ""])
+            for mi in i["missingInformation"]:
+                rows.append([name, "Missing information", "", f"{mi['field']}: {mi['neededFor']}", ""])
+            continue
+        rows.append([name, "Executive summary", "", i["executiveSummary"], f"period {i['period']['label']}" if i.get("period") else ""])
+        rows += [[name, "Key finding", "", f["text"], f["basis"]] for f in i["keyFindings"]]
+        rows += [[name, "Positive indicator", "", p["text"], "; ".join(f"{e['metric']}={e['value']}" for e in p["evidence"])] for p in i["positive"]]
+        rows += [[name, "Risk indicator", r["severity"], r["text"], "; ".join(f"{e['metric']}={e['value']}" for e in r["evidence"])] for r in i["risks"]]
+        rows += [[name, f"Recommended action ({a['horizon']} term)", "", f"{a['priority']}. {a['text']}", ""] for a in i["actions"]]
+        rows += [[name, "Missing information", "", f"{x['field']}: {x['neededFor']}", ""] for x in i["missingInformation"]]
+        rows += [[name, "Improve analysis", "", f"Add {x['field']}: unlocks {x['unlocks']}", ""] for x in i["improve"]]
+        rows += [[name, "Limit", "", x, ""] for x in i["limits"]]
+    top = _table(ws, ["Module", "Section", "Severity", "Text", "Basis / evidence"], rows)
+    for r in ws.iter_rows(min_row=top + 1, max_row=ws.max_row):
+        r[3].alignment = Alignment(wrap_text=True, vertical="top")
+    _cf_text(ws, f"C{top + 1}:C{ws.max_row}", f"$C{top + 1}", {"high": _RED, "medium": _AMBER, "low": _GREY})
+    for col, w in zip("ABCDE", (28, 30, 10, 110, 40)):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = f"A{top + 1}"
+    ws.auto_filter.ref = f"A{top}:E{ws.max_row}"
+    pc = wb.create_sheet("Period comparison")
+    _title(pc, "Period comparison", "Direction follows the meaning of each figure: costs, churn, CAC and debt going up is worse; revenue, margin and retention going up is better.")
+    if sample:
+        _sample_banner(pc)
+    prow = []
+    for m, i in ins.items():
+        c = i["periodComparison"]
+        if not i["available"] or not c.get("available"):
+            prow.append([MODULES[m].en, "(not available) " + (c.get("reason") or i.get("reason") or ""), "", "", None, None, None, None, "", ""])
+            continue
+        for r in c["rows"]:
+            prow.append([MODULES[m].en, r["label"], c.get("previousLabel"), c.get("currentLabel"), r["previous"], r["current"], r["change"], r["changePct"], r["unit"], r["direction"]])
+    pt = _table(pc, ["Module", "Metric", "Previous period", "Current period", "Previous value", "Current value", "Change (unit of metric)", "Change (%)", "Unit", "Direction"], prow,
+                {5: "#,##0.00", 6: "#,##0.00", 7: "#,##0.00", 8: "0.0"})
+    last = pc.max_row
+    _cf_text(pc, f"G{pt + 1}:H{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED})
+    _cf_text(pc, f"J{pt + 1}:J{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED, "neutral": _GREY, "unknown": _GREY})
+    for col, w in zip("ABCDEFGHIJ", (28, 52, 16, 16, 16, 16, 18, 12, 14, 12)):
+        pc.column_dimensions[col].width = w
+    pc.freeze_panes = f"A{pt + 1}"
+
+
+def _meta_line(i: Optional[dict], d: dict) -> str:
+    src = d.get("source") or "unknown"
+    per = (i or {}).get("period")
+    cur = (i or {}).get("currency")
+    return f"Source: {src}. Period: {per['label'] if per else 'not applicable'}. Currency: {cur or 'not set'}." + (" SAMPLE DATA: fictional example figures." if src == "demo" else "")
+
+
+def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Optional[dict] = None) -> bytes:
+    """``datasets``: {module: {rows, source, savedAt, confirmed}}. Only confirmed datasets are included; sample (demo) data is left out when real data exists.
+
+    Sheet order: Executive Dashboard, Management summary, Period comparison, advisor sheets (when given), Summary, then Data and Results per module.
+    """
+    used, sample = _ins.select(datasets)
+    inc = [m for m in included_modules(datasets) if m in used]
+    ins = {m: _ins.insight(m, used[m], profile) for m in inc}
+    dash = _dash.build({m: used[m] for m in inc}, profile)
     wb = Workbook()
-    summary = wb.active
-    summary.title = "Summary"
-    summary.append(["Module", "Rows", "Source", "Saved", "Notice"])
-    _header(summary, 1, 5)
-    inc = included_modules(datasets)
+    ws0 = wb.active
+    ws0.title = "Executive Dashboard"
+    kpi_rows = used["kpi"]["rows"] if "kpi" in used else []
+    risk_res = modules.compute("risk", used["risk"]["rows"]) if "risk" in used else None
+    _executive_dashboard(ws0, dash, ins, kpi_rows, risk_res, (profile or {}).get("companyName"))
+    _management_sheets(wb, ins, sample)
+    summary = wb.create_sheet("Summary")
+    summary.append(["Module", "Rows", "Source", "Saved", "Notice", "Period", "Currency"])
+    _header(summary, 1, 7)
     for m in inc:
-        d = datasets[m]
-        _put(summary, [MODULES[m].en, len(d["rows"]), d.get("source"), str(d.get("savedAt") or "")[:19].replace("T", " "), NOTICE_EN])
+        d = used[m]
+        i = ins[m]
+        _put(summary, [MODULES[m].en, len(d["rows"]), d.get("source"), str(d.get("savedAt") or "")[:19].replace("T", " "), NOTICE_EN, (i.get("period") or {}).get("label", ""), i.get("currency") or ""])
     summary.append([])
     _put(summary, ["Generated from the figures you saved in My Company. " + NOTICE_EN])
-    if any(datasets[m].get("source") == "demo" for m in inc):
-        _put(summary, ["SAMPLE DATA: modules with source 'demo' contain fictional example figures, not this company's data."])
+    if sample:
+        _put(summary, [_SAMPLE_TEXT + " Modules with source 'demo' contain fictional example figures."])
+    summary.freeze_panes = "A2"
     _widths(summary)
     for m in inc:
-        d, cols = datasets[m], [c.name for c in MODULES[m].columns]
+        d, cols = used[m], [c.name for c in MODULES[m].columns]
+        is_sample = d.get("source") == "demo"
         ws = wb.create_sheet(f"{m} data"[:31])
         _put(ws, cols)
         _header(ws, 1, len(cols))
+        for c, cell in zip(MODULES[m].columns, ws[1]):
+            cell.comment = Comment(f"{c.en} ({'required' if c.required else 'optional'}; {c.kind}" + (f"; amounts in {ins[m]['currency']}" if c.kind == "number" and ins[m].get("currency") else "") + ")", "BIAP")
         for r in d["rows"]:
             _put(ws, [r.get(c) for c in cols])
+        for ci, c in enumerate(MODULES[m].columns, start=1):
+            if c.kind in ("number", "int"):
+                for row in range(2, ws.max_row + 1):
+                    ws.cell(row=row, column=ci).number_format = "#,##0.##"
         _widths(ws)
         ws.freeze_panes = "A2"
+        mc = len(cols) + 2                                                       # record of source, period and currency, beside the table
+        ws.cell(row=1, column=mc, value="Record of this data: " + _meta_line(ins[m], d) + f" Saved: {str(d.get('savedAt') or '')[:19].replace('T', ' ')}.").font = Font(bold=True)
+        ws.column_dimensions[ws.cell(row=1, column=mc).column_letter].width = 90
+        if is_sample:
+            ws.sheet_properties.tabColor = "ED7D31"
+            ws.cell(row=2, column=mc, value=_SAMPLE_TEXT).fill = _SAMPLE_FILL        # data always has at least one row, so row 2 exists
         rs = wb.create_sheet(f"{m} results"[:31])
         _put(rs, [MODULES[m].en + " - results"])
         rs["A1"].font = Font(bold=True, size=13)
@@ -288,12 +490,17 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None) -> bytes:
             _put(rs, [_unavailable(result)])
         else:
             _RESULTS[m](rs, result, d["rows"])
+            if rs["A2"].value is None:
+                rs["A2"] = _meta_line(ins[m], d) + (f" Amounts in {ins[m]['currency']}." if ins[m].get("currency") else "")
+                rs["A2"].font = Font(italic=True)
+        if is_sample:
+            rs.sheet_properties.tabColor = "ED7D31"
         rs.append([])
         _put(rs, [NOTICE_EN])
         _widths(rs)
         rs.column_dimensions["A"].width = 34
     if advisor and advisor.get("available"):
-        _advisor_sheets(wb, advisor)
+        _advisor_sheets(wb, advisor, 3)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

@@ -14,7 +14,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 }
 
 /** Thrown for every failed call; ``message`` is already user-readable (English; other languages use smbText keys). */
-export class SmbError extends Error { constructor(message: string, public status: number) { super(message); } }
+export class SmbError extends Error { constructor(message: string, public status: number, public body?: any) { super(message); } }
 
 async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
   const stop = new AbortController();
@@ -31,7 +31,7 @@ async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en
     const e = errorText(r.status, body);
     const t = await getSmbTestServer();
     const tail = t ? ` [HTTP ${r.status} ${t.base}/global/smb${path}${r.url && !r.url.startsWith(`${t.base}/global/smb${path}`) ? ` -> ${r.url}` : ''}]` : '';
-    throw new SmbError((typeof e === 'string' ? smbText(lang, e) : e.detail) + tail, r.status);
+    throw new SmbError((typeof e === 'string' ? smbText(lang, e) : e.detail) + tail, r.status, body);
   }
   return body as T;
 }
@@ -82,9 +82,9 @@ export const smbSaveAccounting = (module: string, rows: Record<string, string>[]
 export const smbCompanies = (provider: string, lang: SmbLang = 'en') => call<{ companies: CompanyChoice[] }>(`/connections/${encodeURIComponent(provider)}/companies`, {}, lang);
 export const smbSelectCompany = (provider: string, company: string, lang: SmbLang = 'en') => call<{ ok?: boolean }>(`/connections/${encodeURIComponent(provider)}/select`, { method: 'POST', body: JSON.stringify({ company }) }, lang);
 export const smbSync = (provider: string, module: 'risk' | 'kpi', period: string, lang: SmbLang = 'en') => call<Proposal>(`/connections/${encodeURIComponent(provider)}/sync`, { method: 'POST', body: JSON.stringify({ module, period }) }, lang);
-export type SmbProfile = { companyName?: string; currency?: string; market?: string };
+export type SmbProfile = { companyName?: string; currency?: string; market?: string; currencyAction?: 'relabel' | 'convert'; rate?: number };
 export const smbGetProfile = (lang: SmbLang = 'en') => call<{ profile: SmbProfile; currencies: string[]; markets: string[] }>('/profile', {}, lang);
-export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLang = 'en') => call<{ profile: SmbProfile }>('/profile', { method: 'PUT', body: JSON.stringify(p) }, lang);
+export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLang = 'en') => call<{ profile: SmbProfile; note?: string }>('/profile', { method: 'PUT', body: JSON.stringify(p) }, lang);
 /** Values already saved for this company that the module may reuse for a period (same definition, period and currency). Suggestions only: the user applies them. */
 export const smbSuggestions = (module: string, period: string, lang: SmbLang = 'en') =>
   call<{ suggestions: import('@/lib/smb-format').Suggestion[] }>(`/suggestions/${encodeURIComponent(module)}?period=${encodeURIComponent(period)}`, {}, lang);

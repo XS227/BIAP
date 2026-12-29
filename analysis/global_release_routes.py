@@ -46,6 +46,30 @@ def release_manifest(apk_dir: Optional[Path] = None) -> dict:
     }
 
 
+_BETA_MANIFEST = Path(__file__).with_name("global_mobile_release_beta.json")
+
+
+def beta_published_version(apk_dir: Optional[Path] = None) -> Optional[str]:
+    """Version of the beta APK, from a name file written when a beta APK is published. Independent of the production 'latest' link."""
+    try:
+        name = ((apk_dir or _apk_dir()) / "BIAP-Global-beta-latest.name").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    match = re.fullmatch(r"BIAP-Global-SMB-Beta-(\d+(?:\.\d+)+)\.apk", name)
+    return match.group(1) if match else None
+
+
+def beta_manifest(apk_dir: Optional[Path] = None) -> dict:
+    """Separate beta channel: its own manifest and APK. No download URL is invented: it is None until a beta APK is published."""
+    manifest = json.loads(_BETA_MANIFEST.read_text(encoding="utf-8"))
+    published = beta_published_version(apk_dir)
+    available = published == manifest["version"]
+    return {**manifest, "channel": "beta", "apkUrl": "https://biap.dadashi.no/global/download/BIAP-Global-SMB-Beta-latest.apk" if available else None,
+            "publishedVersion": published, "apkAvailable": available}
+
+
 @router.get("/release")
-def mobile_release() -> dict:
+def mobile_release(channel: str = "production") -> dict:
+    if channel == "beta":
+        return beta_manifest()
     return release_manifest()

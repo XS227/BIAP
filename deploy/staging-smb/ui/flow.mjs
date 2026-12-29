@@ -1,4 +1,12 @@
 export async function run({ SHOT, go, text, clickText, fill, shot, check, api, sleep, ev }) {
+  // Period is a picker (no text input): open it, browse to the year, then choose the year ("Use YYYY") or a month.
+  const pickPeriod = async (year, month) => {
+    await clickText('Choose period', false); await sleep(300);
+    const nowY = await ev('new Date().getFullYear()');
+    const shown = month === null ? nowY - 1 : nowY;                       // default year of the picker
+    for (let y = shown; y !== year; y += y < year ? 1 : -1) { await clickText(y < year ? '›' : '‹'); await sleep(120); }
+    return month === null ? clickText('Use ' + year) : clickText(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]);
+  };
   await go('smb-data');
   await api('DELETE', '/datasets/risk'); await api('DELETE', '/datasets/kpi'); await api('DELETE', '/datasets/unit_economics');
   await go('smb-data');
@@ -9,15 +17,16 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   let t = await text();
   check('Basic is default; Advanced collapsed (no Cash field)', t.includes('Basic') && !t.includes('Cash') && t.includes('Total equity'), t.slice(0, 200));
   check('currency field is not asked (taken from profile)', !/Currency \*/.test(t));
-  const f = { 'Period': '2025', 'Current assets': '950000', 'Current liabilities': '620000', 'Retained earnings': '410000', 'Total assets': '2100000', 'Total liabilities': '1250000', 'Total equity': '850000', 'Operating income': '260000' };
+  const f = { 'Current assets': '950000', 'Current liabilities': '620000', 'Retained earnings': '410000', 'Total assets': '2100000', 'Total liabilities': '1250000', 'Total equity': '850000', 'Operating income': '260000' };
+  check('picked fiscal year 2025 with the picker', await pickPeriod(2025, null)); await sleep(300);
   for (const [k, v] of Object.entries(f)) check('typed ' + k, await fill(k, v));
   await sleep(500); t = await text();
   const vals = await ev(`[...document.querySelectorAll('input')].map(i=>i.value).join('|')`); check('thousands separators while typing', /950[\u00a0 ]000/.test(vals), vals);
   await shot(SHOT + '/basic_filled.png');
-  await clickText('Check the figures'); await sleep(2500); t = await text();
-  check('check passes and offers Save', /Save/.test(t.slice(t.indexOf('Check the figures'))), t.slice(-300));
-  await clickText('Save'); await sleep(2500); t = await text();
-  check('saved', /Saved/.test(t), t.slice(0, 300));
+  check('button is Run analysis (no Check the figures, no Row 1)', !(await text()).includes('Check the figures') && !/Row 1/.test(await text()));
+  await clickText('Run analysis'); await sleep(3500); t = await text();
+  check('Run analysis validated, saved and opened the results', (await api('GET', '/datasets/risk')).rows?.length === 1 && /smb-results/.test(await ev('location.href')), t.slice(0, 300));
+  await go('smb-data'); await sleep(800);
   const c = await api('POST', '/compute/risk');
   check('Z″ 2025 from Basic fields = 3.2133 (independent hand value)', Math.abs(c.years[0].altman.value - 3.2133) < 0.0006, JSON.stringify(c.years?.[0]?.altman));
   check('currency stored from profile', c.years[0].currency === 'NOK');
@@ -28,7 +37,7 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   // reuse: KPI saved with a revenue, then unit economics period shows the suggestion with source and period
   await api('PUT', '/datasets/kpi', { rows: [{ period: '2026-01', revenue: '180000', costs: '132000' }], source: 'manual' });
   await go('smb-data'); await clickText('Unit economics'); await sleep(1200);
-  await fill('Period', '2026-01'); await sleep(1500); t = await text();
+  check('picked 2026-01', await pickPeriod(2026, 1)); await sleep(1500); t = await text();
   check('shows saved KPI revenue with source and period', /Use saved value/.test(t) && /from KPI, period 2026-01/.test(t), t.slice(0, 400));
   await clickText('Use saved value', false); await sleep(500);
   const filled = await ev(`[...document.querySelectorAll('input')].map(i=>i.value).join('|')`);
@@ -36,17 +45,19 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   await shot(SHOT + '/suggest.png');
   // delete needs confirmation
   await go('smb-data'); await clickText('KPI'); await sleep(1200);
-  await clickText('Delete saved data'); await sleep(500); t = await text();
+  check('Delete saved data moved out of the form into Manage data', !(await text()).includes('Delete saved data'));
+  await clickText('Manage data', false); await sleep(600);
+  await clickText('Delete KPI'); await sleep(500); t = await text();
   check('delete asks for confirmation first', /cannot be undone/.test(t));
   check('data still there before confirming', (await api('GET', '/datasets/kpi')).rows?.length === 1);
   await clickText('Cancel'); await sleep(300);
   check('cancel keeps the data', (await api('GET', '/datasets/kpi')).rows?.length === 1);
-  await clickText('Delete saved data'); await clickText('Yes, delete'); await sleep(1500);
+  await clickText('Delete KPI'); await clickText('Yes, delete'); await sleep(1500);
   check('confirmed delete removes it', !(await api('GET', '/datasets/kpi')).rows);
   // sample data
   await clickText('Load demo data'); await sleep(1500); t = await text();
   check('sample banner on demo load', /SAMPLE DATA/.test(t));
-  await clickText('Check the figures'); await sleep(2000); await clickText('Save'); await sleep(2500);
+  await clickText('Run analysis'); await sleep(3500);
   check('saved as sample', (await api('GET', '/datasets/kpi')).source === 'demo');
   await go('smb-results?module=kpi&view=table'); await sleep(1500); t = await text();
   check('results flag SAMPLE DATA', /SAMPLE DATA/.test(t));

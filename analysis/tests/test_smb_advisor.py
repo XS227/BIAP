@@ -144,7 +144,7 @@ def test_excel_report_has_advisor_sheets_and_charts(client):
     load_all(client)
     r = client.post(f"{B}/advisor/export/xlsx", headers=A).json()
     wb = load_workbook(io.BytesIO(base64.b64decode(r["contentBase64"])))
-    assert wb.sheetnames[:6] == ["Advisor summary", "Advisor findings", "Advisor plan", "Advisor metrics", "Advisor data quality", "Advisor forecast"]
+    assert wb.sheetnames[0] == "Executive Dashboard" and wb.sheetnames[3:9] == ["Advisor summary", "Advisor findings", "Advisor plan", "Advisor metrics", "Advisor data quality", "Advisor forecast"]
     assert sum(len(ws._charts) for ws in wb.worksheets) >= 9                                      # module charts + advisor findings chart
     ws = wb["Advisor metrics"]
     basis = {row[4].value for row in ws.iter_rows() if row[4].value and row[4].value != "Calculated or estimated"}

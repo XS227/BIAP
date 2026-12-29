@@ -21,7 +21,7 @@ test('risk: gauge, Z″ by year and ratio charts equal hand calculation from ris
   const r = csv('docs/smb/samples/risk.csv'); const n = (row, k) => Number(row[k]);
   const z = (x) => 6.56 * (n(x, 'current_assets') - n(x, 'current_liabilities')) / n(x, 'total_assets') + 3.26 * n(x, 'retained_earnings') / n(x, 'total_assets') + 6.72 * n(x, 'operating_income') / n(x, 'total_assets') + 1.05 * n(x, 'total_equity') / n(x, 'total_liabilities');
   const r25 = r.find((x) => x.period === '2025'), r24 = r.find((x) => x.period === '2024');
-  const g = byId('risk', 'risk-gauge'); close(g.value, z(r25), 0.001); assert.equal(g.zones.map((x) => x.label).join(), 'Distress,Grey zone,Safe');
+  const g = byId('risk', 'risk-gauge'); close(g.value, z(r25), 0.001); assert.equal(g.zones.map((x) => x.label).join(), 'Distress,Grey zone,Safe zone');
   const zy = byId('risk', 'risk-zyear'); assert.deepEqual(zy.labels, ['2024', '2025']); close(zy.series[0].values[0], z(r24), 0.001); close(zy.series[0].values[1], z(r25), 0.001);
   const liq = byId('risk', 'risk-liq'); const cur = liq.series.find((s) => /current/i.test(s.name));
   close(cur.values[1], n(r25, 'current_assets') / n(r25, 'current_liabilities'), 0.001);

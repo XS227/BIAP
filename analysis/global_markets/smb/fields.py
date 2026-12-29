@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-CURRENCIES = ("NOK", "SEK", "DKK", "EUR")
+CURRENCIES = ("NOK", "SEK", "DKK", "EUR", "USD", "GBP", "ISK", "CHF", "PLN", "CZK", "HUF", "RON", "BGN", "CAD", "JPY")
 MARKETS = ("NO", "SE", "DK", "FI")
 
 
@@ -53,7 +53,7 @@ MODULES: dict[str, Module] = {m.id: m for m in (
            "Altman Z'' for a private company (book equity, no market value) and basic liquidity, margin and debt-coverage ratios. One row per fiscal year.",
            "آلتمن Z″ برای شرکت خصوصی (ارزش دفتری، بدون ارزش بازار) و نسبت‌های پایهٔ نقدینگی، حاشیه و پوشش بدهی. یک ردیف برای هر سال مالی.",
            (_c("period", "سال مالی", "period", True, "Fiscal year (YYYY).", "سال مالی (YYYY).", "2025", "year", "år", "vuosi"),
-            _c("currency", "ارز", "text", True, "NOK, SEK, DKK or EUR (one currency per file).", "NOK، SEK، DKK یا EUR (یک ارز در هر فایل).", "NOK", "valuta"),
+            _c("currency", "ارز", "text", True, "A supported currency code, e.g. NOK, SEK, DKK, EUR, USD, GBP, ISK, CHF (one currency per file).", "کد یکی از ارزهای پشتیبانی‌شده، مثل NOK، SEK، DKK، EUR، USD، GBP، ISK، CHF (یک ارز در هر فایل).", "NOK", "valuta"),
             _c("current_assets", "دارایی‌های جاری", "number", True, "Current assets.", "دارایی‌های جاری.", "950000", "omløpsmidler", "omsättningstillgångar", "omsætningsaktiver", "vaihtuvat vastaavat"),
             _c("current_liabilities", "بدهی‌های جاری", "number", True, "Current liabilities.", "بدهی‌های جاری.", "620000", "kortsiktig gjeld", "kortfristiga skulder", "kortfristet gæld", "lyhytaikainen vieras pääoma"),
             _c("retained_earnings", "سود انباشته", "number", True, "Retained earnings (negative if accumulated loss).", "سود انباشته (منفی در صورت زیان انباشته).", "410000", "opptjent egenkapital", "balanserat resultat", "overført resultat", "edellisten tilikausien voitto"),

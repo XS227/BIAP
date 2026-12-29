@@ -10,7 +10,8 @@ import { SmbChart } from '@/components/smb-charts';
 import { smbAdvisor, smbAdvisorXlsx, smbCompute, smbGetDataset, smbSpec } from '@/lib/smb-api';
 import { advisorSections, BASIS_LABEL, metricText, SEVERITY_LABEL, severityColor } from '@/lib/smb-advisor-format';
 import { chartsFor, forecastChart, type ChartSpec } from '@/lib/smb-charts-data';
-import { reportHtml } from '@/lib/smb-export';
+import { fullReportHtml, reportHtml } from '@/lib/smb-export';
+import { loadFullReportModules, reportCompanyName } from '@/lib/smb-api-insights';
 import { readableField } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
 
@@ -35,7 +36,7 @@ export default function SmbAdvisorScreen() {
       for (const v of adv.visuals || []) {
         if (v.chartId === 'advisor-forecast') { const c = forecastChart(adv.forecast, adv.currency || undefined); if (c) built.push({ spec: c, why: v.why }); continue; }
         const [res, ds] = await Promise.all([smbCompute(v.module, lang), smbGetDataset(v.module, lang)]);
-        const spec = chartsFor(v.module, res, ds.rows || []).find((c) => c.id === v.chartId);
+        const spec = chartsFor(v.module, res, ds.rows || [], { breakEvenRoas: typeof adv.breakEvenRoas === 'number' ? adv.breakEvenRoas : null }).find((c) => c.id === v.chartId);
         if (spec) built.push({ spec, why: v.why });
       }
       setCharts(built);
@@ -47,10 +48,23 @@ export default function SmbAdvisorScreen() {
     if (!a) return;
     setBusy(true); setMsg(smbText(lang, 'exporting'));
     try {
-      const html = reportHtml({ title: 'BIAP Business Advisor report', company: a.currency ? `Currency ${a.currency}` : '', sections: advisorSections(a, titleOf), charts: charts.map((c) => c.spec), notice: String(a.notice), generated: new Date().toISOString().slice(0, 10) });
+      const company = (await reportCompanyName(lang)) || 'My Company';
+      const html = reportHtml({ title: 'BIAP Business Advisor report', company, currency: a.currency || undefined, sample: Boolean(a.sample), sections: advisorSections(a, titleOf), charts: charts.map((c) => c.spec), notice: String(a.notice), generated: new Date().toISOString().slice(0, 10), summary: `Business Advisor reading of ${a.overall?.modules ?? 0} of 9 modules. Findings: ${['high', 'medium', 'low'].map((k) => `${SEVERITY_LABEL[k]} ${a.counts?.[k] ?? 0}`).join(', ')}.` });
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: smbText(lang, 'exportPdf') });
+      setMsg(smbText(lang, 'exportDone'));
+    } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
+  };
+  const exportFull = async () => {
+    if (!a) return;
+    setBusy(true); setMsg(smbText(lang, 'exporting'));
+    try {
+      const [{ modules, sample, currency }, company] = await Promise.all([loadFullReportModules(lang), reportCompanyName(lang)]);
+      const html = fullReportHtml({ company: company || 'My Company', generated: new Date().toISOString().slice(0, 10), currency: currency || a.currency || undefined, sample: sample || Boolean(a.sample), notice: String(a.notice), modules, advisorSections: advisorSections(a, titleOf), advisorCharts: charts.map((c) => c.spec) });
+      if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
+      const f = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: 'Full management report' });
       setMsg(smbText(lang, 'exportDone'));
     } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
   };
@@ -82,6 +96,8 @@ export default function SmbAdvisorScreen() {
         <View style={smbStyles.rowWrap}>
           <SmbButton label={smbText(lang, 'exportPdf')} onPress={() => void exportPdf()} disabled={busy} tone="#7c3aed" />
           <SmbButton label={smbText(lang, 'exportXlsx')} onPress={() => void exportXlsx()} disabled={busy} tone="#16a34a" />
+          <SmbButton label="Full management report" onPress={() => void exportFull()} disabled={busy} tone="#0f766e" />
+          <SmbButton label="What-if scenario" onPress={() => router.push('/smb-scenario' as never)} disabled={busy} tone="#d97706" />
         </View>
       </SmbCard>
 

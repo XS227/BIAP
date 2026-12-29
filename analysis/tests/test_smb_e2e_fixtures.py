@@ -288,7 +288,7 @@ def test_export_workbook_has_sheets_readable_results_and_native_charts(client):
     import re
     assert re.fullmatch(r"BIAP-My-Company-\d{8}\.xlsx", out["filename"])
     wb = load_workbook(io.BytesIO(base64.b64decode(out["contentBase64"])))
-    assert wb.sheetnames[0] == "Summary"
+    assert wb.sheetnames[:4] == ["Executive Dashboard", "Management summary", "Period comparison", "Summary"]      # v0.3.33: dashboard first
     for m in ORDER:
         assert f"{m} data" in wb.sheetnames and f"{m} results" in wb.sheetnames
     summary = [[c.value for c in r] for r in wb["Summary"].iter_rows()]
@@ -311,5 +311,5 @@ def test_export_only_contains_saved_modules_and_never_runs_cell_text_as_formula(
     client.put(f"{B}/datasets/voc", headers=A, json={"rows": [{"theme": "=1+1", "score": "4", "responses": "3"}]})
     client.put(f"{B}/datasets/kpi", headers=C, json={"rows": [{"period": "2026-01", "revenue": "1"}, {"period": "2026-02", "revenue": "2"}]})
     wb = load_workbook(io.BytesIO(base64.b64decode(client.post(f"{B}/export/xlsx", headers=A).json()["contentBase64"])))
-    assert wb.sheetnames == ["Summary", "voc data", "voc results"]                           # nothing of the other user, nothing unsaved
+    assert wb.sheetnames == ["Executive Dashboard", "Management summary", "Period comparison", "Summary", "voc data", "voc results"]                           # nothing of the other user, nothing unsaved
     assert wb["voc data"]["A2"].data_type == "s" and wb["voc data"]["A2"].value == "=1+1"

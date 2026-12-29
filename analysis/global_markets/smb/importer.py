@@ -303,7 +303,7 @@ def _first_number(tail: str) -> tuple[Optional[str], bool]:
     return None, False
 
 
-_CURRENCY = re.compile(r"\b(NOK|SEK|DKK|EUR)\b")
+_CURRENCY = re.compile(r"\b(" + "|".join(CURRENCIES) + r")\b")
 _SCALE = (("mnok", 1e6), ("msek", 1e6), ("mdkk", 1e6), ("meur", 1e6), ("in millions", 1e6), ("i millioner", 1e6), ("miljoner", 1e6), ("miljoonaa", 1e6),
           ("tnok", 1e3), ("tsek", 1e3), ("tdkk", 1e3), ("teur", 1e3), ("in thousands", 1e3), ("i tusen", 1e3), ("tusental", 1e3), ("tuhatta", 1e3))
 

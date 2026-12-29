@@ -58,7 +58,7 @@ def guide_markdown() -> str:
         "## Rules / قواعد",
         "* One row per line; the first row holds the column names exactly as written below (English). / هر ردیف یک رکورد؛ ردیف اول نام ستون‌ها دقیقاً به انگلیسی.",
         "* Periods: `YYYY` or `YYYY-MM`. Numbers: plain numbers; a decimal comma, spaces as thousands separators and (123) for negatives are understood. / دوره: `YYYY` یا `YYYY-MM`.",
-        "* One currency per file (NOK, SEK, DKK or EUR). Revenue without VAT. / یک ارز در هر فایل؛ درآمد بدون مالیات بر ارزش افزوده.",
+        "* One currency per file (NOK, SEK, DKK, EUR, USD, GBP, ISK, CHF and others). Revenue without VAT. / یک ارز در هر فایل؛ درآمد بدون مالیات بر ارزش افزوده.",
         "* Import by form, CSV, Excel (first sheet) or PDF. For PDF the extracted figures are shown to you first and nothing is calculated until you confirm them. / ورود با فرم، CSV، اکسل یا PDF؛ در PDF ابتدا ارقام استخراج‌شده نشان داده می‌شود و تا تأیید شما محاسبه‌ای انجام نمی‌شود.",
         "* Missing optional columns only switch off the figures that need them; the answer names exactly what is missing. / نبود ستون اختیاری فقط شاخص‌های وابسته را غیرفعال می‌کند و پاسخ دقیقاً می‌گوید چه چیزی کم است.",
         "* Results are calculations on your numbers, not advice. / نتایج محاسبه روی ارقام شماست، نه توصیه.",
