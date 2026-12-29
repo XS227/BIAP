@@ -1,0 +1,8 @@
+#!/bin/bash
+# Stopper nye BIAP-jobber når disken er nesten full. "forskning" sjekker også BIAPs eget disktak.
+fri=$(df --output=avail -BG "${BIAP_VAKT_STI:-/}" | tail -1 | tr -dc 0-9); min=${BIAP_MIN_FRI_GB:-20}
+if [ "$fri" -lt "$min" ]; then echo "BIAP-jobb hoppet over: bare $fri GB ledig på disken, kravet er $min GB."; exit 1; fi
+f=${BIAP_BRUK_FIL:-/var/lib/biap-grenser/bruk-gb}; tak=${BIAP_TAK_GB:-65}
+if [ "${1:-}" = forskning ] && [ -r "$f" ]; then b=$(cat "$f")
+  if [ "$b" -gt "$tak" ]; then echo "BIAP bruker $b GB, taket er $tak GB. Rydd før du starter mer."; exit 1; fi; fi
+exit 0
