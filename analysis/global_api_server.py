@@ -14,6 +14,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from global_release_routes import router as global_release_router
 from global_routes import router as global_router
 from global_source_routes import router as global_source_router
+from global_markets.request_mode import StoredListsMiddleware
 
 
 def _running_commit() -> str | None:
@@ -33,6 +34,8 @@ app = FastAPI(title="BIAP Global research service")
 # Scan/analysis JSON is >1 MB; nginx does not compress proxied responses, so
 # compress at the application to keep mobile transfers short and abort-resistant.
 app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+# Exchange lists are never downloaded inside a request; the daily universe_sync job refreshes the stored copies.
+app.add_middleware(StoredListsMiddleware)
 app.include_router(global_router)
 app.include_router(global_source_router)
 app.include_router(global_release_router)

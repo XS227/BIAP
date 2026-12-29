@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily refresh of the BIAP Global instrument lists
+
+[Timer]
+# 05:00 UTC: outside the price refresh (17:00-22:45), snapshot and restart windows.
+OnCalendar=*-*-* 05:00:00 UTC
+Persistent=true
+RandomizedDelaySec=600
+Unit=biap-global-universe-refresh.service
+
+[Install]
+WantedBy=timers.target

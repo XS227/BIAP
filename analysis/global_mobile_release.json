@@ -1,10 +1,11 @@
 {
-  "version": "0.3.22",
-  "versionCode": 25,
-  "releasedAt": "2026-10-13",
+  "version": "0.3.28",
+  "versionCode": 31,
+  "releasedAt": "2026-12-10",
   "changes": [
-    "UK ranking is released: pooled investment trusts/funds are classified by the LSE's own ICB sector and no longer dilute operating-company fundamentals coverage (the 70% gate is unchanged)",
-    "Portfolios fill every position slot with an allocatable qualified name and redistribute weight a capped position cannot take; leftover cash states which limit binds",
-    "Sector now comes from official ICB (LSE, Euronext), BME and a labelled ISIN-matched reference, so insurers are treated as financial institutions and the sector cap has real data"
+    "Dedicated English help for all 28 module cards, including specialist screens",
+    "About BIAP Global and a nine-step guide in More",
+    "Clearer explanations of the six scoring agents, evidence and research limitations",
+    "Missing financial inputs are displayed as unavailable rather than zero"
   ]
 }

@@ -6,7 +6,8 @@ Contract
 - The LLM key lives only in the server environment (EnvironmentFile, mode 600). It is never
   returned, logged or sent to an app.  Base URL is configurable: BIAP_AI_BASE_URL.
 - One report per (kind, symbol, UTC day) is cached; a cache hit costs no quota.
-- Per-user daily quota (BIAP_AI_DAILY_LIMIT, default 10 fresh reports / user / day).
+- Daily quota per user (BIAP_AI_DAILY_LIMIT, default 10) and for everyone together
+  (BIAP_AI_DAILY_TOTAL_LIMIT, default 200), reserved before the model is called.
 - A tiny probe request runs first (cached 5 min); auth/credit failure => AI_UNAVAILABLE and the
   report is never invented.  Missing facts => INSUFFICIENT_DATA without calling the model.
 """
@@ -145,7 +146,37 @@ def _parse_report(text: str) -> Optional[dict]:
             "risks": items("risks"), "missingData": items("missingData")}
 
 
-def run(kind: str, symbol: str, facts: dict, user_key: str, lang: str = "en", *,
+_RUN_LOCKS = [threading.Lock() for _ in range(64)]
+_TOTAL_KEY = "*total*"
+
+
+def total_daily_limit() -> int:
+    """Ceiling for all users together. Global has no accounts and the device id is client-supplied,
+    so the per-user limit alone cannot bound the cost of paid model calls."""
+    return int(os.getenv("BIAP_AI_DAILY_TOTAL_LIMIT", "200"))
+
+
+def _reserve(con: sqlite3.Connection, key: str, day: str, limit: int) -> bool:
+    """Take one unit of quota in a single statement, so concurrent requests cannot all pass the check."""
+    if limit < 1:
+        return False
+    cur = con.execute("INSERT INTO ai_usage VALUES (?,?,1) ON CONFLICT(user_key,day) DO UPDATE SET n=n+1 WHERE n < ?", (key, day, limit))
+    con.commit()
+    return cur.rowcount == 1
+
+
+def _release(con: sqlite3.Connection, key: str, day: str) -> None:
+    con.execute("UPDATE ai_usage SET n=n-1 WHERE user_key=? AND day=? AND n>0", (key, day))
+    con.commit()
+
+
+def run(kind: str, symbol: str, facts: dict, user_key: str, lang: str = "en", **kw) -> dict:
+    """One generation at a time per company, day and language: later callers get the stored report."""
+    with _RUN_LOCKS[hash((kind, symbol, lang == "fa")) % len(_RUN_LOCKS)]:
+        return _run(kind, symbol, facts, user_key, lang, **kw)
+
+
+def _run(kind: str, symbol: str, facts: dict, user_key: str, lang: str = "en", *,
         db: Optional[str] = None, llm: Callable[..., str] = http_llm, now: Optional[datetime] = None) -> dict:
     lang = "fa" if lang == "fa" else "en"
     moment = now or datetime.now(timezone.utc)
@@ -156,15 +187,19 @@ def run(kind: str, symbol: str, facts: dict, user_key: str, lang: str = "en", *,
                 "reason": "No stored agent result with a vote is available for this company."}
     facts_hash = hashlib.sha256(json.dumps(facts, sort_keys=True, default=str).encode()).hexdigest()[:16]
     con = _connect(db)
+    held: list[str] = []  # reserved quota, given back unless a report is stored
     try:
         row = con.execute("SELECT * FROM ai_reports WHERE kind=? AND symbol=? AND day=? AND lang=?", (kind, symbol, day, lang)).fetchone()
         if row:
             return {**base, "status": "OK", "cached": True, "generatedAt": row["created_at"], "model": row["model"],
                     "report": json.loads(row["report_json"]), "factsHash": row["facts_hash"]}
-        used = con.execute("SELECT n FROM ai_usage WHERE user_key=? AND day=?", (user_key, day)).fetchone()
-        if used and used["n"] >= daily_limit():
-            return {**base, "status": "RATE_LIMITED", "cached": False, "limit": daily_limit(),
-                    "reason": "Daily AI analysis limit reached for this user."}
+        limited = {**base, "status": "RATE_LIMITED", "cached": False, "limit": daily_limit()}
+        if not _reserve(con, user_key, day, daily_limit()):
+            return {**limited, "reason": "Daily AI analysis limit reached for this user."}
+        held.append(user_key)
+        if not _reserve(con, _TOTAL_KEY, day, total_daily_limit()):
+            return {**limited, "reason": "Daily AI analysis limit reached for the service."}
+        held.append(_TOTAL_KEY)
         ok, why = probe(llm)
         if not ok:
             return {**base, "status": "AI_UNAVAILABLE", "cached": False, "reason": "AI service unavailable (%s)." % why}
@@ -179,10 +214,12 @@ def run(kind: str, symbol: str, facts: dict, user_key: str, lang: str = "en", *,
         model = os.getenv("BIAP_AI_MODEL", os.getenv("KIASHA_AI_MODEL", ""))
         created = moment.isoformat()
         con.execute("INSERT OR REPLACE INTO ai_reports VALUES (?,?,?,?,?,?,?,?)", (kind, symbol, day, lang, facts_hash, created, model, json.dumps(report, ensure_ascii=False)))
-        con.execute("INSERT INTO ai_usage VALUES (?,?,1) ON CONFLICT(user_key,day) DO UPDATE SET n=n+1", (user_key, day))
         con.commit()
+        held.clear()
         return {**base, "status": "OK", "cached": False, "generatedAt": created, "model": model, "report": report, "factsHash": facts_hash}
     finally:
+        for key in held:
+            _release(con, key, day)
         con.close()
 
 

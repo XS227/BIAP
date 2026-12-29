@@ -1,0 +1,7 @@
+#!/bin/bash
+# Måler hvor mye disk BIAP bruker (GB). Kjøres én gang i døgnet.
+d=/var/lib/biap-grenser; shopt -s nullglob dotglob
+du -csm /home/ubuntu/{biap-*,BIAP,wt-*,.biap*} /home/ubuntu/backups/{biap*,live-global*,paper-portfolio*} /var/lib/biap* /var/www/biap* 2>/dev/null | sort -rn > $d/bruk.txt.ny
+[ -s $d/bruk.txt.ny ] || exit 1
+mv $d/bruk.txt.ny $d/bruk.txt; b=$(( $(head -1 $d/bruk.txt | cut -f1) / 1024 )); echo $b > $d/bruk-gb
+echo "BIAP bruker $b GB (tak ${BIAP_TAK_GB:-65} GB)"

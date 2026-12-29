@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from . import decision_logic
 from .financial_signals import financial_fundamental_vote, financial_metrics
 from .models import AgentSignal, GlobalCompany, taxonomy_financial_institution
 
@@ -255,7 +256,7 @@ def _cohort_note(company: GlobalCompany) -> str:
     if raw.get("peer_pe_benchmark_scope") != "same_sector_scan_median":
         return ""
     return (
-        f"; cohort: {raw.get('peer_pe_benchmark_count')} same-sector ({company.sector}) "
+        f"; cohort: {raw.get('peer_pe_benchmark_count')} same-sector ({raw.get('benchmark_sector') or company.sector}) "
         f"deep-analyzed peers, sector source {raw.get('sector_source') or 'scan cache'}, "
         "median of daily scan sample"
     )
@@ -290,8 +291,38 @@ def _financial_pb_signal(company: GlobalCompany) -> Optional[AgentSignal]:
         confidence=0.0,
         reasoning=(
             f"P/B {block['pb']:.2f} vs same-sector median {block['sectorMedianPb']:.2f} "
-            f"({rel:+.0f}%, {block['peerCount']} peers; derived scan benchmark, not filing evidence)"
+            f"({rel:+.0f}%, {block['peerCount']} peers; derived scan benchmark, not filing evidence; "
+            "information only, zero weight in the decision)"
         ),
+    )
+
+
+def _peer_unavailable_reason(raw: dict) -> Optional[str]:
+    """v2: say why there is no peer benchmark; "fewer than 3 same-sector peers" is only printed when that is the cause."""
+    state = raw.get("peer_scan_cache_state")
+    if state in (None, "ok"):
+        return None
+    fresh = raw.get("peer_benchmark_freshness") or {}
+    detail = fresh.get("reason") or ((fresh.get("dimensions") or {}).get("filing") or {}).get("reason")
+    text = {"scan_cache_missing": "no peer scan available", "scan_cache_invalid": "peer scan unreadable"}.get(
+        state, "peer benchmark not trusted (stale or unvalidated)")
+    return f"{text}{': ' + str(detail) if detail else ''}"
+
+
+def _loss_maker_ps_signal(company: GlobalCompany) -> Optional[AgentSignal]:
+    """P/S vs a same-sector median as a labelled SUBSTITUTE for a loss-making issuer without a valid P/E.
+
+    Neutral vote (a low multiple on a loss-maker is not a buy signal) and confidence 0.0: information only, zero weight in the decision.
+    """
+    block = (company.raw_provider_fields or {}).get("peer_ps_benchmark")
+    if not isinstance(block, dict) or not block.get("value"):
+        return None
+    rel = (float(block["ps"]) / float(block["value"]) - 1.0) * 100.0
+    return AgentSignal(
+        agent="comparison", vote=0.0, confidence=0.0,
+        reasoning=(f"P/S {float(block['ps']):.2f} vs same-sector median {float(block['value']):.2f} ({rel:+.0f}%, {block['count']} peers); "
+                   "substitute for a loss-making issuer: no valid positive P/E; derived scan benchmark, not filing evidence; "
+                   "information only, zero weight in the decision"),
     )
 
 
@@ -302,6 +333,9 @@ def comparison_agent(company: GlobalCompany) -> AgentSignal:
     if pe is None or pe <= 0:
         if pb_signal is not None:
             return pb_signal
+        ps_signal = _loss_maker_ps_signal(company)
+        if ps_signal is not None:
+            return ps_signal
         return AgentSignal("comparison", 0.0, 0.0, "valid positive P/E unavailable")
     if sector_pe is None or sector_pe <= 0:
         if pb_signal is not None:
@@ -312,12 +346,16 @@ def comparison_agent(company: GlobalCompany) -> AgentSignal:
             if not company.sector
             else "fewer than 3 same-sector peers with a valid P/E"
         )
+        if decision_logic.is_v2() and company.sector:
+            why = _peer_unavailable_reason(raw) or why
         note = " (exchange-wide median shown as context only, not used)" if raw.get("exchange_pe_median_informational") else ""
         return AgentSignal("comparison", 0.0, 0.25, f"P/E {pe:.2f}; sector peer P/E unavailable: {why}; abstaining{note}")
 
     discount_pct = (sector_pe - pe) / sector_pe * 100.0
     vote = 0.0
-    if discount_pct >= 30:
+    if decision_logic.is_v2():
+        vote = decision_logic.comparison_vote_v2(discount_pct)
+    elif discount_pct >= 30:
         vote = 0.6
     elif discount_pct >= 15:
         vote = 0.35
@@ -327,13 +365,20 @@ def comparison_agent(company: GlobalCompany) -> AgentSignal:
         vote = -0.3
 
     relationship = "discount" if discount_pct >= 0 else "premium"
+    confidence = 0.65
+    discount_note = ""
+    factor = (company.raw_provider_fields or {}).get("peer_benchmark_freshness_factor") if decision_logic.is_v2() else None
+    if isinstance(factor, (int, float)) and not isinstance(factor, bool) and 0.0 < factor < 1.0:
+        confidence = 0.65 * float(factor)
+        discount_note = f" (peer reports not yet confirmed current: confidence x{factor:.2f})"
     return AgentSignal(
         agent="comparison",
         vote=vote,
-        confidence=0.65,
+        confidence=confidence,
         reasoning=(
             f"P/E {pe:.2f} vs peer/sector {sector_pe:.2f} ({abs(discount_pct):.0f}% {relationship})"
             + _cohort_note(company)
+            + discount_note
         ),
     )
 

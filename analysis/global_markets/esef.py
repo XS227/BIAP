@@ -77,6 +77,22 @@ _CONCEPTS = {
     "retained_earnings": ("ifrs-full:RetainedEarnings",),
     "current_assets": ("ifrs-full:CurrentAssets",),
     "current_liabilities": ("ifrs-full:CurrentLiabilities",),
+    # P2.2: subtotals that exclude a held-for-sale group (Equinor); used only when the plain total is absent AND no
+    # held-for-sale group is tagged for the period (otherwise the subtotal would not be the current total).
+    "current_assets_ex_hfs": ("ifrs-full:CurrentAssetsOtherThanAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners",),
+    "current_liabilities_ex_hfs": ("ifrs-full:CurrentLiabilitiesOtherThanLiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale",),
+    # IFRS tags the asset-side group under three names (sale, distribution to owners, or both); Enel and Eni use the first.
+    "hfs_assets": ("ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSale",
+                   "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForDistributionToOwners",
+                   "ifrs-full:NoncurrentAssetsOrDisposalGroupsClassifiedAsHeldForSaleOrAsHeldForDistributionToOwners"),
+    "hfs_liabilities": ("ifrs-full:LiabilitiesIncludedInDisposalGroupsClassifiedAsHeldForSale",),
+    # Only for the balance-sheet identity that gives total current items when a held-for-sale group is tagged.
+    "noncurrent_assets": ("ifrs-full:NoncurrentAssets",),
+    "noncurrent_liabilities": ("ifrs-full:NoncurrentLiabilities",),
+    "dividend_per_share_recognised": ("ifrs-full:DividendsRecognisedAsDistributionsToOwnersPerShare",),
+    "dividend_per_share_declared": (
+        "ifrs-full:DividendsProposedOrDeclaredBeforeFinancialStatementsAuthorisedForIssueButNotRecognisedAsDistributionToOwnersPerShare",
+    ),
     "cash": ("ifrs-full:CashAndCashEquivalents",),
     "ocf": ("ifrs-full:CashFlowsFromUsedInOperatingActivities",),
     # Pure D&A add-backs from the cash-flow statement (impairment-inclusive
@@ -120,6 +136,11 @@ _CONCEPTS = {
     "current_other_loans": ("ifrs-full:CurrentLoansReceivedAndCurrentPortionOfNoncurrentLoansReceived",),
     "noncurrent_other_loans": ("ifrs-full:NoncurrentPortionOfNoncurrentLoansReceived",),
     "interest_expense": ("ifrs-full:FinanceCosts", "ifrs-full:InterestExpense"),
+    # IFRS 16 lease items (Risk Agent: debt incl. leases, lease interest). Extra keys only; no existing key changes.
+    "lease_liabilities_total": ("ifrs-full:LeaseLiabilities",),
+    "current_lease_liabilities": ("ifrs-full:CurrentLeaseLiabilities",),
+    "noncurrent_lease_liabilities": ("ifrs-full:NoncurrentLeaseLiabilities",),
+    "lease_interest": ("ifrs-full:InterestExpenseOnLeaseLiabilities",),
     # Used only to detect gross-up: issuers such as Eni tag derivative/FX
     # gross flows in FinanceCosts that are offset by a similar FinanceIncome.
     "interest_expense_only": ("ifrs-full:InterestExpense",),
@@ -239,6 +260,9 @@ _EXTENSION_LOCAL_PATTERNS = {
     "bank_interest_revenue": (r"^interestincomeandsimilarrevenues$",),
 }
 _ALLOWED_DIMENSIONS = {"concept", "entity", "period", "unit"}
+# Owner decision 2026-11-28: total current items = total - non-current when a held-for-sale group is tagged and the tags add up.
+IDENTITY_TOLERANCE = 0.0005
+HFS_IDENTITY_METHOD = "total_minus_noncurrent_includes_held_for_sale_group"
 # The statement of changes in equity tags the owners' total column with this
 # single IFRS member; any other axis/member is a component, never a total.
 _OWNERS_TOTAL_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:EquityAttributableToOwnersOfParentMember")
@@ -249,7 +273,14 @@ _OWNERS_TOTAL_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:Equity
 _NCI_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:NoncontrollingInterestsMember")
 # The retained-earnings column of the same statement: a total-equity concept on
 # exactly this column is the closing retained earnings balance.
+# Issuer-extension EBIT lines: "profit (loss) before finance result and income taxes" and close variants.
+_ISSUER_EBIT_LOCAL = re.compile(r"profit(loss)?before(the)?financ(e|ial)(result|costs|items)(and)?(income)?taxes?", re.IGNORECASE)
 _RETAINED_EARNINGS_DIMENSION = ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsMember")
+# Some filers (ASML) split retained earnings into two equity-statement columns that add up to the balance-sheet line.
+_RETAINED_EARNINGS_SPLIT_DIMENSIONS = (
+    ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsExcludingProfitLossForReportingPeriodMember"),
+    ("ifrs-full:ComponentsOfEquityAxis", "ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember"),
+)
 _COMPONENTS_AXIS = "ifrs-full:ComponentsOfEquityAxis"
 _RESTATEMENT_AXIS = "ifrs-full:RetrospectiveApplicationAndRetrospectiveRestatementAxis"
 _PREVIOUSLY_STATED = "ifrs-full:PreviouslyStatedMember"
@@ -334,6 +365,11 @@ def _agent10_fields(meta: dict) -> dict:
 def _unit_currency(raw: Any) -> Optional[str]:
     match = re.search(r"(?:iso4217:|currency:)([A-Z]{3})", str(raw or ""), re.IGNORECASE)
     return match.group(1).upper() if match else None
+
+
+def _risk_agent_on() -> bool:
+    import os
+    return os.environ.get("RISK_AGENT_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 class ESEFFundamentalsProvider(FundamentalsProvider):
@@ -434,6 +470,30 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         return result
 
     @classmethod
+    def _lease_liabilities(cls, concept_facts: dict, period_end: date) -> Optional[float]:
+        """IFRS 16 lease liabilities: the tagged total, else current + non-current (both parts required)."""
+        total = cls._instant_value(concept_facts["lease_liabilities_total"], period_end)
+        if total is not None:
+            return total
+        cur = cls._instant_value(concept_facts["current_lease_liabilities"], period_end)
+        non = cls._instant_value(concept_facts["noncurrent_lease_liabilities"], period_end)
+        return cur + non if cur is not None and non is not None else None
+
+    @classmethod
+    def _lease_fields(cls, concept_facts: dict, period_end: date) -> dict:
+        return {"lease_liabilities": cls._lease_liabilities(concept_facts, period_end),
+                "lease_interest_expense": cls._duration_value(concept_facts["lease_interest"], period_end),
+                "interest_expense_basis": cls._interest_expense_basis(concept_facts, period_end)}
+
+    @classmethod
+    def _interest_expense_basis(cls, concept_facts: dict, period_end: date) -> Optional[str]:
+        if cls._duration_value(concept_facts.get("interest_expense_only", []), period_end) is not None:
+            return "InterestExpense"
+        if cls._duration_value(concept_facts.get("finance_costs_only", []), period_end) is not None:
+            return "FinanceCosts"
+        return "other" if cls._duration_value(concept_facts["interest_expense"], period_end) is not None else None
+
+    @classmethod
     def _interest_expense(cls, concept_facts: dict, period_end: date) -> Optional[float]:
         """Interest cost for coverage ratios, never a gross-up.
 
@@ -517,6 +577,20 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         return near[0][2] if near else None
 
     @classmethod
+    def _revenue_by_concept_priority(cls, facts: list[dict], period_end: date, *, previous: bool = False) -> Optional[float]:
+        """Total revenue first: ifrs-full:Revenue, then ifrs-full:RevenueFromContractsWithCustomers, then issuer extensions.
+
+        When a filing tags both, the contract-revenue line is a SUBSET of the total (other/interest revenue is outside it); picking by
+        the order of the facts in the filing understated revenue for 46 of 1,470 stored ESEF filings (HDF 94%, IPH 69%, SBMO 14%).
+        """
+        for name in ("ifrs-full:revenue", "ifrs-full:revenuefromcontractswithcustomers"):
+            subset = [f for f in facts if str((f.get("dimensions") or {}).get("concept") or "").lower() == name]
+            value = cls._duration_value(subset, period_end, previous=previous)
+            if value is not None:
+                return value
+        return cls._duration_value(facts, period_end, previous=previous)
+
+    @classmethod
     def _distinct_concept_durations(cls, facts: list[dict], period_end: date) -> dict[str, float]:
         """One annual value per distinct concept (no double counting of a line
         tagged twice in the same filing)."""
@@ -546,6 +620,27 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         choices.sort(key=lambda item: item[0])
         return choices[0][1] if choices else None
 
+    @classmethod
+    def _any_instant_value(cls, facts: list[dict], period_end: date) -> bool:
+        """True when ANY of the listed concepts has a non-zero balance at the period end (a zero line must not hide another)."""
+        return any(cls._instant_value([fact], period_end) for fact in facts)
+
+    @classmethod
+    def _current_total_with_held_for_sale(cls, concept_facts: dict, period_end: date, side: str) -> Optional[float]:
+        """Total current assets/liabilities INCLUDING the held-for-sale group: total minus non-current (IFRS 5 presents the
+        group as current). Returned only when the filing's own tags add up: non-current + current-other-than-held-for-sale +
+        group = total, within IDENTITY_TOLERANCE. Anything else (missing tag, other layout) stays None, never estimated."""
+        total = cls._instant_value(concept_facts[side], period_end)
+        noncurrent = cls._instant_value(concept_facts[f"noncurrent_{side}"], period_end)
+        subtotal = cls._instant_value(concept_facts[f"current_{side}_ex_hfs"], period_end)
+        if total is None or total <= 0 or noncurrent is None or subtotal is None:
+            return None
+        for fact in concept_facts[f"hfs_{side}"]:
+            group = cls._instant_value([fact], period_end)
+            if group and abs(noncurrent + subtotal + group - total) <= IDENTITY_TOLERANCE * total:
+                return total - noncurrent
+        return None
+
     @staticmethod
     def _is_concept(concept: str, key: str) -> bool:
         return concept.lower() in {c.lower() for c in _CONCEPTS[key]} or _extension_key(concept) == key
@@ -568,6 +663,79 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             if (plain and not extra) or extra == {axis: member}:
                 result.append(fact)
         return result
+
+    _RE_STANDARD_MEMBERS = {"retainedearningsmember", "retainedearningsexcludingprofitlossforreportingperiodmember",
+                            "retainedearningsprofitlossforreportingperiodmember"}
+
+    def _retained_earnings_combined_column(self, facts: list[dict], concept_facts: dict, period_end: date) -> Optional[tuple]:
+        """Issuer equity column whose name says retained earnings but is not the standard member (ESEF extension members).
+
+        APPROXIMATE, labelled as such: a combined column ("retained earnings and other reserves") also holds other reserves, so it is
+        not retained earnings in the strict sense. One candidate column only (two candidates are ambiguous: none is used). A name that
+        says "excluding profit/loss for the reporting period" gets the standard profit column added, but only when that profit column
+        equals the tagged profit attributable to owners (same equality check as the ENI rule). Reserve-only columns (no "retained
+        earnings" in the name) are never used.
+        """
+        axis = _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0][0]
+        cols: dict[str, list] = {}
+        for fact in facts:
+            dims = fact.get("dimensions") if isinstance(fact.get("dimensions"), dict) else {}
+            if str(dims.get("concept") or "").lower() != "ifrs-full:equity":
+                continue
+            if {k for k in dims if k not in _ALLOWED_DIMENSIONS} != {axis}:
+                continue
+            member = str(dims.get(axis) or "")
+            cols.setdefault(member, []).append(fact)
+        candidates = {}
+        for member, rows in cols.items():
+            local = member.split(":", 1)[-1].lower()
+            if "retainedearnings" not in local or local in self._RE_STANDARD_MEMBERS:
+                continue
+            value = self._instant_value(rows, period_end)
+            if value is not None:
+                candidates[member] = value
+        if len(candidates) != 1:
+            return None
+        member, value = next(iter(candidates.items()))
+        local = member.split(":", 1)[-1].lower()
+        if "excluding" in local and "profit" in local:
+            profit_rows = cols.get("ifrs-full:RetainedEarningsProfitLossForReportingPeriodMember")
+            profit = self._instant_value(profit_rows, period_end) if profit_rows else None
+            owners = self._duration_value(concept_facts["net_income_owners"], period_end)
+            if profit is None or owners is None or abs(profit - owners) > max(1.0, abs(owners) * 1e-6):
+                return None
+            return value + profit, "approximate_combined_retained_earnings_and_reserves_column_plus_profit"
+        return value, "approximate_combined_retained_earnings_and_reserves_column"
+
+    def _retained_earnings_with_issuer_profit_column(self, facts: list[dict], concept_facts: dict, period_end: date) -> Optional[float]:
+        """Retained earnings before profit (IFRS column) + the issuer's own "profit for the period" equity column (ENI).
+
+        Used only when that extension column is exactly the profit attributable to owners that the income statement tags
+        (so the column cannot be another item), and the IFRS column exists for the same closing date.
+        """
+        base = self._instant_value(
+            [f for f in self._column_facts(facts, "equity", _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0], plain=False)
+             if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"],
+            period_end,
+        )
+        owners_profit = self._duration_value(concept_facts["net_income_owners"], period_end)
+        if base is None or owners_profit is None:
+            return None
+        axis = _RETAINED_EARNINGS_SPLIT_DIMENSIONS[0][0]
+        columns = []
+        for fact in facts:
+            dims = fact.get("dimensions") if isinstance(fact.get("dimensions"), dict) else {}
+            member = str(dims.get(axis) or "")
+            local = member.split(":", 1)[-1].lower()
+            extra = {k: v for k, v in dims.items() if k not in _ALLOWED_DIMENSIONS}
+            if (str(dims.get("concept") or "").lower() == "ifrs-full:equity" and set(extra) == {axis}
+                    and ":" in member and not member.lower().startswith("ifrs-full:")
+                    and "profit" in local and "owner" in local):
+                columns.append(fact)
+        column = self._instant_value(columns, period_end)
+        if column is None or abs(column - owners_profit) > max(1.0, abs(owners_profit) * 1e-6):
+            return None
+        return base + column
 
     def _equity(self, facts: list[dict], concept_facts: dict, period_end: date) -> tuple[Optional[float], Optional[str]]:
         direct = [f for f in concept_facts["equity"] if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"]
@@ -901,8 +1069,8 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             key: self._concept_facts(facts, concepts, extension_key=key)
             for key, concepts in _CONCEPTS.items()
         }
-        revenue = self._duration_value(concept_facts["revenue"], period_end)
-        revenue_prev = self._duration_value(concept_facts["revenue"], period_end, previous=True)
+        revenue = self._revenue_by_concept_priority(concept_facts["revenue"], period_end)
+        revenue_prev = self._revenue_by_concept_priority(concept_facts["revenue"], period_end, previous=True)
         revenue_method = "ifrs_revenue" if revenue is not None else None
         # Banks tag no IFRS Revenue; their top line is the tagged item 120
         # subtotal. Used only for a bank-structured filing (fee/commission
@@ -975,6 +1143,27 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             retained_earnings = self._instant_value(column, period_end)
             if retained_earnings is not None:
                 retained_earnings_method = "equity_statement_retained_earnings_column"
+        if retained_earnings is None:
+            # Both split columns must exist for the same closing date; one alone would understate retained earnings.
+            parts = [
+                self._instant_value(
+                    [f for f in self._column_facts(facts, "equity", dimension, plain=False)
+                     if str(f["dimensions"].get("concept") or "").lower() == "ifrs-full:equity"],
+                    period_end,
+                )
+                for dimension in _RETAINED_EARNINGS_SPLIT_DIMENSIONS
+            ]
+            if all(part is not None for part in parts):
+                retained_earnings = sum(parts)
+                retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum"
+        if retained_earnings is None:
+            retained_earnings = self._retained_earnings_with_issuer_profit_column(facts, concept_facts, period_end)
+            if retained_earnings is not None:
+                retained_earnings_method = "equity_statement_retained_earnings_split_columns_sum_issuer_column"
+        if retained_earnings is None:
+            combined = self._retained_earnings_combined_column(facts, concept_facts, period_end)
+            if combined is not None:
+                retained_earnings, retained_earnings_method = combined
         net_income = self._duration_value(concept_facts["net_income"], period_end)
         net_income_prev = self._duration_value(concept_facts["net_income"], period_end, previous=True)
         net_income_method = "direct_profit_loss_tag" if net_income is not None else None
@@ -1104,6 +1293,32 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
         if eps is None and not self._duration_value(concept_facts["discontinued_profit"], period_end):
             eps = self._duration_value(concept_facts["eps_continuing"], period_end)
 
+        current_assets = self._instant_value(concept_facts["current_assets"], period_end)
+        current_assets_method = "direct_current_assets_tag" if current_assets is not None else None
+        if current_assets is None and not self._any_instant_value(concept_facts["hfs_assets"], period_end):
+            current_assets = self._instant_value(concept_facts["current_assets_ex_hfs"], period_end)
+            if current_assets is not None:
+                current_assets_method = "subtotal_other_than_held_for_sale_no_group_tagged"
+        elif current_assets is None:
+            current_assets = self._current_total_with_held_for_sale(concept_facts, period_end, "assets")
+            if current_assets is not None:
+                current_assets_method = HFS_IDENTITY_METHOD
+        current_liabilities = self._instant_value(concept_facts["current_liabilities"], period_end)
+        current_liabilities_method = "direct_current_liabilities_tag" if current_liabilities is not None else None
+        if current_liabilities is None and not self._instant_value(concept_facts["hfs_liabilities"], period_end):
+            current_liabilities = self._instant_value(concept_facts["current_liabilities_ex_hfs"], period_end)
+            if current_liabilities is not None:
+                current_liabilities_method = "subtotal_other_than_held_for_sale_no_group_tagged"
+        elif current_liabilities is None:
+            current_liabilities = self._current_total_with_held_for_sale(concept_facts, period_end, "liabilities")
+            if current_liabilities is not None:
+                current_liabilities_method = HFS_IDENTITY_METHOD
+        dps = self._duration_value(concept_facts["dividend_per_share_recognised"], period_end)
+        dps_basis = "recognised_in_year" if dps is not None else None
+        if dps is None:
+            dps = self._duration_value(concept_facts["dividend_per_share_declared"], period_end)
+            dps_basis = "declared_not_recognised" if dps is not None else None
+
         shares_outstanding = self._instant_value(concept_facts["shares_outstanding"], period_end)
         if shares_outstanding is not None and shares_outstanding <= 0:
             shares_outstanding = None
@@ -1121,6 +1336,30 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             if reporting_currency:
                 break
 
+        # A filer that does not tag operating profit (Shell reports no such line): EBIT is derived as profit before tax
+        # + interest expense, same filing period. A tagged operating profit is never replaced, and EBITDA (computed
+        # above) is not derived from it. Marked in the extraction meta.
+        operating_income_method = "tagged" if operating_income is not None else None
+        if operating_income is None:
+            # The issuer's own EBIT line under an extension concept (Airbus: profit before finance result and income taxes).
+            own_ebit = self._duration_value(
+                [f for f in facts
+                 if isinstance(f.get("dimensions"), dict)
+                 and not {k for k in f["dimensions"] if k not in _ALLOWED_DIMENSIONS}
+                 and not str(f["dimensions"].get("concept") or "").lower().startswith("ifrs-full:")
+                 and _ISSUER_EBIT_LOCAL.fullmatch(_concept_local_name(f["dimensions"].get("concept")))],
+                period_end,
+            )
+            if own_ebit is not None:
+                operating_income = own_ebit
+                operating_income_method = "issuer_extension_ebit"
+        if operating_income is None:
+            pretax_value = self._duration_value(concept_facts["profit_before_tax"], period_end)
+            interest_value = self._interest_expense(concept_facts, period_end)
+            if pretax_value is not None and interest_value is not None:
+                operating_income = pretax_value + abs(interest_value)
+                operating_income_method = "derived_profit_before_tax_plus_interest_expense_same_period"
+
         return {
             "reporting_currency": reporting_currency,
             "revenue": revenue,
@@ -1136,18 +1375,24 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
             "total_liabilities": total_liabilities,
             "total_equity": total_equity,
             "retained_earnings": retained_earnings,
-            "current_assets": self._instant_value(concept_facts["current_assets"], period_end),
-            "current_liabilities": self._instant_value(concept_facts["current_liabilities"], period_end),
+            "current_assets": current_assets,
+            "current_liabilities": current_liabilities,
             "cash_and_equivalents": self._instant_value(concept_facts["cash"], period_end),
             "operating_cash_flow": ocf,
             "free_cash_flow": fcf,
             "total_debt": debt,
             "interest_expense": self._interest_expense(concept_facts, period_end),
+            # IFRS 16 keys only while the Risk Agent flag is on: with it off the output is byte-identical to before this change.
+            **(self._lease_fields(concept_facts, period_end) if _risk_agent_on() else {}),
             "eps": eps,
             # absent key (not None) when the filing carries no plain share count,
             # so an existing provider value is never overwritten with a gap
             **({"shares_outstanding": shares_outstanding} if shares_outstanding is not None else {}),
+            **({"dividend_per_share": dps} if dps is not None else {}),
             "__normalization_meta__": {
+                "current_assets_method": current_assets_method,
+                "current_liabilities_method": current_liabilities_method,
+                **({"dividend_per_share_basis": dps_basis} if dps_basis else {}),
                 **({"shares_outstanding_basis": shares_basis} if shares_basis else {}),
                 "field_status": self._field_status(
                     facts, period_end,
@@ -1161,6 +1406,7 @@ class ESEFFundamentalsProvider(FundamentalsProvider):
                 "liabilities_method": liabilities_method,
                 "retained_earnings_method": retained_earnings_method,
                 "ebitda_method": ebitda_method,
+                "operating_income_method": operating_income_method,
                 **({"nonstandard_metrics": nonstandard_metrics} if nonstandard_metrics else {}),
                 "net_income_attributable_to_owners": self._duration_value(
                     concept_facts["net_income_owners"], period_end

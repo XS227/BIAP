@@ -143,7 +143,7 @@ def test_mux_umweltbank_beno_reviewed_reports(ticker, isin, expected_sector, exp
     "ticker,isin,period,assets,debt,ebitda",
     [
         ("SAP", "DE0007164600", "2025-12-31", 70_361_932_000, 8_070_055_000, 10_928_970_000),
-        ("SIE", "DE0007236101", "2025-09-30", 166_202_000_000, 56_015_000_000, 13_380_000_000),
+        ("SIE", "DE0007236101", "2026-09-30", 169_866_000_000, 47_222_000_000, 15_326_000_000),
         ("BMW", "DE0005190003", "2025-12-31", 265_967_000_000, 110_469_000_000, 18_878_000_000),
         ("DTE", "DE0005557508", "2025-12-31", 289_769_000_000, 146_723_000_000, 48_831_000_000),
     ],
@@ -162,3 +162,11 @@ def test_dax_large_caps_have_reviewed_full_statements(ticker, isin, period, asse
     for field_name in ("current_assets", "current_liabilities", "operating_cash_flow", "total_debt"):
         assert getattr(enriched, field_name) is not None
     assert enriched.sources[-1].source_type == "official_issuer_financial_statement"
+
+
+def test_bmw_retained_earnings_are_the_group_revenue_reserves_and_the_equity_columns_add_up():
+    company = _mbg(ticker="BMW", isin="DE0005190003")
+    enriched = GermanReviewedAnnualReportProvider().enrich_fundamentals(company)
+    assert enriched.retained_earnings == 95_471_000_000
+    # 616 + 2,479 + 95,471 - 2,168 - 701 = 95,697 attributable; + 2,209 non-controlling = 97,906 total equity
+    assert (616 + 2_479 + 95_471 - 2_168 - 701) + 2_209 == enriched.total_equity / 1_000_000

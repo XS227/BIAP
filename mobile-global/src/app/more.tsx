@@ -8,6 +8,11 @@ import { getGlobalMarketSelection, type GlobalMarketSelection } from '@/lib/glob
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
 import type { GlobalInstrument } from '@/lib/global-api';
 import { checkForUpdateInteractive } from '@/lib/app-update';
+import { agentFlags } from '@/lib/agent-format';
+import { sessionGlobalStatus } from '@/lib/global-api';
+import { useAgentLang } from '@/lib/agent-lang';
+import { AI_ANALYSIS_SERVER_ROUTE_AVAILABLE } from '@/lib/help-guides';
+import { tr } from '@/lib/agent-i18n';
 
 type Item = { icon:string; title:string; sub:string; onPress:()=>void; accent?:string };
 
@@ -23,21 +28,29 @@ export default function MoreScreen(){
   const[market,setMarket]=useState<GlobalMarketSelection|null>(null);
   const[company,setCompany]=useState<GlobalInstrument|null>(null);
   useFocusEffect(useCallback(()=>{Promise.all([getGlobalMarketSelection(),getSelectedGlobalCompany()]).then(([m,c])=>{setMarket(m);setCompany(c)});},[]));
+  const[accuracyOn,setAccuracyOn]=useState(false);
+  const[lang]=useAgentLang();
+  useFocusEffect(useCallback(()=>{sessionGlobalStatus().then(st=>setAccuracyOn(agentFlags(st).accuracy));},[]));
   const version=Constants.expoConfig?.version||'0.1.0';
   const items:Item[]=[
+    {icon:'📖',title:'How to use BIAP Global',sub:'Step-by-step research workflow, data evidence, agent interpretation and paper portfolios.',onPress:()=>router.push('/how-to' as never),accent:Brand.primary},
     {icon:'🧩',title:'BIAP Modules',sub:'Data, KPI, business development and financial modeling on the same Global issuer schema.',onPress:()=>router.push('/modules'),accent:Brand.primary},
     {icon:'🌍',title:'Country & Exchange',sub:market?`${market.countryName} • ${market.exchangeLabel}`:'Choose the market context used across BIAP.',onPress:()=>router.push('/global'),accent:'#0ea5e9'},
     {icon:'📈',title:'Selected Company',sub:company?`${company.ticker} • ${company.name}`:'Open Market and select a listed company for cross-module analysis.',onPress:()=>router.push('/market'),accent:Brand.positive},
     {icon:'🔌',title:'Private Data Connections',sub:'CSV/Excel and company data for CRM, pricing, journey, unit economics and internal KPIs.',onPress:()=>router.push('/data-connect' as never),accent:Brand.dataViolet},
     {icon:'💼',title:'Portfolio Agent',sub:'Capital, FX, cash reserve, risk tolerance and concentration-aware allocation.',onPress:()=>router.push('/portfolio'),accent:Brand.secondary},
     {icon:'🧠',title:'Kiasha',sub:'Evidence-gated market scan and ranked stock ideas for the selected market.',onPress:()=>router.push('/kiasha'),accent:'#7c3aed'},
+    ...(AI_ANALYSIS_SERVER_ROUTE_AVAILABLE?[{icon:'✨',title:'AI Company Analysis',sub:'Strengths, weaknesses, risks and missing data written from stored BIAP results. AI-generated, not investment advice.',onPress:()=>router.push('/ai-analysis' as never),accent:'#7c3aed'} as Item]:[]),
+    {icon:'🔎',title:'Audit Analysis',sub:'Accruals, cash-flow divergence, Beneish, Altman and Zmijewski checks on stored data, with inputs and sources.',onPress:()=>router.push('/audit' as never),accent:Brand.warning},
+    {icon:'🏦',title:'Trade at a Broker',sub:'Open a licensed broker’s official platform. BIAP never receives orders, passwords or funds.',onPress:()=>router.push('/broker' as never),accent:Brand.positive},
+    ...(accuracyOn?[{icon:'🎯',title:tr(lang,'trackCardTitle'),sub:tr(lang,'trackCardSub'),onPress:()=>router.push('/track-record' as never),accent:Brand.positive} as Item]:[]),
     {icon:'🧾',title:'Orders / Execution',sub:'Paper-first execution area. Global live brokerage remains disabled until a broker adapter is approved.',onPress:()=>router.push('/orders'),accent:Brand.warning},
     {icon:'👤',title:'Profile & Settings',sub:'Account and app settings.',onPress:()=>router.push('/profile'),accent:'#64748b'},
     {icon:'🔄',title:'Check for updates',sub:`Installed version ${version}. Download the newest BIAP Global APK.`,onPress:()=>{void checkForUpdateInteractive();},accent:Brand.primary},
   ];
   return <SafeAreaView style={[styles.safe,{backgroundColor:colors.background}]}><ScrollView contentContainerStyle={styles.content}><View style={styles.max}>
     <View style={styles.header}><Text style={[styles.title,{color:colors.text}]}>More</Text><Text style={[styles.sub,{color:colors.textSecondary}]}>BIAP Global tools, modules and configuration</Text></View>
-    <View style={[styles.hero,{backgroundColor:colors.backgroundElement}]}><Text style={styles.eyebrow}>BIAP GLOBAL • v{version}</Text><Text style={[styles.heroTitle,{color:colors.text}]}>One product, one analysis engine, many markets.</Text><Text style={[styles.heroText,{color:colors.textSecondary}]}>Country adapters normalize exchange, market and filing data before it reaches BIAP modules. Missing official data remains missing; private operational data stays separated from investment evidence.</Text></View>
+    <View style={[styles.hero,{backgroundColor:colors.backgroundElement}]}><Text style={styles.eyebrow}>BIAP GLOBAL • v{version}</Text><Text style={[styles.heroTitle,{color:colors.text}]}>About BIAP Global</Text><Text style={[styles.heroText,{color:colors.textSecondary}]}>BIAP Global is an evidence-gated multi-agent research platform for financial analysis, financial distress assessment and business intelligence. Its purpose is to make complex financial evidence transparent, comparable within the appropriate market, and reproducible for researchers and analysts.</Text><Text style={[styles.heroText,{color:colors.textSecondary}]}>It normalizes exchange prices and company filings, combines six scoring agents with evidence checks, provides risk, performance, credit and audit views, and supports paper portfolio research. Business modules offer public issuer baselines and private dataset exploration.</Text><Text style={[styles.heroText,{color:colors.textSecondary}]}>Missing inputs remain unavailable. Official and fallback sources, dates, confidence and model limitations matter. A score is not a proven forecast, a credit decision or investment advice. Private data is kept separate and live trading is disabled.</Text></View>
     {items.map(item=><Row key={item.title} item={item} colors={colors}/>)}
     <View style={[styles.status,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.statusTitle,{color:colors.text}]}>Execution status</Text><Text style={[styles.statusText,{color:colors.textSecondary}]}>Research, market scanning and Portfolio Agent are enabled. Live brokerage is OFF in this build. A future broker adapter must pass market permissions, contract mapping, costs, risk gates and compliance review before orders can be sent.</Text></View>
   </View></ScrollView></SafeAreaView>;

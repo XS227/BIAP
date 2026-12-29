@@ -1,7 +1,8 @@
 # Dynamic-version BIAP Global APK publisher: 2026-09-30 publish latest successful preview
 name: Publish BIAP Global APK
 
-# Publishes the latest successful BIAP Global universal/ARM64 build to the public web download path.
+# Publishes the latest successful BIAP Global universal/ARM64 build of main to the public web download path.
+# The APK must carry the version in analysis/global_mobile_release.json on main, so an older build is never published.
 on:
   workflow_dispatch:
 concurrency:
@@ -29,6 +30,11 @@ jobs:
         run: |
           test -n "$VPS_SSH_KEY" || { echo "VPS_SSH_KEY is not configured" >&2; exit 1; }
 
+      - name: Check out the release manifest
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Download latest successful BIAP Global APK artifact
         shell: bash
         run: |
@@ -51,7 +57,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=30) as response:
                   return json.load(response)
 
-          runs = get_json(base + '/actions/workflows/biap-global-apk.yml/runs?branch=feat%2Fbiap-global&status=success&per_page=10')
+          runs = get_json(base + '/actions/workflows/biap-global-apk.yml/runs?branch=main&status=success&per_page=10')
           chosen = None
           for run in runs.get('workflow_runs', []):
               artifacts = get_json(base + f"/actions/runs/{run['id']}/artifacts?per_page=100")
@@ -83,6 +89,11 @@ jobs:
           unzip -q /tmp/biap-global-apk.zip -d /tmp/biap-global-apk
           APK="$(find /tmp/biap-global-apk -maxdepth 2 -type f \( -name 'BIAP-Global-*-universal.apk' -o -name 'BIAP-Global-*-arm64.apk' \) | head -n 1)"
           test -n "$APK" -a -f "$APK"
+          WANT="$(python3 -c 'import json;print(json.load(open("analysis/global_mobile_release.json"))["version"])')"
+          case "$(basename "$APK")" in
+            "BIAP-Global-${WANT}-universal.apk"|"BIAP-Global-${WANT}-arm64.apk") echo "APK matches the manifest version ${WANT}";;
+            *) echo "::error::latest main build is $(basename "$APK"), the manifest says ${WANT}; nothing published"; exit 1;;
+          esac
           cp "$APK" /tmp/BIAP-Global-latest.apk
           cp "$APK" /tmp/BIAP-Global-latest-arm64.apk
           sha256sum /tmp/BIAP-Global-latest.apk | awk '{print $1}' > /tmp/BIAP-Global-latest.apk.sha256

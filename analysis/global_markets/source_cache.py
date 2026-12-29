@@ -34,19 +34,44 @@ def online_first() -> bool:
     return os.environ.get("BIAP_GLOBAL_ONLINE_FIRST", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-# Bounded, short-lived in-process memo used instead of disk when online_first().
+# Bounded, short-lived in-process memo used instead of disk when online_first(). Bounded by entry count AND by size:
+# raw SEC/ESEF payloads reach 8-47 MB each and, once parsed, take several times that in memory (the 450 MB service peak
+# of 2026-12-05). Large entries expire quickly; an entry bigger than the whole budget is not kept at all.
 _MEMO_MAX_ENTRIES = 64
 _MEMO_TTL_SECONDS = 900
-_memo: dict[str, tuple[float, Any]] = {}
+_MEMO_MAX_BYTES = int(float(os.environ.get("BIAP_GLOBAL_MEMO_MAX_MB", "64")) * 1024 * 1024)
+_MEMO_LARGE_BYTES = 4 * 1024 * 1024
+_MEMO_LARGE_TTL_SECONDS = 120
+_memo: dict[str, tuple[float, Any, int]] = {}
+
+
+def _memo_size(payload: Any) -> int:
+    if isinstance(payload, str):
+        return len(payload)
+    if isinstance(payload, (bytes, bytearray)):
+        return len(payload)
+    try:
+        return len(json.dumps(payload, separators=(",", ":")))
+    except (TypeError, ValueError):
+        return _MEMO_MAX_BYTES + 1                      # not measurable: do not keep it
+
+
+def _memo_alive(entry: tuple[float, Any, int], now: float) -> bool:
+    ttl = _MEMO_LARGE_TTL_SECONDS if entry[2] > _MEMO_LARGE_BYTES else _MEMO_TTL_SECONDS
+    return now - entry[0] <= ttl
 
 
 def _memo_put(path: Path, payload: Any) -> None:
     now = time.time()
-    for key in [k for k, (ts, _) in _memo.items() if now - ts > _MEMO_TTL_SECONDS]:
+    size = _memo_size(payload)
+    for key in [k for k, entry in _memo.items() if not _memo_alive(entry, now)]:
         _memo.pop(key, None)
-    while len(_memo) >= _MEMO_MAX_ENTRIES:
+    _memo.pop(str(path), None)
+    if size > _MEMO_MAX_BYTES:
+        return
+    while _memo and (len(_memo) >= _MEMO_MAX_ENTRIES or sum(e[2] for e in _memo.values()) + size > _MEMO_MAX_BYTES):
         _memo.pop(min(_memo, key=lambda k: _memo[k][0]), None)
-    _memo[str(path)] = (now, payload)
+    _memo[str(path)] = (now, payload, size)
 
 
 def write_bulk_json(path: Path, payload: Any) -> None:
@@ -73,7 +98,7 @@ def read_json(path: Path, default: Any = None) -> Any:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         hit = _memo.get(str(path))
-        if hit is not None and time.time() - hit[0] <= _MEMO_TTL_SECONDS:
+        if hit is not None and _memo_alive(hit, time.time()):
             return hit[1]
         return default
 

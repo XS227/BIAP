@@ -118,7 +118,7 @@ def test_market_cache_refuses_unverified_price_snapshot(tmp_path):
 
 
 def test_online_first_refresh_returns_fresh_price_not_stale_disk_snapshot(tmp_path, monkeypatch):
-    """Online-first memoises the write; the refresh must still return the new upstream price, not the old on-disk one."""
+    """Under online-first the refresh returns the new upstream price (not the old on-disk one) and the new price is stored."""
     import json
     from datetime import timedelta
     provider = PersistentMarketProvider(FakeMarket(), data_dir=str(tmp_path), fresh_hours=6)
@@ -135,4 +135,4 @@ def test_online_first_refresh_returns_fresh_price_not_stale_disk_snapshot(tmp_pa
     result = provider.enrich_market(company)
     assert result.price == 123.45
     assert result.price_observed_at > old
-    assert json.loads(path.read_text())["market"]["price"] == 1.0  # nothing new written to disk
+    assert json.loads(path.read_text())["market"]["price"] == 123.45  # PR E: the normalized snapshot is stored under online-first

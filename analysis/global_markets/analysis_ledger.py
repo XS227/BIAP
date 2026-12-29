@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -276,6 +277,11 @@ def compact_row(result: dict, *, status: str, reason: str, source: str, financia
         row["opportunity"] = result["opportunity"]
     row["ledger"] = {"status": status, "reason": reason, "source": source, "financial": financial}
     return row
+
+
+def _v2() -> bool:
+    from . import decision_logic
+    return decision_logic.is_v2()
 
 
 class AnalysisLedger:
@@ -632,7 +638,7 @@ class AnalysisLedger:
         }
 
     def summaries(self, *, status: Optional[str] = None, limit: int = 100, offset: int = 0) -> list[dict]:
-        sql = "SELECT ticker, name, status, reason, source, summary, priority FROM ledger WHERE in_universe=1"
+        sql = "SELECT ticker, name, status, reason, source, summary, priority, analyzed_at FROM ledger WHERE in_universe=1"
         args: list[Any] = []
         if status:
             sql += " AND status=?"
@@ -644,10 +650,23 @@ class AnalysisLedger:
             if r["summary"]:
                 item = json.loads(r["summary"])
                 item["ledger"] = {**item.get("ledger", {}), "status": r["status"]}
+                if r["analyzed_at"] and _v2():
+                    item["analyzedAt"] = r["analyzed_at"]          # P3 (v2): the scan snapshot time of this row's score
             else:
                 item = {"ticker": r["ticker"], "name": r["name"], "ledger": {"status": r["status"], "reason": r["reason"], "source": r["source"]}}
             rows.append(item)
         return rows
+
+    def names(self, tickers) -> dict:
+        """{ticker: name} for the given tickers straight from the name column (no JSON decoding of any stored summary)."""
+        wanted = [str(t) for t in tickers]
+        found: dict = {}
+        for i in range(0, len(wanted), 400):
+            chunk = wanted[i:i + 400]
+            marks = ",".join("?" * len(chunk))
+            for r in self._conn().execute(f"SELECT ticker, name FROM ledger WHERE in_universe=1 AND ticker IN ({marks})", chunk):
+                found[str(r["ticker"])] = r["name"]
+        return found
 
     def market_pool(self, *, limit: int) -> list[dict]:
         """Best-ranked evidence-supported companies of ANY call (Market Top 10 pool).
@@ -727,6 +746,13 @@ class AnalysisLedger:
                "FROM ledger WHERE in_universe=1 AND result IS NOT NULL")
         return {r["ticker"]: (r["analyzed_at"], r["st"], r["why"], r["qd"]) for r in self._conn().execute(sql)}
 
+    def snapshot(self, ticker: str) -> Optional[dict]:
+        """Stored scan numbers of one ticker (call, score, confidence, analyzed_at, evidence_status); None when never analysed."""
+        r = self._conn().execute(
+            "SELECT call, score, confidence, analyzed_at, evidence_status FROM ledger WHERE ticker=? AND in_universe=1 AND analyzed_at IS NOT NULL "
+            "AND score IS NOT NULL", (ticker,)).fetchone()
+        return dict(r) if r else None
+
     def full_results(self, *, buys_only: bool = False) -> Iterator[dict]:
         sql = "SELECT result FROM ledger WHERE in_universe=1 AND result IS NOT NULL"
         if buys_only:
@@ -760,6 +786,15 @@ def rss_mb() -> float:
         return 0.0
 
 
+def _market_fallback(result: Any) -> tuple[bool, str]:
+    """(price came from an old stored snapshot because the live refresh failed, short normalized reason) for one analysis result."""
+    company = result.get("company") if isinstance(result, dict) else None
+    fields = (company.get("raw_provider_fields") if isinstance(company, dict) else None) or {}
+    if fields.get("market_cache") != "fallback" or fields.get("market_price_from") == "stage_one_quote":
+        return False, ""       # a fresh stage-one quote was kept: the price is current, only the history is old
+    return True, re.sub(r"\d+", "N", str(fields.get("market_fallback_reason") or "unknown"))[:80]
+
+
 def drain(
     ledger: AnalysisLedger,
     analyze: Any,
@@ -774,6 +809,7 @@ def drain(
     starts, so a restart/kill/disconnect loses at most the in-flight company."""
     started = time.monotonic()
     processed = Counter()
+    fallback_reasons = Counter()
     failed: list[str] = []
     peak = rss_mb()
     with ledger.worker_lock() as owned:
@@ -798,6 +834,9 @@ def drain(
             try:
                 seeded = seed(company, ledger.quote_for(ticker)) if seed else company
                 result = analyze(seeded)
+                stale_price, why = _market_fallback(result)
+                if stale_price:
+                    fallback_reasons[why] += 1
                 status = ledger.record_result(ticker, result)
                 if status == PENDING:
                     failed.append(ticker)  # transient source error: retry on a later run, not in a tight loop
@@ -806,10 +845,16 @@ def drain(
                 failed.append(ticker)
             processed[status] += 1
             peak = max(peak, rss_mb())
+    attempted, fallbacks = sum(processed.values()), sum(fallback_reasons.values())
+    if fallbacks and attempted >= 50 and fallbacks / attempted > 0.02:
+        logging.getLogger(__name__).warning("market refresh failed for %d of %d analysed stocks (old stored price used): %s",
+                                            fallbacks, attempted, dict(fallback_reasons.most_common(3)))
     return {
         "ran": True,
         "processed": dict(processed),
-        "attempted": sum(processed.values()),
+        "attempted": attempted,
+        "marketFallback": fallbacks,
+        "marketFallbackReasons": dict(fallback_reasons.most_common(3)),
         "seconds": round(time.monotonic() - started, 1),
         "peakRssMb": peak,
         "budgetExhausted": time.monotonic() - started >= time_budget_sec,

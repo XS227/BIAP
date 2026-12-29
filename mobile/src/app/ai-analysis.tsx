@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolPicker, type PickedSymbol } from '@/components/symbol-picker';
@@ -19,9 +19,13 @@ export default function AiAnalysisScreen() {
 
   const params = useLocalSearchParams<{ code?: string; name?: string }>();
   const [picked, setPicked] = useState<PickedSymbol | null>(null);
+  const latest = useRef(0); // a slow answer for an earlier company must not replace the current one
   const run = useCallback(async (c: PickedSymbol) => {
+    const mine = ++latest.current;
     setBusy(true); setState(null); setTitle(`${c.name || c.symbol} (${c.symbol})`);
-    setState(await fetchAiCompanyAnalysis(c.code)); setBusy(false);
+    const result = await fetchAiCompanyAnalysis(c.code);
+    if (mine !== latest.current) return;
+    setState(result); setBusy(false);
   }, []);
   useFocusEffect(useCallback(() => {
     (async () => {

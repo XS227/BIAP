@@ -122,6 +122,14 @@ class FinancialSignalTests(unittest.TestCase):
             self.assertIsNone(financial_metrics(c2, now=NOW)["pbRelative"])
             self.assertEqual(comparison_agent(c2).confidence, 0.0)
 
+    def test_zero_confidence_pb_vote_is_labelled_information_only(self):
+        bench = {"value": 1.2, "scope": "same_sector_scan_median", "count": 5, "cohort": "x"}
+        c = company(pe=None, raw_provider_fields={**BANK_TAXONOMY, "peer_pb_benchmark": bench})
+        sig = comparison_agent(c)
+        self.assertEqual(sig.confidence, 0.0)
+        self.assertNotEqual(sig.vote, 0.0)
+        self.assertIn("information only, zero weight in the decision", sig.reasoning)
+
     def test_pb_fallback_does_not_raise_decision_confidence_when_pe_missing(self):
         from global_markets.service import _weighted_score
         bench = {"value": 1.2, "scope": "same_sector_scan_median", "count": 5, "cohort": "x"}

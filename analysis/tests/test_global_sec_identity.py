@@ -70,3 +70,21 @@ def test_name_resolved_filer_without_xbrl_facts_is_not_an_error(monkeypatch):
     co = GlobalCompany(country="CA", exchange="TSXV", currency="CAD", ticker="KRY", name="Kraken Robotics Inc.", isin="CA50077N1024")
     with pytest.raises(GlobalProviderError, match="SEC CIK not found for ticker KRY"):
         provider.enrich_fundamentals(co)
+
+
+def test_us_listing_security_class_descriptors_do_not_hide_the_issuer_name():
+    from global_markets.sec_identity import sec_core
+    for listed, filer in (
+        ("Ascendis Pharma A/S - Ordinary Share", "Ascendis Pharma A/S"),
+        ("BRP Inc. - Subordinate Voting Shares", "BRP Inc."),
+        ("Colliers International Group Inc. - Subordinate Voting Shares", "Colliers International Group Inc."),
+        ("Example Holdings - American Depositary Shares", "Example Holdings"),
+    ):
+        assert sec_core(listed) == sec_core(filer)
+
+
+def test_security_descriptor_strip_never_merges_different_issuers():
+    from global_markets.sec_identity import sec_core
+    assert sec_core("Foo Voting Trust") != sec_core("Foo")
+    assert sec_core("Acme Ordinary Fund") != sec_core("Acme")
+    assert sec_core("Ascendis Pharma A/S - Ordinary Share") != sec_core("Ascendis Holdings A/S")

@@ -85,6 +85,9 @@ _BUNDLED_VERIFIED_SNAPSHOTS = {
             "total_assets": 142_037_000_000.0,
             "total_liabilities": 73_088_000_000.0,
             "total_equity": 68_949_000_000.0,
+            # "Other reserves" 55,894 + "Net profit, Group share" 10,878 (LVMH financial documents 31 Dec 2025, note 16.1):
+            # LVMH presents no line called retained earnings; revaluation reserves and translation adjustment are excluded.
+            "retained_earnings": 66_772_000_000.0,
             "current_assets": 48_179_000_000.0,
             "current_liabilities": 30_416_000_000.0,
             "cash_and_equivalents": 8_794_000_000.0,
@@ -92,6 +95,11 @@ _BUNDLED_VERIFIED_SNAPSHOTS = {
             "free_cash_flow": 11_333_000_000.0,
             "total_debt": 20_343_000_000.0,
             "eps": 21.86,
+        },
+        "rawProviderFields": {
+            "retained_earnings_approximate": (
+                "approximate: other reserves + net profit group share (no retained earnings line)"
+            ),
         },
     },
     ("NO", "AKER"): {
@@ -203,7 +211,7 @@ _FIELDS = (
     "revenue", "revenue_prev", "revenue_yoy_pct", "gross_profit",
     "operating_income", "ebitda", "net_income", "net_margin_pct",
     "net_margin_prev_pct", "total_assets", "total_liabilities",
-    "total_equity", "current_assets", "current_liabilities",
+    "total_equity", "retained_earnings", "current_assets", "current_liabilities",
     "cash_and_equivalents", "operating_cash_flow", "free_cash_flow",
     "total_debt", "interest_expense", "eps", "audit_opinion",
 )

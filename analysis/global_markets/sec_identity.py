@@ -29,7 +29,8 @@ _PLC_DOTTED = re.compile(r"\bp\.\s*l\.\s*c\.?(?=\s|$)", re.I)
 # The listed security class trails the issuer name in those catalogs and can
 # hide a reversed article: "Gabelli Equity Trust, Inc. (The) Common Stock".
 _SECURITY_DESCRIPTOR = re.compile(
-    r"\s+(?:class\s+[a-c]\s+)?(?:common\s+(?:stock|shares)|ordinary\s+shares)\s*$", re.I
+    r"\s+(?:class\s+[a-c]\s+)?(?:common\s+(?:stock|shares?)|ordinary\s+shares?"
+    r"|(?:subordinate|restricted|variable|limited)\s+voting\s+shares?|american\s+depositary\s+shares?)\s*$", re.I
 )
 
 _titles_lock = threading.Lock()

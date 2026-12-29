@@ -8,6 +8,8 @@ source, and an expired access JWT can be renewed without re-entering a password.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -113,11 +115,17 @@ def _jwt_secret() -> str:
     return secret
 
 
-def _connect(db_path: str = DEFAULT_AUTH_DB) -> sqlite3.Connection:
+@contextmanager
+def _connect(db_path: str = DEFAULT_AUTH_DB) -> Iterator[sqlite3.Connection]:
+    """Commit or roll back like sqlite3, and always close: sqlite3's own ``with`` leaves the file open."""
     conn = sqlite3.connect(db_path, timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_auth_db(db_path: str = DEFAULT_AUTH_DB) -> None:

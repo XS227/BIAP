@@ -23,10 +23,11 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from .request_mode import NOT_YET_AVAILABLE, is_cache_only
 from .evidence_contract import fundamental_evidence_contract, is_official_fundamental_source, official_fundamental_sources
 from .models import GlobalCompany, SourceEvidence
 from .providers import FundamentalsProvider, GlobalProviderError, append_source
-from .source_cache import write_bulk_text
+from .source_cache import write_bytes_atomic
 
 
 _FUNDAMENTAL_FIELDS = (
@@ -38,7 +39,7 @@ _FUNDAMENTAL_FIELDS = (
     "net_margin_prev_pct", "total_assets", "total_liabilities",
     "total_equity", "retained_earnings", "current_assets", "current_liabilities",
     "cash_and_equivalents", "operating_cash_flow", "free_cash_flow",
-    "total_debt", "interest_expense", "audit_opinion",
+    "total_debt", "interest_expense", "lease_liabilities", "lease_interest_expense", "interest_expense_basis", "audit_opinion",
     "filing_period_end", "filing_observed_at", "report_scope",
     "restatement_flag", "material_event_flags",
 )
@@ -174,6 +175,7 @@ class PersistentFundamentalsProvider(FundamentalsProvider):
     regulator. Non-official vendor fallback snapshots are retained for display
     resilience but never suppress a retry of the official upstream.
     """
+    cache_only_safe = True      # serves the stored copy without calling upstream when request_mode.cache_only() is active
 
     provider_id = "persistent-fundamentals-cache"
 
@@ -353,11 +355,21 @@ class PersistentFundamentalsProvider(FundamentalsProvider):
             "evidenceContract": fundamental_evidence_contract(company),
         }
         text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        write_bulk_text(self._latest_path(company), text)
-
+        # Normalized statements are small and are the only copy the cache-only agents (Risk, Performance) can read, so they are
+        # written to disk even under BIAP_GLOBAL_ONLINE_FIRST (which only redirects raw bulk downloads): otherwise the stored
+        # statements stay frozen at the last pre-online-first filing while live analysis already uses the newer one.
+        # An older filing never replaces a newer stored one.
         archive = self._archive_path(company, company.filing_period_end)
         if not archive.exists() or official:
-            write_bulk_text(archive, text)
+            write_bytes_atomic(archive, text.encode("utf-8"))
+        if not self._newer_filing_stored(company):
+            write_bytes_atomic(self._latest_path(company), text.encode("utf-8"))
+
+    def _newer_filing_stored(self, company: GlobalCompany) -> bool:
+        """True when the stored latest snapshot carries a later filing period than the one about to be written."""
+        stored = _parse_iso(((self._read(company) or {}).get("filingPeriodEnd")))
+        new = _parse_iso(company.filing_period_end)
+        return stored is not None and new is not None and stored > new
 
     def _decode(self, seed: GlobalCompany, payload: dict, *, fallback: bool) -> GlobalCompany:
         stored = payload.get("fundamentals") if isinstance(payload.get("fundamentals"), dict) else {}
@@ -430,6 +442,10 @@ class PersistentFundamentalsProvider(FundamentalsProvider):
         cached = self._read(company)
         if cached is not None and bool(cached.get("officialEvidence")) and self._is_fresh(cached):
             return self._decode(company, cached, fallback=False)
+        if is_cache_only():      # agent routes never wait on a live download: serve the stored copy (if not obsolete) or say it is not there yet
+            if cached is not None and not self._stale_official_filing(cached):
+                return self._decode(company, cached, fallback=True)
+            raise GlobalProviderError(NOT_YET_AVAILABLE)
         try:
             enriched = self.upstream.enrich_fundamentals(company)
         except Exception as exc:

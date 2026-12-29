@@ -29,6 +29,10 @@ SEC_SUBMISSIONS_BASE = "https://data.sec.gov/submissions"
 # built from it is a lower bound and is labelled as such.
 DNA_TAGS_COMPLETE = ("DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "DepreciationAmortizationAndAccretionNet")
 DNA_TAGS_PARTIAL = ("Depreciation",)
+PRETAX_INCOME_TAGS = (
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+)
 # SIC division ranges -> broad sector; peers are only compared inside one sector.
 _SIC_SECTORS = (
     (100, 999, "Agriculture"), (1000, 1499, "Mining & Energy"), (1500, 1799, "Construction"),
@@ -169,12 +173,13 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                 row = {**row, "_unit": str(unit_name)}
                 form = str(row.get("form") or "").upper()
                 fp = row.get("fp")
-                if form in {"10-K", "10-K/A", "20-F", "20-F/A"}:
+                if form in {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}:
                     # Foreign private issuers can file Form 20-F while still
                     # preparing the financial statements under US GAAP (for
                     # example PC, PASW and ODD on Nasdaq). Companyfacts already
                     # separates the US-GAAP namespace, so annual 20-F facts are
-                    # safe to consume here alongside domestic 10-K facts.
+                    # safe to consume here alongside domestic 10-K facts. Canadian issuers
+                    # filing Form 40-F with US-GAAP statements (CIGI, DSGX, EPRX, FSV) are read the same way.
                     if fp not in {None, "FY"}:
                         continue
                 elif form in {"10-12B", "10-12B/A", "10-12G", "10-12G/A"}:
@@ -387,6 +392,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         net_income = self._annual_series(gaap, ("NetIncomeLoss", "ProfitLoss"))
         gross_profit = self._latest(gaap, ("GrossProfit",))
         operating_income = self._latest(gaap, ("OperatingIncomeLoss",))
+        pretax_income = self._latest(gaap, PRETAX_INCOME_TAGS)
         assets = self._latest(gaap, ("Assets",))
         liabilities = self._latest(gaap, ("Liabilities",))
         equity = self._consistent_equity(gaap, assets, liabilities)
@@ -510,6 +516,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
 
         gross_profit = current_period_row(gross_profit)
         operating_income = current_period_row(operating_income)
+        pretax_income = current_period_row(pretax_income)
         assets = current_period_row(assets)
         liabilities = current_period_row(liabilities)
         equity = current_period_row(equity)
@@ -530,6 +537,35 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             (None, None),
         )
         operating_income_value = self._value(operating_income)
+        # No EPS fact tagged for the latest fiscal period (Airbnb, ADT: companyfacts carries no current EPS): EPS is derived as
+        # net income / weighted-average basic shares of the SAME period, marked "derived". A tagged EPS is never replaced.
+        eps_derivation = None
+        eps_value = self._value(current_period_row(eps))
+        if eps_value is None:
+            ni_row = current_period_row(net_income[0] if net_income else None)
+            shares_row = current_period_row(self._latest(gaap, (
+                "WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                "WeightedAverageNumberOfDilutedSharesOutstanding")))
+            ni_v, sh_v = self._value(ni_row), self._value(shares_row)
+            if ni_v is not None and sh_v and sh_v > 0:
+                eps_value = ni_v / sh_v
+                eps_derivation = {"status": "derived", "formula": "net income / weighted-average shares, same fiscal period",
+                                  "net_income": ni_v, "weighted_average_shares": sh_v, "period_end": period_end}
+        # Filers such as Exxon Mobil do not tag OperatingIncomeLoss. EBIT is then derived as pre-tax income + interest
+        # expense, both from the SAME filing period; a reported OperatingIncomeLoss is never replaced. Marked "derived"
+        # in raw_provider_fields so it can be audited; EBITDA is not derived from it.
+        operating_income_derived = None
+        if operating_income_value is None:
+            pretax_value, interest_value = self._value(pretax_income), self._value(interest)
+            if pretax_value is not None and interest_value is not None:
+                operating_income_derived = pretax_value + abs(interest_value)
+                operating_income_derivation = {
+                    "status": "derived",
+                    "formula": "pre-tax income from continuing operations + interest expense",
+                    "pretax_income": pretax_value,
+                    "interest_expense": abs(interest_value),
+                    "period_end": period_end,
+                }
         dna_value = self._value(dna)
         ebitda = None
         if operating_income_value is not None and dna_value is not None and dna_value >= 0:
@@ -609,7 +645,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             revenue_prev=revenue_prev,
             revenue_yoy_pct=self._pct_change(revenue, revenue_prev),
             gross_profit=self._value(gross_profit),
-            operating_income=self._value(operating_income),
+            operating_income=operating_income_value if operating_income_value is not None else operating_income_derived,
             net_income=income,
             net_margin_pct=self._margin(income, revenue),
             net_margin_prev_pct=self._margin(income_prev, revenue_prev),
@@ -625,7 +661,7 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
             total_debt=total_debt,
             interest_expense=self._value(interest),
             ebitda=company.ebitda if company.ebitda is not None else ebitda,
-            eps=self._value(eps),
+            eps=eps_value,
             dividend_per_share=self._value(dividend_per_share),
             shares_outstanding=company.shares_outstanding or self._value(shares),
             filing_period_end=period_end,
@@ -642,6 +678,8 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                     "period_end": period_end,
                     "lower_bound": dna_tag in DNA_TAGS_PARTIAL,
                 }} if ebitda is not None else {}),
+                **({"operating_income_derived": operating_income_derivation} if operating_income_derived is not None else {}),
+                **({"eps_derived": eps_derivation} if eps_derivation is not None else {}),
                 **({"sec_predecessor_cik": predecessor_cik} if predecessor_cik else {}),
                 **({"sec_interim": interim} if interim else {}),
             },

@@ -34,11 +34,57 @@ export default function AppTabs() {
           <TabTrigger name="more" href="/more" asChild>
             <TabButton>More</TabButton>
           </TabTrigger>
+          {/* Routes reachable by navigation only (no tab button): expo-router/ui renders only routes that have a trigger. */}
+          <TabTrigger name="track-record" href="/track-record" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="broker" href={'/broker' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="audit" href={'/audit' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="ai-analysis" href={'/ai-analysis' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="global" href="/global" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="favorites" href="/favorites" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="data-connect" href="/data-connect" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="how-to" href="/how-to" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="register" href="/register" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="modules" href="/modules" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="module" href="/module" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="profile" href="/profile" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="credit-lab" href="/credit-lab" asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="stock/[code]" href={'/stock/[code]' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
         </CustomTabList>
       </TabList>
     </Tabs>
   );
 }
+
+/** A route with no visible tab button. */
+function HiddenTab(_props: Partial<TabTriggerSlotProps>) { return null; }
 
 type TabButtonProps = TabTriggerSlotProps & { accent?: string; children?: React.ReactNode };
 

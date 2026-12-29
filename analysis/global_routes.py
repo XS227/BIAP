@@ -13,11 +13,13 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from global_markets import decision_overlay
+from global_markets import agent_scope, decision_accuracy, decision_logic, decision_overlay, performance_agent, risk_agent
 from global_markets.broker_catalog import broker_readiness
 from global_markets.country_packs import country_catalog, get_exchange
 from global_markets.credit_scoring import score_individual_credit
 from global_markets.models import InvestorProfile
+from global_markets.request_mode import NOT_YET_AVAILABLE, cache_only
+from global_markets.service import UnsupportedInstrument
 from global_markets.runtime import build_registry
 from global_markets.scan_gate import GATE as SCAN_GATE, ScanFailure
 from global_markets.scan_service import scan_global_market, scan_global_top10
@@ -103,7 +105,9 @@ def _clean_lei(value: Optional[str]) -> Optional[str]:
 
 
 def _search_text(value: object) -> str:
-    return " ".join(part for part in re.split(r"[^a-z0-9]+", str(value or "").casefold()) if part)
+    # Unicode letters/digits are kept (accented Latin, Persian, Arabic, CJK, Cyrillic...). The old a-z0-9 split turned a non-Latin query into ""
+    # and "" matched every instrument, so a Persian/Arabic search returned the whole market.
+    return " ".join(part for part in re.split(r"[\W_]+", str(value or "").casefold()) if part)
 
 
 def _instrument_search_score(item, query: str) -> Optional[int]:
@@ -115,7 +119,7 @@ def _instrument_search_score(item, query: str) -> Optional[int]:
     """
     q = _search_text(query)
     if not q:
-        return 0
+        return None if str(query or "").strip() else 0
     q_compact = q.replace(" ", "")
     ticker = _search_text(item.ticker).replace(" ", "")
     isin = _search_text(item.isin).replace(" ", "") if item.isin else ""
@@ -171,6 +175,26 @@ def _rank_instruments(instruments, query: str):
 def _ticker_alias_key(value: str) -> str:
     """Match class-share separator aliases without conflating unrelated symbols."""
     return re.sub(r"[.\- /]", "", str(value or "").strip().upper())
+
+
+class _UnlistedInstrument(ValueError):
+    """The official stored list of the exchange does not contain the ticker."""
+
+
+def _on_stored_list_but_excluded(provider, seed) -> bool:
+    """True when the stored list file holds the ticker although the reader's ordinary-equity filter drops it (clearer 400 text, same status)."""
+    reader = getattr(provider, "_read_payload", None)
+    try:
+        payload = reader(seed.country, seed.exchange) if callable(reader) else None
+    except Exception:
+        return False
+    rows = payload.get("instruments") if isinstance(payload, dict) else None
+    key = _ticker_alias_key(seed.ticker)
+    return any(isinstance(r, dict) and _ticker_alias_key(str(r.get("ticker") or "")) == key for r in rows or [])
+
+
+class _UnlistedHTTPError(HTTPException):
+    """400 for an unlisted ticker; /risk answers "data not yet available" instead."""
 
 
 def _seed(req: InstrumentRequest):
@@ -231,9 +255,15 @@ def _seed(req: InstrumentRequest):
                     lei=_clean_lei(req.lei) or exact.lei,
                 )
             if authoritative:
-                membership_error = ValueError(
-                    f"{seed.ticker} is not listed in the official {seed.country}/{seed.exchange} universe"
-                )
+                if _on_stored_list_but_excluded(provider, seed):
+                    membership_error = _UnlistedInstrument(
+                        f"{seed.ticker} is on the stored {seed.country}/{seed.exchange} list but is not an ordinary operating-company equity "
+                        "(bond, fund, SPAC shell or structured product), so it is not in the official universe the agents analyse"
+                    )
+                else:
+                    membership_error = _UnlistedInstrument(
+                        f"{seed.ticker} is not listed in the official {seed.country}/{seed.exchange} universe"
+                    )
         except Exception:
             # A genuine provider outage may still use the sanitized legacy seed,
             # but a successful authoritative lookup that proves the ticker is
@@ -242,6 +272,8 @@ def _seed(req: InstrumentRequest):
         if membership_error is not None:
             raise membership_error
         return seed
+    except _UnlistedInstrument as exc:
+        raise _UnlistedHTTPError(status_code=400, detail=str(exc)) from exc
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -281,6 +313,7 @@ def global_instruments(
         except Exception:
             snapshot_info = None
 
+    q = q.strip() if q else q          # a whitespace-only query is a plain browse, not a search
     if q:
         candidates = []
         targeted_error = None
@@ -393,6 +426,8 @@ def global_status():
     return {
         "mode": "research-paper-first",
         "liveTrading": False,
+        "decisionAccuracyEnabled": decision_accuracy.enabled(),
+        "performanceAgentEnabled": performance_agent.enabled(),
         "liveBrokerConnected": False,
         "liveTradingSwitchRequested": live_switch_requested,
         "marketProviderConfigured": market_configured,
@@ -414,6 +449,7 @@ def global_status():
         "universeCacheHours": float(os.environ.get("BIAP_GLOBAL_UNIVERSE_CACHE_HOURS", "12")),
         "universeMaxRows": int(os.environ.get("BIAP_GLOBAL_UNIVERSE_MAX_ROWS", "20000")),
         "countries": len(country_catalog()),
+        "riskAgentEnabled": risk_agent.enabled(),
         "notes": "No live global broker is connected. Public EOD market fallback is lower trust than a licensed feed; missing/stale evidence is never fabricated and can force NO_RECOMMENDATION.",
     }
 
@@ -488,8 +524,37 @@ def global_analysis_ledger(
             decision = view.get(str(row.get("ticker") or ""))
             if decision is not None:
                 row["investment"] = decision      # additive: the stored conservative ``call`` is unchanged
+                row["blockingGate"] = decision.get("blockingGate")
     return {"country": country, "exchange": exchange, "counts": counts, "rows": rows,
             "decisionMode": "investment" if view else "conservative"}
+
+
+@router.get("/review-list")
+def global_review_list(country: str, exchange: str, limit: int = 200):
+    """Simple management list (P1.3, v2): stocks whose governance result was REVIEW and is shown as a labelled HOLD_OR_WATCH."""
+    from global_markets.analysis_ledger import AnalysisLedger, ledger_path
+
+    country, exchange = country.strip().upper(), exchange.strip().upper()
+    try:
+        get_exchange(country, exchange)
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not ledger_path(country, exchange).exists():
+        return {"country": country, "exchange": exchange, "count": 0, "rows": []}
+    ledger = AnalysisLedger(country, exchange)
+    rows = []
+    try:
+        for result in ledger.full_results():
+            nr = result.get("needsReview")
+            if not nr:
+                continue
+            rows.append({"ticker": result.get("ticker"), "name": result.get("name"), "call": result.get("call"),
+                         "score": result.get("score"), "confidence": result.get("confidence"),
+                         "wouldHaveBeen": nr.get("capped"), "reasons": nr.get("reasons") or [], "labelFa": nr.get("labelFa")})
+    finally:
+        ledger.close()
+    rows.sort(key=lambda r: -(abs(r.get("score") or 0) * (r.get("confidence") or 0)))
+    return {"country": country, "exchange": exchange, "count": len(rows), "rows": rows[:max(1, min(int(limit), 1000))]}
 
 
 @router.get("/recommendations")
@@ -516,8 +581,8 @@ def global_recommendations(country: str, exchange: str, tier: Optional[str] = No
     if ranked[start:start + size]:
         ledger = AnalysisLedger(country, exchange)
         try:
-            for row in ledger.summaries(limit=100000):
-                names[str(row.get("ticker"))] = row.get("name")
+            # only the names of the page being returned; decoding every stored summary of the market per request raised the service memory peak
+            names = ledger.names(ranked[start:start + size])
         finally:
             ledger.close()
     rows = [{"ticker": t, "name": names.get(t), "investment": view[t]} for t in ranked[start:start + size]]
@@ -555,20 +620,178 @@ def global_scan_top10(req: GlobalTop10Request):
         raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc
 
 
+def _official_snapshot_view(result: dict) -> dict:
+    """v2: score / confidence / call come from the stored scan snapshot (same as the list and Kiasha), with its scan time.
+
+    The live analysis is kept under ``live`` with its own time; the agent tables below still come from that live run
+    (``detailsFromLive``). v1, or a ticker without a stored snapshot, is returned unchanged.
+    """
+    if not decision_logic.is_v2():
+        return result
+    from global_markets.analysis_ledger import AnalysisLedger, ledger_path
+    country, exchange = str(result.get("country") or "").upper(), str(result.get("exchange") or "").upper()
+    if not (country and exchange and ledger_path(country, exchange).exists()):
+        return result
+    ledger = AnalysisLedger(country, exchange)
+    try:
+        snap = ledger.snapshot(str(result.get("ticker") or ""))
+    finally:
+        ledger.close()
+    if not snap:
+        return result
+    evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
+    contract = (result.get("fundamentalEvidence") or {}).get("freshnessDetail") if isinstance(result.get("fundamentalEvidence"), dict) else None
+    contract = contract if isinstance(contract, dict) else {}
+    live = {"analyzedAt": result.get("analyzedAt"), "score": result.get("score"), "confidence": result.get("confidence"),
+            "call": result.get("call"), "note": "May differ from the official tier: computed now on current inputs.",
+            # PR C: the live gate and confidences travel with the live numbers, with the dates of the inputs behind them
+            "evidenceStatus": evidence.get("status"), "decisionConfidence": result.get("decisionConfidence"),
+            "evidenceConfidence": result.get("evidenceConfidence"), "overallCalibratedConfidence": result.get("overallCalibratedConfidence"),
+            "priceObservedAt": contract.get("priceObservedAt"), "filingPeriodEnd": contract.get("latestOfficialPeriodEnd")}
+    official = {"analyzedAt": snap["analyzed_at"], "score": snap["score"], "confidence": snap["confidence"], "call": snap["call"] or result.get("call"),
+                "evidenceStatus": snap.get("evidence_status"), "source": "stored scan snapshot"}
+    # which top-level fields are the official (stored) numbers and which still come from the live run (additive; no value moved)
+    sources = {**{k: "stored" for k in ("score", "confidence", "call", "analyzedAt", "blockingGate")},
+               **{k: "live" for k in ("evidence", "decisionConfidence", "evidenceConfidence", "overallCalibratedConfidence", "governance", "distress")}}
+    return {**result, "score": snap["score"], "confidence": snap["confidence"], "call": snap["call"] or result.get("call"),
+            "analyzedAt": snap["analyzed_at"], "officialSnapshot": True, "detailsFromLive": True, "live": live, "official": official,
+            "fieldSources": sources}
+
+
 @router.post("/analyze")
 def global_analyze(req: InstrumentRequest):
     try:
         result = analyze_company(_seed(req))
         if isinstance(result, dict):
+            result = _official_snapshot_view(result)          # v2: headline numbers = the stored scan snapshot, live kept apart
             view = decision_overlay.market_view(str(result.get("country") or ""), str(result.get("exchange") or ""))
             decision = view.get(str(result.get("ticker") or ""))
             if decision is not None:
                 evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
                 decision = decision_overlay.cap_for_evidence(decision, evidence.get("status"), result.get("confidence"))
                 result = {**result, "investment": decision}     # additive; ``call`` stays the conservative value
+            result = {**result, "engines": decision_logic.engines_block(result, decision)}   # additive, P1.11 labels
+            # P1.9: the gate of the engine whose label is displayed (investment tier when present, else the conservative call)
+            result["blockingGate"] = (decision.get("blockingGate") if decision is not None
+                                      else decision_logic.conservative_blocking_gate(result))
         return result
     except HTTPException:
         raise
+    except UnsupportedInstrument as exc:      # ETF/ETN/unit/warrant/SPAC: a client error, not a server failure
+        raise HTTPException(status_code=422, detail=str(exc)[:300]) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc
+
+
+@router.get("/accuracy/summary")
+def global_accuracy_summary(horizon: int = 1, cohort: str = "v1-20261020", market: Optional[str] = None):
+    """Decision Accuracy Agent (flag ``DECISION_ACCURACY_AGENT_ENABLED``, default off -> 404): realised BUY/SELL results vs benchmark."""
+    if not decision_accuracy.enabled():
+        raise HTTPException(status_code=404, detail="decision accuracy agent disabled")
+    cfg = decision_accuracy.load_config()
+    if horizon not in cfg["horizons_months"] or cohort not in cfg["cohorts"]:
+        raise HTTPException(status_code=422, detail=f"horizon must be one of {cfg['horizons_months']} and cohort one of {cfg['cohorts']}")
+    try:
+        return {"agent": "decision_accuracy", "version": decision_accuracy.VERSION, "advisoryOnly": True,
+                **decision_accuracy.summarize(decision_accuracy.load_cohort(cohort), horizon, market=market, config=cfg)}
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300]) from exc
+
+
+@router.get("/accuracy/decisions")
+def global_accuracy_decisions(horizon: int = 1, cohort: str = "v1-20261020", market: Optional[str] = None, side: Optional[str] = None,
+                              q: Optional[str] = None, sort: str = "edge_desc", limit: int = 20, offset: int = 0):
+    """Per-stock rows behind ``/accuracy/summary`` (flag ``DECISION_ACCURACY_AGENT_ENABLED``, default off -> 404)."""
+    if not decision_accuracy.enabled():
+        raise HTTPException(status_code=404, detail="decision accuracy agent disabled")
+    cfg = decision_accuracy.load_config()
+    if horizon not in cfg["horizons_months"] or cohort not in cfg["cohorts"] or (side and side.upper() not in ("BUY", "SELL")):
+        raise HTTPException(status_code=422, detail=f"horizon must be one of {cfg['horizons_months']}, cohort one of {cfg['cohorts']}, side BUY or SELL")
+    try:
+        return {"agent": "decision_accuracy", "version": decision_accuracy.VERSION, "advisoryOnly": True,
+                **decision_accuracy.list_decisions(decision_accuracy.load_cohort(cohort), horizon, market=market, side=side, q=q, sort=sort,
+                                                   limit=limit, offset=offset, config=cfg)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)[:300]) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300]) from exc
+
+
+@router.get("/accuracy/stock")
+def global_accuracy_stock(country: str, exchange: str, ticker: str):
+    if not decision_accuracy.enabled():
+        raise HTTPException(status_code=404, detail="decision accuracy agent disabled")
+    try:
+        return decision_accuracy.stock_record(decision_accuracy.load_all(), country, exchange, ticker)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:300]) from exc
+
+
+def _not_yet_available(diagnostics, result: dict) -> dict:
+    """Flag an agent answer that lacks data only because the stored copy is missing (cache-only request), not because the data cannot exist."""
+    err = " ".join(str(getattr(diagnostics, a, "") or "") for a in ("fundamentals_error", "market_error"))
+    if NOT_YET_AVAILABLE[:30] in err:
+        return {**result, "dataNotYetAvailable": True, "dataNote": NOT_YET_AVAILABLE,
+                "reasons": [*(result.get("reasons") or []), "data not yet available: the filing is fetched by a background job"]}
+    return result
+
+
+@router.post("/performance")
+def global_performance(req: InstrumentRequest):
+    """Performance Agent (advisory sidecar, flag ``PERFORMANCE_AGENT_ENABLED``, default off -> 404). Read-only."""
+    if not performance_agent.enabled():
+        raise HTTPException(status_code=404, detail="performance agent disabled")
+    if agent_scope.is_excluded(req.country):
+        raise HTTPException(status_code=404, detail="country excluded from the Global agents")
+    try:
+        from global_markets.service import _evaluate
+        with cache_only():          # never wait on a live download: stored data, or "data not yet available"
+            evaluated = _evaluate(_seed(req), build_registry())
+        enriched = evaluated[0]
+        result = performance_agent.assess(enriched)
+        return {"country": enriched.country, "exchange": enriched.exchange, "ticker": enriched.ticker, "name": enriched.name,
+                **_not_yet_available(evaluated[1], result)}
+    except HTTPException:
+        raise
+    except UnsupportedInstrument as exc:      # ETF/ETN/unit/warrant/SPAC: a client error, not a server failure
+        raise HTTPException(status_code=422, detail=str(exc)[:300]) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc
+
+
+def _unlisted_risk(req: InstrumentRequest) -> dict:
+    """Risk answer for a ticker that is not in the stored exchange list: no level, no download, nothing guessed."""
+    seed = instrument_seed(country=req.country, exchange=req.exchange, ticker=req.ticker, name=req.name, currency=req.currency)
+    result = risk_agent.assess(seed)
+    note = (f"data not yet available: {seed.ticker} is not in the stored {seed.country}/{seed.exchange} instrument list "
+            "(the list is refreshed daily)")
+    return {"country": seed.country, "exchange": seed.exchange, "ticker": seed.ticker, "name": seed.name, **result,
+            "dataNotYetAvailable": True, "dataNote": note, "reasons": [*(result.get("reasons") or []), note]}
+
+
+@router.post("/risk")
+def global_risk(req: InstrumentRequest):
+    """Risk Agent (advisory sidecar, flag ``RISK_AGENT_ENABLED``, default off -> 404). Read-only: no ledger or decision is changed."""
+    if not risk_agent.enabled():
+        raise HTTPException(status_code=404, detail="risk agent disabled")
+    if agent_scope.is_excluded(req.country):
+        raise HTTPException(status_code=404, detail="country excluded from the Global agents")
+    try:
+        from global_markets.service import _evaluate
+        from global_markets import risk_inputs
+        with cache_only():          # never wait on a live download: stored data, or "data not yet available"
+            evaluated = _evaluate(_seed(req), build_registry())
+        enriched = evaluated[0]
+        conf = risk_inputs.load_config()
+        result = risk_agent.assess(enriched, fx=risk_inputs.statement_fx(enriched), scale=risk_inputs.statement_scale(enriched, conf), config=conf)
+        return {"country": enriched.country, "exchange": enriched.exchange, "ticker": enriched.ticker, "name": enriched.name,
+                **_not_yet_available(evaluated[1], result)}
+    except _UnlistedHTTPError:
+        return _unlisted_risk(req)
+    except HTTPException:
+        raise
+    except UnsupportedInstrument as exc:      # ETF/ETN/unit/warrant/SPAC: a client error, not a server failure
+        raise HTTPException(status_code=422, detail=str(exc)[:300]) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc
 
@@ -630,6 +853,18 @@ def global_portfolio(req: PortfolioRequest):
     instruments = [_seed(item) for item in req.instruments]
     fx = {currency.upper(): float(rate) for currency, rate in req.fxToBase.items() if float(rate) > 0}
     try:
-        return portfolio_from_instruments(profile, instruments, fx_to_base=fx)
+        proposal = portfolio_from_instruments(profile, instruments, fx_to_base=fx)
+        if isinstance(proposal, dict):
+            if decision_logic.is_v2():
+                engine = {"engine": decision_logic.ENGINE_INVESTMENT, "label": decision_logic.ENGINE_LABEL[decision_logic.ENGINE_INVESTMENT],
+                          "description": "Built from the investment ranking (BUY and ACCUMULATE); the conservative check only excludes stocks "
+                                         "without PASS evidence, with a distress block or with an AVOID call.",
+                          "riskFilter": decision_logic.ENGINE_CONSERVATIVE, "logicVersion": decision_logic.logic_version()}
+            else:
+                engine = {"engine": decision_logic.ENGINE_CONSERVATIVE, "label": decision_logic.ENGINE_LABEL[decision_logic.ENGINE_CONSERVATIVE],
+                          "description": "Built from the conservative engine's absolute score and confidence floors, not from the investment tiers.",
+                          "logicVersion": decision_logic.logic_version()}
+            proposal = {**proposal, "engine": engine}
+        return proposal
     except Exception as exc:
         raise HTTPException(status_code=503, detail=str(exc)[:500]) from exc

@@ -69,3 +69,26 @@ def test_analyze_preserves_membership_http_400(monkeypatch):
         global_routes.global_analyze(req)
     assert exc.value.status_code == 400
     assert "not listed in the official US/NASDAQ universe" in str(exc.value.detail)
+
+
+class _StoredListProvider(_OfficialProvider):
+    """Reader drops the ticker (ordinary-equity filter) although the stored list file holds it."""
+    def _read_payload(self, country, exchange):
+        return {"instruments": [{"ticker": "BGT", "name": "BlackRock Floating Rate Income Trust"}]}
+
+
+def test_listed_but_excluded_instrument_gets_a_precise_400_text(monkeypatch):
+    monkeypatch.setattr(global_routes, "build_registry", lambda: _Registry(_StoredListProvider()))
+    req = global_routes.InstrumentRequest(country="US", exchange="NYSE", ticker="BGT", name="BlackRock Floating Rate Income Trust", currency="USD")
+    with pytest.raises(HTTPException) as exc:
+        global_routes._seed(req)
+    assert exc.value.status_code == 400
+    assert "is on the stored US/NYSE list but is not an ordinary operating-company equity" in str(exc.value.detail)
+
+
+def test_ticker_missing_from_the_stored_list_keeps_the_not_listed_text(monkeypatch):
+    monkeypatch.setattr(global_routes, "build_registry", lambda: _Registry(_StoredListProvider()))
+    req = global_routes.InstrumentRequest(country="US", exchange="NYSE", ticker="ZZZZ", name="Nope", currency="USD")
+    with pytest.raises(HTTPException) as exc:
+        global_routes._seed(req)
+    assert "not listed in the official US/NYSE universe" in str(exc.value.detail)
