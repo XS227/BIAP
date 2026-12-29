@@ -401,7 +401,11 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         current_liabilities = self._latest(gaap, ("LiabilitiesCurrent",))
         cash = self._latest(gaap, ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"))
         ocf = self._latest(gaap, ("NetCashProvidedByUsedInOperatingActivities",))
-        capex = self._latest(gaap, ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsForAdditionsToPropertyPlantAndEquipment"))
+        # PaymentsToAcquireProductiveAssets is the us-gaap capex line some large filers use instead of the PP&E tags (Amazon FY2025 reports
+        # CapEx only under it; its PP&E tag stopped in 2016). ``_annual_series`` takes the tag with the newest period, so it is used only
+        # when it is the current one; FCF still needs a verified OCF and CapEx for the same fiscal period.
+        capex = self._latest(gaap, ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsForAdditionsToPropertyPlantAndEquipment",
+                                    "PaymentsToAcquireProductiveAssets"))
         debt_current = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent"))
         debt_noncurrent = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent"))
         debt_total = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligations", "LongTermDebt"))
