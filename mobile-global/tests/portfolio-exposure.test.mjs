@@ -22,9 +22,10 @@ test('exposure sums by country, currency and sector, with unclassified kept visi
 });
 
 test('limits are reported, never corrected; no limit means no breach warning', () => {
-  const e = portfolioExposure(alloc, 15, 25, 40);
+  const e = portfolioExposure(alloc, 15, { maxPositionPct: 25, maxCountryPct: 40 });
   assert.ok(e.warnings.some((w) => /AAA is 30\.0%, above the 25% position limit/.test(w)));
-  assert.ok(e.warnings.some((w) => /SE is 45\.0% of the portfolio by country, above 40%/.test(w)));
+  assert.ok(e.warnings.some((w) => /SE is 45\.0% of the portfolio by country, above the 40% country limit/.test(w)));
+  assert.ok(!e.warnings.some((w) => /by sector/.test(w)), 'no sector limit given, so no sector breach');
   assert.ok(!portfolioExposure(alloc, 15).warnings.some((w) => /limit|above/.test(w)));
   assert.equal(e.byCountry[0].weightPct, 45);
 });
@@ -36,4 +37,18 @@ test('empty, zero-weight and missing values give no summary and never throw', ()
   assert.equal(e.cash, 50); assert.equal(e.byCountry[0].label, 'Unknown'); assert.equal(e.byCurrency[0].label, 'Unknown');
   assert.deepEqual(exposureLines(null), []);
   assert.match(exposureLines(portfolioExposure(alloc, 15)).join('\n'), /Invested 85\.0% • Cash 15\.0% • 4 positions/);
+});
+
+test('each limit is checked on its own dimension; at the limit is not a breach; Unclassified is never a sector breach', () => {
+  const a = [{ ticker: 'A', country: 'US', currency: 'USD', weight_pct: 30, sector: 'Tech' }, { ticker: 'B', country: 'SE', currency: 'SEK', weight_pct: 30, sector: 'Tech' }, { ticker: 'C', country: 'SE', currency: 'SEK', weight_pct: 20, sector: null }];
+  const at = portfolioExposure(a, 20, { maxPositionPct: 30, maxCountryPct: 50, maxSectorPct: 60 });
+  assert.ok(!at.warnings.some((w) => /limit/.test(w)), 'exactly at the limit is allowed');
+  const over = portfolioExposure(a, 20, { maxPositionPct: 29.9, maxCountryPct: 49, maxSectorPct: 59 });
+  assert.equal(over.warnings.filter((w) => /limit/.test(w)).length, 3);
+  assert.ok(over.warnings.some((w) => /Tech is 60\.0% of the portfolio by sector, above the 59% sector limit/.test(w)));
+  const nulls = portfolioExposure(a, 20, { maxPositionPct: null, maxCountryPct: undefined });
+  assert.ok(!nulls.warnings.some((w) => /limit/.test(w)));
+  const mostlyUnclassified = portfolioExposure([{ ticker: 'X', country: 'US', currency: 'USD', weight_pct: 80, sector: null }], 20, { maxSectorPct: 10 });
+  assert.ok(!mostlyUnclassified.warnings.some((w) => /sector limit/.test(w)));
+  assert.ok(mostlyUnclassified.warnings.some((w) => /no sector classification/.test(w)));
 });

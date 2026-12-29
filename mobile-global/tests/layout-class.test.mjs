@@ -16,3 +16,16 @@ test('content width, font size and chart tiles follow the class and stay readabl
   assert.equal(chartBasis(340), 340 < 280 ? 280 : 340); assert.equal(chartBasis(800), 395); assert.equal(chartBasis(1040), 340);
   for (const w of [200, 280, 360, 600, 800, 1040, 1600]) assert.ok(chartBasis(w) >= 280);
 });
+
+test('responsiveStyles: phones unchanged, larger windows scale only text sizes, input never mutated', async () => {
+  const { responsiveStyles, fontScale } = await import('../src/lib/layout-class.ts');
+  const base = { a: { fontSize: 9, lineHeight: 15, padding: 12, color: '#000' }, b: { margin: 4 }, c: { fontSize: 10.5 } };
+  const snapshot = JSON.stringify(base);
+  assert.equal(responsiveStyles(base, 'compact'), base, 'compact returns the very same object');
+  const m = responsiveStyles(base, 'medium');
+  assert.equal(m.a.fontSize, 10); assert.equal(m.a.lineHeight, 16.5); assert.equal(m.a.padding, 12); assert.equal(m.a.color, '#000');
+  assert.deepEqual(m.b, { margin: 4 }); assert.equal(m.c.fontSize, 11.5);
+  const x = responsiveStyles(base, 'expanded');
+  assert.equal(x.a.fontSize, 11); assert.ok(fontScale('expanded') > fontScale('medium') && fontScale('medium') > fontScale('compact'));
+  assert.equal(JSON.stringify(base), snapshot);
+});

@@ -22,3 +22,28 @@ export function chartBasis(contentWidth: number): number {
   const columns = contentWidth >= 960 ? 3 : contentWidth >= 600 ? 2 : 1;
   return Math.max(280, Math.floor((contentWidth - 10 * (columns - 1)) / columns));
 }
+
+/** Text-size multiplier by window class. Phones keep their design sizes (1); larger windows read a little bigger. */
+export function fontScale(cls: LayoutClass): number {
+  return cls === 'compact' ? 1 : cls === 'medium' ? 1.1 : 1.2;
+}
+
+type StyleMap = Record<string, Record<string, unknown>>;
+
+/**
+ * Copy of a style map with fontSize and lineHeight scaled for the window class. Nothing else changes, so spacing, colours and the
+ * compact (phone) layout stay exactly as designed. Sizes are rounded to the nearest half point.
+ */
+export function responsiveStyles<T extends StyleMap>(base: T, cls: LayoutClass): T {
+  const k = fontScale(cls);
+  if (k === 1) return base;
+  const half = (v: number) => Math.round(v * k * 2) / 2;
+  const out: StyleMap = {};
+  for (const [name, style] of Object.entries(base)) {
+    const next: Record<string, unknown> = { ...style };
+    if (typeof next.fontSize === 'number') next.fontSize = half(next.fontSize);
+    if (typeof next.lineHeight === 'number') next.lineHeight = half(next.lineHeight);
+    out[name] = next;
+  }
+  return out as T;
+}

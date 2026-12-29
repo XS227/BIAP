@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import { contentMaxWidth, layoutClass, responsiveStyles } from '@/lib/layout-class';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { fetchGlobalTiers, GlobalAnalysis, GlobalInstrument, GlobalTierView, scanGlobalMarket } from '@/lib/global-api';
 import { getGlobalMarketSelection, GlobalMarketSelection } from '@/lib/global-market-selection';
@@ -34,6 +35,9 @@ function signalChipLabel(agent: string, vote: number | null | undefined, confide
 }
 
 export default function KiashaGlobalScreen() {
+  const winWidth = useWindowDimensions().width;
+  const cls = layoutClass(winWidth);
+  const styles = useMemo(() => ({ ...responsiveStyles(baseStyles, cls), maxWidth: { ...baseStyles.maxWidth, maxWidth: contentMaxWidth(cls) } }), [cls]);
   const colors = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
   const [selection, setSelection] = useState<GlobalMarketSelection | null>(null);
   const [tiers, setTiers] = useState<GlobalTierView | null>(null);
@@ -188,7 +192,7 @@ export default function KiashaGlobalScreen() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   safe: { flex: 1 }, content: { paddingHorizontal: Spacing.three, paddingBottom: BottomTabInset + Spacing.six }, maxWidth: { maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: Spacing.four, paddingBottom: Spacing.three }, title: { fontFamily: Fonts.sans, fontSize: 26, fontWeight: '900' }, subtitle: { fontFamily: Fonts.sans, fontSize: 10.5, marginTop: 3 }, marketButton: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 }, marketButtonText: { color: Brand.primary, fontFamily: Fonts.sans, fontSize: 10, fontWeight: '900' },
   hero: { borderRadius: Radius.lg, padding: Spacing.four }, heroEyebrow: { fontFamily: Fonts.mono, fontSize: 9, fontWeight: '900' }, heroMarket: { fontFamily: Fonts.sans, fontSize: 20, fontWeight: '900', marginTop: 6 }, heroText: { fontFamily: Fonts.sans, fontSize: 10.5, lineHeight: 17, marginTop: 7 }, badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }, badge: { borderRadius: 16, paddingHorizontal: 9, paddingVertical: 6 }, badgeText: { fontFamily: Fonts.sans, fontSize: 9, fontWeight: '800' },

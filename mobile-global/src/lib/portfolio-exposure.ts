@@ -15,8 +15,12 @@ function group(items: ExposureAllocation[], key: (a: ExposureAllocation) => stri
   return [...sums.entries()].map(([label, weightPct]) => ({ label, weightPct })).sort((x, y) => y.weightPct - x.weightPct || x.label.localeCompare(y.label));
 }
 
-/** `maxPositionPct` and `maxGroupPct` are the profile's own limits (or null): a breach is reported, never corrected here. */
-export function portfolioExposure(allocations: ExposureAllocation[] | undefined, cashPct: number | null | undefined, maxPositionPct: number | null = null, maxGroupPct: number | null = null): Exposure | null {
+/** The limits the profile sent to the Portfolio Agent. Each is optional: a missing limit means no check, never a guessed one. */
+export type ExposureLimits = { maxPositionPct?: number | null; maxCountryPct?: number | null; maxSectorPct?: number | null };
+
+/** A breach is reported, never corrected here (the server enforces the limits when it builds the proposal). Currency has no limit in the profile. */
+export function portfolioExposure(allocations: ExposureAllocation[] | undefined, cashPct: number | null | undefined, limits: ExposureLimits = {}): Exposure | null {
+  const { maxPositionPct = null, maxCountryPct = null, maxSectorPct = null } = limits;
   const items = (allocations || []).filter((a) => finite(a.weight_pct) && (a.weight_pct as number) > 0);
   if (!items.length) return null;
   const invested = items.reduce((s, a) => s + (a.weight_pct as number), 0);
@@ -31,11 +35,9 @@ export function portfolioExposure(allocations: ExposureAllocation[] | undefined,
     unclassifiedPct: bySector.find((r) => r.label === 'Unclassified')?.weightPct ?? 0, warnings: [],
   };
   if (finite(maxPositionPct) && exposure.largest && exposure.largest.weightPct > maxPositionPct + 1e-9) exposure.warnings.push(`${exposure.largest.ticker} is ${exposure.largest.weightPct.toFixed(1)}%, above the ${maxPositionPct}% position limit.`);
-  if (finite(maxGroupPct)) {
-    for (const [name, rows] of [['country', exposure.byCountry], ['currency', exposure.byCurrency], ['sector', exposure.bySector.filter((r) => r.label !== 'Unclassified')]] as const) {
-      const top = rows[0];
-      if (top && top.weightPct > maxGroupPct + 1e-9) exposure.warnings.push(`${top.label} is ${top.weightPct.toFixed(1)}% of the portfolio by ${name}, above ${maxGroupPct}%.`);
-    }
+  for (const [name, rows, cap] of [['country', exposure.byCountry.filter((r) => r.label !== 'Unknown'), maxCountryPct], ['sector', exposure.bySector.filter((r) => r.label !== 'Unclassified'), maxSectorPct]] as const) {
+    const top = rows[0];
+    if (finite(cap) && top && top.weightPct > cap + 1e-9) exposure.warnings.push(`${top.label} is ${top.weightPct.toFixed(1)}% of the portfolio by ${name}, above the ${cap}% ${name} limit.`);
   }
   if (exposure.unclassifiedPct > 0) exposure.warnings.push(`${exposure.unclassifiedPct.toFixed(1)}% has no sector classification, so sector concentration is understated.`);
   return exposure;
