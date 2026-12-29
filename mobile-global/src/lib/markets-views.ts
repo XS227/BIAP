@@ -1,0 +1,102 @@
+// Pure display helpers for the server's additive Markets views (English only; no React imports so node can test them).
+// Nothing here estimates a value: a field the server left empty is shown as "not available" with the reason it gave.
+
+export type MarketViews = {
+  freshness?: {
+    basis?: string;
+    price?: { observedAt?: string | null; ageDays?: number | null; limitDays?: number };
+    statements?: { kind?: string; periodEnd?: string | null; periodAgeDays?: number | null; tier?: string | null; label?: string | null; limitDays?: number; fullScoreUntilDays?: number };
+    peers?: { freshnessFactor?: number | null; scanCacheState?: string | null };
+    evidenceScore?: number | null;
+    evidenceScoreNote?: string;
+  };
+  comparison?: {
+    outcome?: 'ABSTAIN' | 'NEUTRAL' | 'FAVOURABLE' | 'UNFAVOURABLE' | string;
+    comparedMetric?: string | null;
+    scope?: 'SECTOR' | 'BENCHMARK_SCOPE_UNSTATED' | 'MARKET_WIDE_CONTEXT_ONLY' | 'NONE' | string;
+    scopeLabel?: string;
+    sector?: string | null;
+    peerCount?: number | null;
+    ownPe?: number | null;
+    sectorMedianPe?: number | null;
+    marketWideMedianPe?: number | null;
+    discountToMedianPct?: number | null;
+    averagePe?: number | null;
+    averagePeNote?: string;
+    peerNamesNote?: string;
+    agentReasoning?: string | null;
+  };
+  dividend?: { status?: 'UNAVAILABLE' | 'ZERO_REPORTED' | 'PAYS' | string; yieldPct?: number | null; note?: string };
+  beta?: { status?: 'UNAVAILABLE' | 'AVAILABLE' | string; value?: number | null; note?: string };
+};
+
+export type StoredScanEvidence = {
+  basis?: string;
+  scanSnapshotAt?: string | null;
+  storedEvidenceStatus?: string;
+  effectiveEvidenceStatus?: string;
+  statusChangedSinceScan?: boolean;
+  blockReason?: string | null;
+  price?: { ageDaysAtScan?: number | null; ageDaysNow?: number | null; limitDays?: number; quoteObservedAt?: string | null };
+  statements?: { kind?: string; periodAgeDaysAtScan?: number | null; periodAgeDaysNow?: number | null; limitDays?: number; fullScoreUntilDays?: number };
+  note?: string;
+};
+
+const days = (v?: number | null) => (v == null || !Number.isFinite(v) ? 'not available' : v < 10 ? `${v.toFixed(1)} days` : `${Math.round(v)} days`);
+const num = (v?: number | null, d = 1) => (v == null || !Number.isFinite(v) ? 'not available' : v.toFixed(d));
+
+export function freshnessLines(views?: MarketViews, stored?: StoredScanEvidence): string[] {
+  const out: string[] = [];
+  const f = views?.freshness;
+  if (f) {
+    out.push(`Price freshness (live): ${days(f.price?.ageDays)} old, limit ${f.price?.limitDays ?? 7} days.`);
+    const s = f.statements;
+    const tier = s?.tier ? ` (${String(s.tier).replace(/_/g, ' ').toLowerCase()})` : '';
+    out.push(`Financial statements (${s?.kind || 'annual'}, period end ${s?.periodEnd || 'not available'}): ${days(s?.periodAgeDays)} old${tier}, limit ${s?.limitDays ?? 550} days.`);
+    const p = f.peers;
+    out.push(`Peer data: ${p?.scanCacheState ? `scan cache ${p.scanCacheState}` : 'cache state not available'}${p?.freshnessFactor == null ? '' : `, confidence factor ${num(p.freshnessFactor, 2)}`}.`);
+    if (f.evidenceScoreNote) out.push(f.evidenceScoreNote);
+  }
+  if (stored) {
+    const scan = stored.scanSnapshotAt ? `scan of ${stored.scanSnapshotAt.slice(0, 10)}` : 'stored scan';
+    out.push(`Official stored ${scan}: Evidence ${stored.storedEvidenceStatus || 'not available'} when scanned; price now ${days(stored.price?.ageDaysNow)} old, statements ${days(stored.statements?.periodAgeDaysNow)} old.`);
+    if (stored.statusChangedSinceScan) out.push(`Evidence is now ${stored.effectiveEvidenceStatus} for the official scan: ${stored.blockReason || 'a gate limit was crossed since the scan'}. A newer price does not lift a stored BLOCK; the next scan re-analyses it.`);
+  }
+  return out;
+}
+
+export function comparisonLines(views?: MarketViews): string[] {
+  const c = views?.comparison;
+  if (!c) return [];
+  const out: string[] = [];
+  const verdict: Record<string, string> = {
+    ABSTAIN: 'ABSTAIN: no usable peer benchmark, so this agent gives no view (not a neutral result)',
+    NEUTRAL: 'NEUTRAL: compared and inside the neutral band',
+    FAVOURABLE: 'FAVOURABLE: cheaper than the peer median',
+    UNFAVOURABLE: 'UNFAVOURABLE: dearer than the peer median',
+  };
+  out.push(verdict[c.outcome || ''] || `Outcome ${c.outcome || 'not available'}`);
+  out.push(c.scopeLabel || 'Peer scope not available');
+  if (c.scope === 'SECTOR' || c.scope === 'BENCHMARK_SCOPE_UNSTATED') {
+    out.push(`Sample: ${c.peerCount ?? 'size not available'} peers${c.sector ? ` in ${c.sector}` : ''}. Own ${c.comparedMetric || 'P/E'} ${num(c.ownPe)} vs median ${num(c.sectorMedianPe)}${c.discountToMedianPct == null ? '' : ` (${c.discountToMedianPct >= 0 ? '' : '+'}${(-c.discountToMedianPct).toFixed(1)}% vs median)`}.`);
+    out.push(`Average P/E: not available. ${c.averagePeNote || ''}`.trim());
+    if (c.peerNamesNote) out.push(c.peerNamesNote);
+  } else if (c.scope === 'MARKET_WIDE_CONTEXT_ONLY') {
+    out.push(`Market-wide median P/E ${num(c.marketWideMedianPe)} is context only and was not used.`);
+  }
+  return out;
+}
+
+export function dividendText(views?: MarketViews, fallbackPct?: number | null): string {
+  const d = views?.dividend;
+  if (!d) return fallbackPct == null ? 'not available' : `${fallbackPct.toFixed(2)}%`;
+  if (d.status === 'ZERO_REPORTED') return '0.00% (zero dividend reported)';
+  if (d.status === 'PAYS') return d.yieldPct == null ? 'not available' : `${d.yieldPct.toFixed(2)}%`;
+  return 'not available (not reported; not the same as zero)';
+}
+
+export function betaText(views?: MarketViews, fallback?: number | null): string {
+  const b = views?.beta;
+  if (!b) return fallback == null ? 'not available' : fallback.toFixed(2);
+  return b.status === 'AVAILABLE' && b.value != null ? b.value.toFixed(2) : 'not available (no index series stored)';
+}

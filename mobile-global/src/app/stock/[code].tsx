@@ -12,6 +12,7 @@ import { reportingCurrencyNote, reportingSuffix } from '@/lib/reporting-currency
 import { AgentSections } from '@/components/agent-sections';
 import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
+import { betaText, comparisonLines, dividendText, freshnessLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -198,13 +199,13 @@ export default function GlobalStockDetailScreen() {
     ['1M / 3M / 6M', `${pct(company?.return_1m_pct)} / ${pct(company?.return_3m_pct)} / ${pct(company?.return_6m_pct)}`],
     ['Annualized volatility', pct(company?.volatility_annualized_pct)],
     ['Max drawdown', pct(company?.max_drawdown_pct)],
-    ['Beta', n(company?.beta)],
-    [analysis?.country === 'DE' ? 'Volume / 30d avg. (Xetra only · فقط حجم Xetra)' : 'Volume / 30d avg.', `${n(company?.volume_today, 0)} / ${n(company?.avg_volume_30d, 0)}`],
-  ], [company, price, analysis?.currency, analysis?.country]);
+    ['Beta', betaText(analysis?.marketViews, company?.beta)],
+    [analysis?.country === 'DE' ? 'Volume / 30d avg. (Xetra only)' : 'Volume / 30d avg.', `${n(company?.volume_today, 0)} / ${n(company?.avg_volume_30d, 0)}`],
+  ], [company, price, analysis?.currency, analysis?.country, analysis?.marketViews]);
   const valuationRows = useMemo(() => [
     ['Market cap', n(company?.market_cap, 0)], ['P/E', n(company?.pe)], ['P/B', n(company?.pb)], ['EV/EBITDA', n(company?.ev_ebitda)], ['Peer benchmark P/E', n(company?.sector_pe)],
-    ['Dividend yield', pct(company?.dividend_yield_pct)], [`EPS${reportingSuffix(company)}`, n(company?.eps)], [`Book value / share${reportingSuffix(company)}`, n(company?.book_value_per_share)],
-  ], [company]);
+    ['Dividend yield', dividendText(analysis?.marketViews, company?.dividend_yield_pct)], [`EPS${reportingSuffix(company)}`, n(company?.eps)], [`Book value / share${reportingSuffix(company)}`, n(company?.book_value_per_share)],
+  ], [company, analysis?.marketViews]);
   const financialRows = useMemo(() => [
     [`Revenue${reportingSuffix(company)}`, n(company?.revenue, 0)], ['Revenue YoY', pct(company?.revenue_yoy_pct)], [`Net income${reportingSuffix(company)}`, n(company?.net_income, 0)], ['Net margin', pct(company?.net_margin_pct)],
     [`Assets${reportingSuffix(company)}`, n(company?.total_assets, 0)], [`Liabilities${reportingSuffix(company)}`, n(company?.total_liabilities, 0)], [`Equity${reportingSuffix(company)}`, n(company?.total_equity, 0)], [`Operating cash flow${reportingSuffix(company)}`, n(company?.operating_cash_flow, 0)], [`Free cash flow${reportingSuffix(company)}`, n(company?.free_cash_flow, 0)], [`Debt${reportingSuffix(company)}`, n(company?.total_debt, 0)],
@@ -266,8 +267,8 @@ export default function GlobalStockDetailScreen() {
           <Text style={[styles.body, { color: colors.textSecondary, fontSize: 12, fontWeight: '700' }]}>{ENGINES_LINE}</Text>
           {engineScoreLines(analysis.engines).length ? engineScoreLines(analysis.engines).map((line) => <Text key={line} style={[styles.body, { color: colors.textSecondary, fontSize: 12, marginTop: 6 }]}>{line}</Text>) : <Text style={[styles.body, { color: colors.textSecondary, fontSize: 12, marginTop: 8 }]}>{conservativeLine(analysis.call)}</Text>}
           {(analysis.agentNotes || []).map((note) => <Text key={note} style={[styles.body, { color: colors.textSecondary, fontSize: 12, marginTop: 6 }]}>{`Note: ${note}.`}</Text>)}
-          {analysis.abstentionCap ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>{`${analysis.abstentionCap.label || 'Positive; relative valuation not confirmed'} (${analysis.abstentionCap.labelFa || ''}): held at Hold Or Watch because the peer comparison could not be verified.`}</Text> : null}
-          {analysis.needsReview ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>{`${analysis.needsReview.label || 'Needs review'} (${analysis.needsReview.labelFa || ''}): shown as Hold Or Watch. ${(analysis.needsReview.reasons || []).join('; ')}`}</Text> : null}
+          {analysis.abstentionCap ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>{`${analysis.abstentionCap.label || 'Positive; relative valuation not confirmed'}: held at Hold Or Watch because the peer comparison could not be verified.`}</Text> : null}
+          {analysis.needsReview ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>{`${analysis.needsReview.label || 'Needs review'}: shown as Hold Or Watch. ${(analysis.needsReview.reasons || []).join('; ')}`}</Text> : null}
           {analysis.riskCap ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>{`Risk cap: ${analysis.riskCap.reason || 'strongly negative risk signal'}; the rating is capped instead of being sent to review.`}</Text> : null}
           {(analysis.investment?.flags || []).includes('risk_cap') ? <Text style={[styles.body, { color: Brand.warning, fontSize: 12, marginTop: 6 }]}>Risk cap: a strongly negative risk signal limits this rating to ACCUMULATE.</Text> : null}
           {(analysis.investment?.flags || []).includes('dimension_note') && !(analysis.agentNotes || []).length ? <Text style={[styles.body, { color: colors.textSecondary, fontSize: 12, marginTop: 6 }]}>Note: two agents measuring different things point in opposite directions; this is informational and does not block the rating.</Text> : null}
@@ -310,6 +311,15 @@ export default function GlobalStockDetailScreen() {
           {fundamentalFreshnessLines(analysis.fundamentalEvidence).map((line) => <Text key={line} style={[styles.agentReason, { color: colors.textSecondary }]}>{line}</Text>)}
           {analysis.evidence?.missing_critical?.length ? <Text style={[styles.warning, { color: Brand.warning }]}>Missing critical: {analysis.evidence.missing_critical.join(', ')}</Text> : null}
         </View>
+
+        {(analysis.marketViews || analysis.storedScanEvidence) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Data freshness: price, statements, peers</Text>
+          {freshnessLines(analysis.marketViews, analysis.storedScanEvidence).map((line) => <Text key={line} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
+        </View> : null}
+        {comparisonLines(analysis.marketViews).length ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Peer comparison</Text>
+          {comparisonLines(analysis.marketViews).map((line) => <Text key={line} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
+        </View> : null}
 
         <View style={[styles.agentCard, { backgroundColor: colors.backgroundElement, borderColor: governance?.action === 'ACCEPT' ? Brand.positive : governance?.action === 'REVIEW' ? Brand.warning : Brand.negative }]}>
           <View style={styles.rowBetween}><Text style={[styles.agentName, { color: colors.text }]}>Agent 8 · Decision Governance</Text><Text style={[styles.agentVote, { color: governance?.action === 'ACCEPT' ? Brand.positive : governance?.action === 'REVIEW' ? Brand.warning : Brand.negative }]}>{governance?.action || '—'}</Text></View>

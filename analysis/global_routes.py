@@ -670,6 +670,9 @@ def global_analyze(req: InstrumentRequest):
                 evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
                 decision = decision_overlay.cap_for_evidence(decision, evidence.get("status"), result.get("confidence"))
                 result = {**result, "investment": decision}     # additive; ``call`` stays the conservative value
+                if decision and decision.get("evidenceView"):
+                    # stored scan vs live: the stored row's own freshness facts and why its effective Evidence status differs (additive)
+                    result["storedScanEvidence"] = decision["evidenceView"]
             result = {**result, "engines": decision_logic.engines_block(result, decision)}   # additive, P1.11 labels
             # P1.9: the gate of the engine whose label is displayed (investment tier when present, else the conservative call)
             result["blockingGate"] = (decision.get("blockingGate") if decision is not None

@@ -57,3 +57,11 @@ def test_gate_detail_names_the_evidence_limit_not_the_confidence():
     assert floor["blockingGate"]["code"] == "CONFIDENCE_FLOOR" and "floor" in floor["blockingGate"]["detail"]
     legacy = ov.cap_for_evidence(item, "BLOCK", 0.63)
     assert legacy["blockingGate"]["detail"].startswith("capped at HOLD (confidence")      # old callers unchanged
+
+
+def test_capped_item_keeps_original_tier_and_names_the_limit():
+    item = {"tier": "BUY", "label": "BUY", "flags": [], "confidence": 0.6, "score": 0.5}
+    v = ov.evidence_freshness_view("PASS", WHY, SCAN, now=NOW, quote_observed="2026-12-16")
+    capped = ov.cap_for_evidence(item, v["effectiveEvidenceStatus"], 0.6, block_reason=v["blockReason"])
+    assert capped["tier"] == "HOLD" and capped["tierBeforeEvidenceCap"] == "BUY"
+    assert "price is 14 days old" in capped["blockingGate"]["detail"]

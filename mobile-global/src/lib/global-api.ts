@@ -1,4 +1,5 @@
 import type { BlockingGate, EngineBlocks, GlobalInvestmentDecision } from '@/lib/decision-tier';
+import type { MarketViews, StoredScanEvidence } from '@/lib/markets-views';
 
 export const GLOBAL_API_BASE = (process.env.EXPO_PUBLIC_BIAP_GLOBAL_API_BASE || 'https://biap.dadashi.no/global-api').replace(/\/$/, '');
 
@@ -276,6 +277,10 @@ export type GlobalAnalysis = {
     /** PR C (server): the live gate and confidences with the dates of the inputs behind them. */
     evidenceStatus?: string | null; overallCalibratedConfidence?: number | null; priceObservedAt?: string | null; filingPeriodEnd?: string | null };
   fundamentalEvidence?: GlobalFundamentalEvidence;
+  /** Markets: separate price / statement / peer freshness, comparison scope and outcome, dividend and beta status (additive; absent on older servers). */
+  marketViews?: MarketViews;
+  /** Markets: the stored scan's own freshness facts and why its effective Evidence status differs from the stored one. */
+  storedScanEvidence?: StoredScanEvidence;
   decisionReasons?: GlobalDecisionReasons;
   identity?: string;
   country?: string;
