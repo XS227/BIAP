@@ -1,0 +1,3 @@
+period,currency,opening_cash,cash_inflows,cash_outflows,operating_cf,investing_cf,financing_cf,closing_cash
+2026-01,NOK,260000,190000,175000,21000,-4000,-2000,275000
+2026-02,NOK,275000,186000,178000,10000,-2000,0,283000

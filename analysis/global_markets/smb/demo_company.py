@@ -1,4 +1,4 @@
-"""Complete fictional demo company "Fjordbakeri AS (Demo)": 12 consecutive months (2025-01 .. 2025-12) for all nine SMB modules.
+"""Complete fictional demo company "Fjordbakeri AS (Demo)": 12 consecutive months (2025-01 .. 2025-12) for all ten SMB modules.
 
 Everything is generated deterministically (no randomness, no clock) from a handful of annual anchors, so the figures agree across modules and the
 output is byte-stable. The annual anchors are the existing Fjordbakeri AS risk fixture (docs/smb/samples/risk.csv: revenue 3,400,000 NOK,
@@ -8,6 +8,8 @@ gross profit 1,500,000, EBIT 260,000 ...), which is the source of truth the mont
 * Unit economics revenue = KPI revenue (same month); its variable cost sums to revenue minus gross profit; its marketing spend = the campaign spend of
   that month; active customers roll forward month by month (start + new - churned); KPI customers = active at start + new.
 * Pricing (no period column) covers the full year: sum(price x quantity) = 2025 revenue, sum(unit cost x quantity) = cost of goods.
+* Cash flow chains month to month from the 2024 cash of Financial Health (220,000) to its 2025 cash (260,000); receipts = revenue, operating cash
+  flow = revenue - costs - interest/tax, so the three routes to net change agree.
 * Behaviour cohort sizes = new customers of that sign-up month; the journey ends in the same first-order count.
 
 Built-in tensions the Business Advisor can find: Facebook ROAS below 1, a sourdough price rise that cost volume while the price/value score is the
@@ -32,7 +34,7 @@ CURRENCY = "NOK"
 YEAR = "2025"
 MONTHS = [f"{YEAR}-{m:02d}" for m in range(1, 13)]
 README_TEXT = ("Fjordbakeri AS (Demo) is a FICTIONAL Norwegian bakery and food producer. Every figure in this workbook is invented for demonstration. "
-               "It covers 12 months (2025-01 to 2025-12) for all nine BIAP SMB modules, one sheet per module (sheet name = module id, header = field names). "
+               "It covers 12 months (2025-01 to 2025-12) for all ten BIAP SMB modules, one sheet per module (sheet name = module id, header = field names). "
                "Amounts are in NOK excluding VAT. Import this workbook into a company in BIAP My Company, or use it as a template for your own figures.")
 
 # ---------------------------------------------------------------- helpers
@@ -109,8 +111,40 @@ def _pricing(rev_total: int, cogs_total: int) -> list:
     return [dict(zip(("product", "price", "quantity", "unit_cost", "competitor_price"), r)) for r in rows]
 
 
+CASH_OPENING_2025 = 220_000      # = the 2024 cash of the Financial Health demo row
+CASH_CLOSING_2025 = 260_000      # = the 2025 cash of the Financial Health demo row
+INTEREST_TAX_WC = 80_000         # interest paid 38,000 + tax and working-capital movements 42,000 (annual)
+CAPEX = 60_000                   # equipment (annual investing outflow)
+LOAN_REPAID = 102_000            # principal repaid (debt service 140,000 - interest 38,000)
+LOAN_RAISED = 22_000             # new loan in March
+
+
+def _cashflow_rows(m: dict) -> list:
+    """12 monthly cash flow rows that chain (opening = previous closing), reconcile three ways and end on the 2025 cash of Financial Health.
+
+    Cash receipts are assumed equal to revenue of the month (no receivable timing in the demo); operating cash flow = revenue - costs - interest/tax/working
+    capital. Annual: operating 260,000 - 80,000 = 180,000; investing -60,000; financing +22,000 - 102,000 = -80,000; net +40,000 = 260,000 - 220,000.
+    """
+    other = _alloc(INTEREST_TAX_WC, [1, 1, 1, 3, 1, 1, 1, 1, 1, 3, 1, 1], 100)
+    capex = _alloc(CAPEX, [0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0], 100)
+    principal = _alloc(LOAN_REPAID, [1] * 12, 100)
+    rows, opening = [], CASH_OPENING_2025
+    for i, p in enumerate(MONTHS):
+        proceeds = LOAN_RAISED if i == 2 else 0
+        op = m["rev"][i] - m["costs"][i] - other[i]
+        inv = -capex[i]
+        fin = proceeds - principal[i]
+        inflows = m["rev"][i] + proceeds
+        outflows = m["costs"][i] + other[i] + capex[i] + principal[i]
+        closing = opening + op + inv + fin
+        rows.append({"period": p, "currency": CURRENCY, "opening_cash": opening, "cash_inflows": inflows, "cash_outflows": outflows,
+                     "operating_cf": op, "investing_cf": inv, "financing_cf": fin, "closing_cash": closing})
+        opening = closing
+    return rows
+
+
 def build_rows() -> dict:
-    """-> {module: [row dict in field order]} for all nine modules. Pure and deterministic."""
+    """-> {module: [row dict in field order]} for all ten modules. Pure and deterministic."""
     m = _model()
     cogs_total = ANNUAL["revenue"] - ANNUAL["gross_profit"]
     kpi = [{"period": p, "revenue": m["rev"][i], "costs": m["costs"][i], "customers": m["active"][i] + m["new"][i], "target_revenue": m["budget"][i]} for i, p in enumerate(MONTHS)]
@@ -162,8 +196,9 @@ def build_rows() -> dict:
            ("Checkout completion", "Marte Aasen", 55, round(new_total / checkout * 100, 1), "%", "monthly", "higher_better"),
            ("Food waste", None, 5, 6.8, "%", "weekly", "lower_better")]
     governance = [dict(zip(("kpi_name", "owner", "target", "current_value", "unit", "cadence", "direction"), g)) for g in gov]
+    cashflow = _cashflow_rows(m)
     rows = {"kpi": kpi, "risk": risk, "pricing": _pricing(ANNUAL["revenue"], cogs_total), "unit_economics": ue, "campaign": camp, "governance": governance,
-            "journey": journey, "voc": voc, "behavior": behavior}
+            "journey": journey, "voc": voc, "behavior": behavior, "cashflow": cashflow}
     return {mod: [{c.name: r.get(c.name) for c in MODULES[mod].columns} for r in rows[mod]] for mod in ORDER}
 
 
@@ -236,7 +271,7 @@ def exists(store, user_id: str) -> bool:
 
 
 def load(store, user_id: str) -> dict:
-    """Creates the demo company if absent and (re)fills all nine modules with the original data. An existing demo company is replaced completely
+    """Creates the demo company if absent and (re)fills all ten modules with the original data. An existing demo company is replaced completely
     (datasets, history, connections); every other company of the user is untouched. -> {company, modules, months}."""
     from . import companies
     from .history import record_history
@@ -253,5 +288,5 @@ def load(store, user_id: str) -> dict:
     rows = validated_rows()
     for mod in ORDER:
         store.put_dataset(key, mod, rows[mod], source="demo", confirmed=True, extra={"currency": CURRENCY, "sample": True, "demoCompany": COMPANY_NAME})
-    record_history(store, key, "demo", None, "Demo company loaded: 12 months, all nine modules (fictional sample data)")
+    record_history(store, key, "demo", None, "Demo company loaded: 12 months, all ten modules (fictional sample data)")
     return {"company": entry, "modules": list(ORDER), "months": len(MONTHS)}

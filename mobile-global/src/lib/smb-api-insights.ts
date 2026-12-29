@@ -3,6 +3,11 @@ import { authFetch } from '@/lib/auth-session';
 import { describeNetworkFailure, errorText, formatMetric, toSections } from '@/lib/smb-format';
 import { smbCompute, smbGetDataset, smbGetProfile, smbSpec } from '@/lib/smb-api';
 import { chartsFor, type ChartSpec } from '@/lib/smb-charts-data';
+import { managementChartsV2 } from '@/lib/smb-charts-v2';
+import { smbForecast, smbListedPublic } from '@/lib/smb-api-v2';
+import { smbAdvisor, smbGetProfile as getProfileRaw } from '@/lib/smb-api';
+import type { ReportInput, ReportKind } from '@/lib/smb-report-v2';
+import { assembleReportInput, reportSections } from '@/lib/smb-report-assemble';
 import type { FullReportModule } from '@/lib/smb-export';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
 import { activeCompanyHeaders } from '@/lib/smb-company-active';
@@ -43,14 +48,7 @@ export const smbScenario = (changes: ScenarioChanges, lang: SmbLang = 'en') => c
 
 // ---- Report building (screens only; the HTML itself is built by the pure functions in smb-export.ts) ----
 
-const zoneText = (z: unknown) => (z === 'safe' ? 'safe zone: a screening signal, not a guarantee' : z === 'distress' ? 'distress zone' : z === 'grey' || z === 'gray' ? 'grey zone' : String(z ?? ''));
-/** Tables for the PDF: the same figures the Results screen shows. */
-export function reportSections(result: Record<string, any> | null, currency: string) {
-  if (!result || result.available === false) return [];
-  if (result.module === 'risk') return (result.years || []).map((y: any) => ({ title: `${y.period} · ${y.currency}`, rows: [{ label: 'Altman Z″ (screening signal)', value: y.altman?.available ? `${formatMetric(y.altman.value, '')} (${zoneText(y.altman.zone)})` : '—' },
-    ...(y.ratios || []).filter((r: any) => r.available).map((r: any) => ({ label: r.name?.en || r.id, value: formatMetric(r.value, r.unit) }))] }));
-  return toSections(result, currency);
-}
+export { reportSections };
 
 /** Company name from the profile, or null when none is saved (the report then says "My Company"). */
 export async function reportCompanyName(lang: SmbLang = 'en'): Promise<string | null> { try { return (await smbGetProfile(lang)).profile?.companyName?.trim() || null; } catch { return null; } }
@@ -73,4 +71,19 @@ export async function loadFullReportModules(lang: SmbLang = 'en'): Promise<{ mod
   }
   const avail = mods.filter((m) => m.insight?.available);
   return { modules: mods, sample: avail.some((m) => m.insight?.sample), currency: avail.find((m) => m.insight?.currency)?.insight?.currency || undefined };
+}
+
+/** Everything the V2 management reports print, loaded from the SAME endpoints the screens use (insights, compute, datasets, advisor, forecast, public listed data) and assembled by the pure assembleReportInput (same chart functions as the screens). Nothing is recomputed for the PDF.
+ *  `selected` limits the loaded modules for the Detailed Report. Optional blocks the server cannot serve (older server, no forecast, not listed) are simply left out. */
+export async function loadReportInput(kind: ReportKind, selected: string[] | undefined, notice: string, lang: SmbLang = 'en'): Promise<ReportInput> {
+  const [sp, all, prof, adv] = await Promise.all([smbSpec(lang), smbInsights(lang), getProfileRaw(lang).catch(() => null), smbAdvisor(lang).catch(() => null)]);
+  const p = (prof?.profile || {}) as Record<string, any>;
+  const [forecast, listed] = await Promise.all([smbForecast(12, lang).catch(() => null), p.companyType === 'listed' ? smbListedPublic(lang).catch(() => null) : Promise.resolve(null)]);
+  const compute: Record<string, Record<string, any>> = {}, datasets: Record<string, Record<string, any>[]> = {};
+  for (const m of sp.modules) {
+    if (kind === 'detailed' && selected && !selected.includes(m.id)) continue;
+    if (!all.insights?.[m.id]?.available) continue;
+    try { const [res, ds] = await Promise.all([smbCompute(m.id, lang), smbGetDataset(m.id, lang)]); compute[m.id] = res; datasets[m.id] = ds.rows || []; } catch { /* left out rather than guessed */ }
+  }
+  return assembleReportInput({ kind, selected, notice, generated: new Date().toISOString().slice(0, 10), specModules: sp.modules.map((m) => ({ id: m.id, title: m.title.en })), insights: all.insights || {}, profile: p, advisor: adv, forecast, listed, compute, datasets });
 }

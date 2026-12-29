@@ -49,9 +49,9 @@ test('tab routes exist as route files', () => {
   const files = new Set(readdirSync('src/app').map((f) => f.replace(/\.tsx$/, '')));
   for (const w of WORKSPACE_IDS) for (const t of tabsFor(w)) assert.ok(files.has(t.route), `missing route ${t.route}`);
 });
-test('nine module cards, unique ids', () => {
-  assert.equal(SMB_MODULE_CARDS.length, 9);
-  assert.equal(new Set(SMB_MODULE_CARDS.map((m) => m.id)).size, 9);
+test('ten module cards (cashflow added in V2), unique ids', () => {
+  assert.equal(SMB_MODULE_CARDS.length, 10);
+  assert.equal(new Set(SMB_MODULE_CARDS.map((m) => m.id)).size, 10);
 });
 test('missing tile value is No data with reason, never 0', () => {
   for (const t of [null, undefined, { value: null, reason: 'Costs not entered' }, { value: NaN }]) {

@@ -4,14 +4,16 @@ import json
 import re
 
 from global_markets.smb.fields import ORDER
-from test_smb_e2e_fixtures import A, B, C, R24, R25, client, near, put_csv, z2  # noqa: F401
+from test_smb_e2e_fixtures import A, B, C, FIXTURE, R24, R25, client, near, put_csv, z2  # noqa: F401
 
-SECTIONS = ("executiveSummary", "keyFindings", "positive", "risks", "periodComparison", "actions", "missingInformation", "improve", "limits")
+NINE = [m for m in ORDER if FIXTURE[m].exists()]          # modules with a shipped CSV fixture (cashflow is covered by its own rows in test_smb_insights_v2.py)
+
+SECTIONS = ("executiveSummary", "keyFindings", "positive", "risks", "periodComparison", "actions", "missingInformation", "improve", "limits")      # 0.3.35 keys, still served
 
 
 def load_all(client, headers=A):
     client.put(f"{B}/profile", headers=headers, json={"currency": "NOK"})
-    for m in ORDER:
+    for m in NINE:
         assert put_csv(client, m, headers)["saved"], m
 
 
@@ -25,9 +27,9 @@ def alltext(obj) -> str:
     return json.dumps(obj, ensure_ascii=False)
 
 
-def test_all_nine_modules_have_every_section_and_a_priority_ordered_plan(client):
+def test_all_modules_keep_every_0335_section_and_a_priority_ordered_plan(client):
     load_all(client)
-    for m in ORDER:
+    for m in NINE:
         i = ins(client, m)
         assert i["available"] and i["module"] == m and i["sample"] is False and i["source"] == "csv" and i["currency"] == "NOK", m
         for s in SECTIONS:
@@ -41,7 +43,7 @@ def test_all_nine_modules_have_every_section_and_a_priority_ordered_plan(client)
         c = i["periodComparison"]
         assert c["available"] in (True, False) and (c["available"] or c["reason"])
     allj = client.get(f"{B}/insights", headers=A).json()
-    assert allj["available"] == list(ORDER) and set(allj["insights"]) == set(ORDER) and allj["sample"] is False
+    assert allj["available"] == NINE and set(allj["insights"]) == set(NINE) and allj["sample"] is False
 
 
 def test_kpi_numbers_and_direction_by_hand(client):
@@ -187,7 +189,7 @@ def test_dashboard_tiles_by_hand_and_alerts_from_risks(client):
     near(t["health"]["value"], z2(R25), 1e-3)
     assert t["health"]["extra"]["zone"] == "safe" and "not a guarantee" in t["health"]["extra"]["note"]
     assert "not an accounting profit" in t["profit"]["extra"]["basis"]
-    assert {m["id"] for m in d["modules"] if m["status"] == "analysed"} == set(ORDER) and all(m["headline"] for m in d["modules"])
+    assert {m["id"] for m in d["modules"] if m["status"] == "analysed"} == set(NINE) and all(m["headline"] for m in d["modules"])
     assert {a["module"] for a in d["alerts"]} >= {"governance", "journey"}                                   # medium risks of the fixtures
     assert all(a["severity"] in ("high", "medium") for a in d["alerts"])
 
@@ -221,7 +223,7 @@ def test_tenant_isolation_and_auth(client):
 def test_never_a_confidence_percentage_and_no_external_ai_marker(client):
     load_all(client)
     blob = alltext(client.get(f"{B}/insights", headers=A).json()) + alltext(client.get(f"{B}/dashboard", headers=A).json())
-    assert not re.search(r"confiden", blob, re.I)
+    assert not re.search(r"\d\s*%\s*confiden|confidence (level|interval) of \d", blob, re.I)                  # a descriptive confidence label exists (dataQuality), never a percentage
     assert "No AI service" in blob or "no AI service" in blob
 
 

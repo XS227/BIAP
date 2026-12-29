@@ -19,6 +19,7 @@ import re
 from typing import Optional
 
 from . import modules
+from . import advisor_components as _components
 from .fields import MODULES, ORDER
 
 NOTICE = ("Decision support from the figures you entered. Rule based, no AI service. Estimates are marked and rest on stated assumptions. "
@@ -27,7 +28,8 @@ SEV = {"high": 3, "medium": 2, "low": 1, "info": 0}
 ADDS = {"kpi": "growth, margin and target attainment over time and the profit forecast", "risk": "financial health (Altman Z″) and liquidity, margin and debt ratios",
         "campaign": "return on ad spend checked against your margin", "pricing": "unit margin and price against competitors",
         "unit_economics": "customer acquisition cost, lifetime value and payback", "journey": "where customers drop out", "behavior": "retention by cohort",
-        "voc": "what customers rate lowest", "governance": "whether your targets are on track"}
+        "voc": "what customers rate lowest", "governance": "whether your targets are on track",
+        "cashflow": "cash position, net cash change, runway and liquidity warnings from real cash flows"}
 _PERIOD_M = re.compile(r"^\d{4}-\d{2}$")
 
 
@@ -101,7 +103,7 @@ def forecast(kpi_rows: list) -> dict:
     return res
 
 
-def analyze(datasets: dict, profile: Optional[dict] = None) -> dict:
+def analyze(datasets: dict, profile: Optional[dict] = None, public: Optional[dict] = None) -> dict:
     usable = {m: d for m, d in (datasets or {}).items() if m in MODULES and d.get("confirmed") and d.get("rows")}
     real = {m: d for m, d in usable.items() if d.get("source") != "demo"}
     sample = bool(usable) and not real
@@ -137,6 +139,8 @@ def analyze(datasets: dict, profile: Optional[dict] = None) -> dict:
     ratios: dict = {}
     if ry:
         zone, z = (ry.get("altman") or {}).get("zone"), (ry.get("altman") or {}).get("value")
+        if _components.Ctx(used, res, profile, None, "smb").sector_text() and _components._FIN_INST.search(_components.Ctx(used, res, profile, None, "smb").sector_text()):
+            zone = z = None                                           # distress score models are not applied to banks, insurers and other financial institutions
         ratios = {r["id"]: r["value"] for r in ry.get("ratios", []) if r.get("available")}
         if z is not None:
             metrics.append(_metric("altman_z2", "risk", f"Altman Z″ {ry['period']} (screening signal)", z, "", "calculated", zone=zone))
@@ -297,7 +301,7 @@ def analyze(datasets: dict, profile: Optional[dict] = None) -> dict:
                     [{"module": "kpi", "metric": "customers", "value": ca}, {"module": "unit_economics", "metric": "active customers", "value": cb}], ["kpi", "unit_economics"], "Use one definition of an active customer.", "short", "Difference above 5%.")
     # 12 sparse data
     if len(used) < 5:
-        add("few_modules", "info", "data", f"Only {len(used)} of 9 modules have data", "Connections between areas can only be checked where both sides have data.", [], list(used), "Add the modules listed under data gaps.", "long")
+        add("few_modules", "info", "data", f"Only {len(used)} of {len(ORDER)} modules have data", "Connections between areas can only be checked where both sides have data.", [], list(used), "Add the modules listed under data gaps.", "long")
 
     findings.sort(key=lambda f: (-SEV[f["severity"]], f["id"]))
     ctx = _Ctx(used, res)
@@ -345,7 +349,7 @@ def analyze(datasets: dict, profile: Optional[dict] = None) -> dict:
     rels = relationships(res, rows, ctx, metrics, ue, cm, cm_src, breakeven, channels, products)
     fc["assumptions"] = FORECAST_ASSUMPTIONS if fc.get("available") else []
     fc["limitations"] = fc.get("limits") or [fc.get("reason")]
-    if len(used) < 9:                                              # a concrete medium-term step: close the data gaps that block cross-module checks
+    if len(used) < len(ORDER):                                              # a concrete medium-term step: close the data gaps that block cross-module checks
         for mm in out["modulesMissing"][:3]:
             recs.append({"priority": 0, "horizon": "medium", "action": f"Add {MODULES[mm['module']].en} data: it adds {mm['adds']}.", "because": f"{MODULES[mm['module']].en} has no saved data, so related checks cannot be made",
                          "severity": "info", "basedOn": f"gap_{mm['module']}", "modules": [mm["module"]], "basis": "calculated",
@@ -373,10 +377,31 @@ def analyze(datasets: dict, profile: Optional[dict] = None) -> dict:
                 "keyFindings": [{"id": f["id"], "severity": f["severity"], "text": f["title"], "detail": f["detail"], "basis": f["basis"], "evidence": f["evidence"]} for f in findings if f["severity"] in ("high", "medium")][:8],
                 "riskAlerts": risk_alerts, "conflicts": [_alert(f) for f in findings if f["kind"] in ("conflict", "data")],
                 "forecasts": {"revenueProfit": fc, "cashFlow": cash, "assumptions": fc["assumptions"], "limitations": fc["limitations"]},
-                "overall": {"modules": len(used), "of": 9, "level": "good" if len(used) >= 7 else "fair" if len(used) >= 4 else "limited"},
+                "overall": {"modules": len(used), "of": len(ORDER), "level": "good" if len(used) >= 7 else "fair" if len(used) >= 4 else "limited"},
                 "withheld": [x for x in [({"what": "forecast", "why": fc.get("reason")} if not fc.get("available") else None), {"what": "cash-flow forecast", "why": cash["reason"]}] if x]})
     out["executiveSummary"] = _exec_summary(out, findings, rels, scen)
+    v2 = _components.coordinate(used, res, profile, public if public is not None else (profile or {}).get("public"))
+    out.update(v2)
+    out["relationships"] = rels                                    # old six relationships stay as the coordination relationship list
+    out["coordination"]["relationships"] = rels
+    out["forecastV2"] = _forecast_v2(datasets, profile)
+    es = out["executiveSummary"]
+    pr = out["coordination"]["priorities"]
+    es["components"] = [{"id": x["id"], "title": x["title"], "status": x["status"], "findings": len(x["findings"])} for x in out["components"]]
+    es["topPriorities"] = [{"rank": p["rank"], "title": p["title"], "severity": p["severity"], "why": p["why"]} for p in pr[:3]]
+    es["conflictsDetected"] = out["coordination"]["conflictsDetected"]
+    es["companyType"] = v2["companyType"]
+    es["text"] = es["text"] + f" {sum(1 for x in out['components'] if x['status'] == 'assessed')} of 9 analytical components assessed; {es['conflictsDetected']} conflicting signal pair(s) detected."
     return out
+
+
+def _forecast_v2(datasets: dict, profile: Optional[dict]):
+    """Delegates to forecast.py (agent C2) when it exists; otherwise the 0.3.35 forecast above stays the only one. Never raises."""
+    try:
+        from . import forecast as _fc
+        return _fc.forecast_all({m: d for m, d in (datasets or {}).items() if m in MODULES}, profile or {}, (3, 6, 12))
+    except Exception:
+        return None
 
 
 # ------------------------------------------------------------------ evidence, relationships, scenarios, summary (all deterministic, no external call)
@@ -572,7 +597,7 @@ def _exec_summary(out: dict, findings: list, rels: list, scen: list) -> dict:
     pos = [{"text": r["statement"], "basis": r["basis"], "evidence": r["evidence"]} for r in ok[:2]]
     na = [r["title"] for r in rels if r["status"] == "cannot_assess"]
     level = "attention needed" if hi else "some points to watch" if me else "no high or medium flags from the rules"
-    head = f"{out['overall']['modules']} of 9 modules analysed: {level} ({len(hi)} high, {len(me)} medium)."
+    head = f"{out['overall']['modules']} of {len(ORDER)} modules analysed: {level} ({len(hi)} high, {len(me)} medium)."
     if out.get("sample"):
         head = "SAMPLE DATA (fictional). " + head
     return {"headline": head, "basis": "calculated", "attention": pts, "positive": pos, "cannotAssess": na,

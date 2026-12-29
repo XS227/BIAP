@@ -10,8 +10,24 @@ export const SMB_MODULE_CARDS: ModuleCard[] = [
   { id: 'journey', icon: '🛤️', title: 'Customer Journey', blurb: 'Stage-by-stage drop-off and conversion.' },
   { id: 'voc', icon: '💬', title: 'Voice of Customer', blurb: 'Satisfaction, feedback themes and trends.' },
   { id: 'behavior', icon: '🔁', title: 'Customer Behaviour', blurb: 'Cohort retention over time.' },
+  { id: 'cashflow', icon: '💵', title: 'Cash Flow', blurb: 'Opening and closing cash, operating, investing and financing flows, runway.' },
 ];
 export function moduleCard(id: string): ModuleCard | undefined { return SMB_MODULE_CARDS.find((m) => m.id === id); }
+
+type SpecLike = { id: string; title?: { en?: string }; purpose?: { en?: string } };
+/** The module cards follow what the server returns (dashboard modules first, then the spec), so a new module appears without an app change. Known modules keep their card text; unknown ones use the spec title/purpose and a neutral icon. Falls back to the built-in list when nothing was loaded. */
+export function moduleCardsFrom(dash?: { id: string; title?: string | null }[] | null, spec?: SpecLike[] | null): ModuleCard[] {
+  const ids: string[] = [];
+  for (const m of dash || []) if (m && typeof m.id === 'string' && !ids.includes(m.id)) ids.push(m.id);
+  for (const m of spec || []) if (m && typeof m.id === 'string' && !ids.includes(m.id)) ids.push(m.id);
+  if (!ids.length) return SMB_MODULE_CARDS;
+  return ids.map((id) => {
+    const known = moduleCard(id);
+    if (known) return known;
+    const sp = (spec || []).find((x) => x.id === id); const d = (dash || []).find((x) => x.id === id);
+    return { id, icon: '📄', title: sp?.title?.en || d?.title || id.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), blurb: sp?.purpose?.en || '' };
+  });
+}
 
 export type DashTileLike = { value: number | null; unit?: string; period?: string | null; reason?: string | null } | undefined | null;
 const NO_DATA_FALLBACK = 'Not enough saved data.';

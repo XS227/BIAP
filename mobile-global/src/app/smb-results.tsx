@@ -10,12 +10,13 @@ import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
 import { SmbChart } from '@/components/smb-charts';
 import { SmbInsights } from '@/components/smb-insights';
-import { loadFullReportModules, reportCompanyName, reportSections, smbInsight } from '@/lib/smb-api-insights';
+import { loadReportInput, reportCompanyName, reportSections, smbInsight } from '@/lib/smb-api-insights';
+import { managementChartsV2 } from '@/lib/smb-charts-v2';
+import { buildReportHtml, type ReportKind } from '@/lib/smb-report-v2';
 import { smbAdvisor, smbCompute, smbExportXlsx, smbGetDataset, smbGetProfile, smbList, smbSpec, type DatasetSummary } from '@/lib/smb-api';
 import { formatMetric, improveLines, readableList, toSections, zoneColor, zoneKey, type SmbModuleSpec } from '@/lib/smb-format';
-import { breakEvenRoasFromMargin, isClassicChart as isClassic, managementCharts, type Insight, type MgmtChart } from '@/lib/smb-charts-data';
-import { fullReportHtml, reportHtml } from '@/lib/smb-export';
-import { advisorSections } from '@/lib/smb-advisor-format';
+import { breakEvenRoasFromMargin, isClassicChart as isClassic, type Insight, type MgmtChart } from '@/lib/smb-charts-data';
+import { reportHtml } from '@/lib/smb-export';
 import { smbText } from '@/lib/smb-i18n';
 
 type View3 = 'table' | 'charts' | 'both';
@@ -37,6 +38,7 @@ export default function SmbResultsScreen() {
   const [insight, setInsight] = useState<Insight | null>(null);
   const [beRoas, setBeRoas] = useState<{ value: number; note: string } | null>(null);   // campaign only: from the saved unit-economics contribution margin, when that module has data
   const [profileCurrency, setProfileCurrency] = useState('');
+  const [checklist, setChecklist] = useState<string[] | null>(null);   // Detailed Management Report: modules to include (null = checklist closed)
   const companyVersion = useCompanyVersion();
   // another company became active: the previous company's results must not stay on screen
   useEffect(() => { setResult(null); setRows([]); setInsight(null); setBeRoas(null); setDatasets({}); setMsg(''); }, [companyVersion]);
@@ -65,7 +67,7 @@ export default function SmbResultsScreen() {
 
   const pick = (v: View3) => { setView(v); void AsyncStorage.setItem(VIEW_KEY, v); };
   const currency = String(rows.find((r) => r.currency)?.currency || profileCurrency || '');   // saved rows first, otherwise the company profile
-  const charts: MgmtChart[] = useMemo(() => (result && result.available !== false ? managementCharts(moduleId, result, rows, { insight, breakEvenRoas: beRoas?.value ?? null, breakEvenNote: beRoas?.note ?? null }, currency || undefined) : []), [moduleId, result, rows, insight, beRoas, currency]);
+  const charts: MgmtChart[] = useMemo(() => (result && result.available !== false ? managementChartsV2(moduleId, result, rows, { insight, breakEvenRoas: beRoas?.value ?? null, breakEvenNote: beRoas?.note ?? null }, currency || undefined) : []), [moduleId, result, rows, insight, beRoas, currency]);
   const sections = useMemo(() => (result && result.available !== false && result.module !== 'risk' ? toSections(result, currency) : []), [result, currency]);
   const title = specs.find((m) => m.id === moduleId)?.title.en || moduleId;
   const ready = Boolean(result && result.available !== false);
@@ -81,15 +83,15 @@ export default function SmbResultsScreen() {
       setMsg(t('exportDone'));
     } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
   };
-  const exportFull = async () => {
-    setBusy(true); setMsg(t('exporting'));
+  /** Management Report V2: 'executive' (about 3-5 pages) or 'detailed' (the modules ticked in the checklist). Everything is loaded from the same endpoints as the screens. */
+  const exportReport = async (kind: ReportKind, selected?: string[]) => {
+    setBusy(true); setMsg(t('exporting')); setChecklist(null);
     try {
-      const [{ modules, sample, currency: cur }, company, adv] = await Promise.all([loadFullReportModules(lang), reportCompanyName(lang), smbAdvisor(lang).catch(() => null)]);
-      const titles = Object.fromEntries(specs.map((m) => [m.id, m.title.en]));
-      const html = fullReportHtml({ company: company || 'My Company', generated: new Date().toISOString().slice(0, 10), currency: cur || currency || undefined, sample, notice: smbText(lang, 'notice'), modules, advisorSections: adv?.available ? advisorSections(adv, (id) => titles[id] || id) : [] });
+      const input = await loadReportInput(kind, selected, smbText(lang, 'notice'), lang);
+      const html = buildReportHtml(input);
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: 'Full management report' });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: kind === 'executive' ? 'Executive Report' : 'Detailed Management Report' });
       setMsg(t('exportDone'));
     } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
   };
@@ -139,8 +141,19 @@ export default function SmbResultsScreen() {
       <View style={smbStyles.rowWrap}>
         <SmbButton label={t('exportPdf')} onPress={() => void exportPdf()} disabled={busy} tone="#7c3aed" />
         <SmbButton label={t('exportXlsx')} onPress={() => void exportXlsx()} disabled={busy} tone="#16a34a" />
-        <SmbButton label="Full management report" onPress={() => void exportFull()} disabled={busy} tone="#0f766e" />
+        <SmbButton label="Executive Report (3–5 pages)" onPress={() => void exportReport('executive')} disabled={busy} tone="#0f766e" />
+        <SmbButton label="Detailed Management Report" onPress={() => setChecklist(checklist ? null : specs.filter((m) => datasets[m.id]).map((m) => m.id))} disabled={busy} tone="#0f766e" />
         <SmbButton label="What-if scenario" onPress={() => router.push(`/smb-scenario?module=${moduleId}` as never)} disabled={busy} tone="#d97706" />
+      </View>
+    </SmbCard> : null}
+
+    {checklist ? <SmbCard>
+      <SmbText bold>Detailed Management Report: choose the modules</SmbText>
+      <SmbText small secondary>Modules without saved data are listed as not analysed. The report always has the cover, dashboard, company profile, sources, findings, health, forecasts, action plan, data quality and limitations.</SmbText>
+      <View style={smbStyles.rowWrap}>{specs.map((m) => <SmbChip key={m.id} label={`${checklist.includes(m.id) ? '✓ ' : ''}${m.title.en}${datasets[m.id] ? '' : ' (no data)'}`} on={checklist.includes(m.id)} onPress={() => setChecklist(checklist.includes(m.id) ? checklist.filter((x) => x !== m.id) : [...checklist, m.id])} />)}</View>
+      <View style={smbStyles.rowWrap}>
+        <SmbButton label="Select all" onPress={() => setChecklist(specs.map((m) => m.id))} tone="#0ea5e9" />
+        <SmbButton label="Create PDF" onPress={() => void exportReport('detailed', checklist)} disabled={busy || !checklist.length} tone="#7c3aed" />
       </View>
     </SmbCard> : null}
 

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Brand, Fonts } from '@/constants/theme';
-import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, askConfirm, useSmbColors, useSmbLang } from '@/components/smb-ui';
+import { SmbBadge, SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, askConfirm, useSmbColors, useSmbLang } from '@/components/smb-ui';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { SmbCompanyBar } from '@/components/smb-company-bar';
 import { smbDemoCompanyLoad, smbDemoCompanyReset, smbDemoWorkbookBase64 } from '@/lib/smb-api';
@@ -10,7 +10,10 @@ import { switchCompany, useCompanies } from '@/lib/smb-company';
 import { DEMO_LOAD_TEXT, DEMO_RESET_TEXT, hasDemo } from '@/lib/smb-company-format';
 import { saveAndShare } from '@/lib/smb-share';
 import { smbDashboard, type Dashboard } from '@/lib/smb-api-dash';
-import { SMB_MODULE_CARDS, cardStatus, sortAlerts, tileText } from '@/lib/smb-dash-format';
+import { smbSpec } from '@/lib/smb-api';
+import { moduleCardsFrom, cardStatus, sortAlerts, tileText } from '@/lib/smb-dash-format';
+import { companyTypeLabel, typeBadgeColor } from '@/lib/smb-company-format';
+import { SmbListedCard } from '@/components/smb-listed-card';
 
 const TILES: { key: string; label: string; icon: string }[] = [
   { key: 'revenue', label: 'Revenue', icon: '💰' }, { key: 'costs', label: 'Costs', icon: '🧾' }, { key: 'profit', label: 'Profit', icon: '📈' },
@@ -24,13 +27,15 @@ export default function SmbHomeScreen() {
   const [d, setD] = useState<Dashboard | null>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const { companies, isDemo, version, refresh } = useCompanies();
+  const { companies, active, isDemo, version, refresh } = useCompanies();
+  const [specMods, setSpecMods] = useState<any[]>([]);
   const [note, setNote] = useState('');
   const load = useCallback(async () => {
     setBusy(true); setMsg(''); setD(null);               // the previous company's figures are cleared before the new ones load
     try { setD(await smbDashboard(lang)); } catch (e) { setD(null); setMsg(e instanceof Error ? e.message : 'Could not load the dashboard.'); } finally { setBusy(false); }
   }, [lang, version]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useFocusEffect(useCallback(() => { void load(); void refresh(); }, [load, refresh]));
+  useFocusEffect(useCallback(() => { void load(); void refresh(); smbSpec(lang).then((r) => setSpecMods(r.modules)).catch(() => undefined); }, [load, refresh]));   // eslint-disable-line react-hooks/exhaustive-deps
+  const cards = moduleCardsFrom(d?.modules, specMods);
   const demoExists = hasDemo(companies);
   const runDemo = async (kind: 'load' | 'reset') => {
     if (!(await askConfirm(kind === 'load' ? 'Load Complete Demo Company' : 'Reset demo data', kind === 'load' ? DEMO_LOAD_TEXT : DEMO_RESET_TEXT, 'Continue'))) return;
@@ -50,8 +55,10 @@ export default function SmbHomeScreen() {
   const sevColor = (s: string) => (s === 'high' ? Brand.negative : s === 'medium' ? Brand.warning : colors.textSecondary);
   return <SmbScreen title="My Company" lang={lang} busy={busy}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}><View style={{ flexShrink: 1, minWidth: 0 }}><SmbCompanyBar /></View><WorkspaceSwitcher /></View>
+    {active ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}><SmbBadge label={companyTypeLabel(active.companyType)} color={typeBadgeColor(active.companyType)} />{active.sector ? <SmbText secondary small>Sector: {active.sector}</SmbText> : null}</View> : null}
     {isDemo || d?.sample ? <SmbCard tone={Brand.warning}><SmbText bold>DEMO company: fictional sample data</SmbText><SmbText secondary small>You are looking at Fjordbakeri AS, a fictional demo company. It is kept apart from your real companies.</SmbText></SmbCard> : null}
-    <SmbCard tone={Brand.primary}><SmbText bold>Import Data</SmbText><SmbText secondary small>Upload one Excel workbook with all nine modules, a CSV, a PDF statement, or connect accounting. You see a preview before anything is saved.</SmbText>
+    <SmbListedCard company={active} />
+    <SmbCard tone={Brand.primary}><SmbText bold>Import Data</SmbText><SmbText secondary small>Upload one Excel workbook with all modules, a CSV, a PDF statement, or connect accounting. You see a preview before anything is saved.</SmbText>
       <SmbButton label="Import Data" onPress={() => router.push('/smb-import' as never)} /></SmbCard>
     <SmbCard><SmbText bold>Demo company</SmbText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -70,7 +77,7 @@ export default function SmbHomeScreen() {
         : alerts.slice(0, 6).map((a, i) => <Pressable key={i} onPress={() => a.module ? router.push(`/smb-module?module=${encodeURIComponent(a.module)}` as never) : undefined}>
           <SmbText color={sevColor(a.severity)}>● {a.text}</SmbText></Pressable>)}</SmbCard>
     <SmbText bold>Modules</SmbText>
-    <SmbGrid>{SMB_MODULE_CARDS.map((m) => {
+    <SmbGrid>{cards.map((m) => {
       const st = cardStatus(byId[m.id]);
       return <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push(`/smb-module?module=${m.id}` as never)}>
         <SmbCard tone={st.analysed ? Brand.positive : undefined}><Text style={{ fontSize: 22 }}>{m.icon}</Text><SmbText bold>{m.title}</SmbText>
@@ -81,6 +88,7 @@ export default function SmbHomeScreen() {
         <SmbChip label="Business Advisor" on={false} onPress={() => router.push('/smb-advisor' as never)} />
         <SmbChip label="Accounting" on={false} onPress={() => router.push('/smb-accounting' as never)} />
         <SmbChip label="Data management" on={false} onPress={() => router.push('/smb-data' as never)} />
+        {active?.companyType === 'listed' ? <SmbChip label="Listed company data" on={false} onPress={() => router.push('/smb-listed' as never)} /> : null}
         <SmbChip label="Companies" on={false} onPress={() => router.push('/smb-companies' as never)} /></View></SmbCard>
   </SmbScreen>;
 }

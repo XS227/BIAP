@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from . import insights, modules, ratios
+from . import cashflow as _cashflow, insights, modules, ratios
 from .fields import MODULES, ORDER
 
 
@@ -71,7 +71,40 @@ def tiles(used: dict, cur: Optional[str]) -> dict:
     else:
         out["liquidity"] = _none("No financial health data saved.", "x")
         out["health"] = _none("No financial health data saved.", "score")
+    out.update(_cash_tiles(used, unit))
     return out
+
+
+def _cash_tiles(used: dict, unit: str) -> dict:
+    """Cash tiles come from the Cash Flow module only. Accounting profit or the balance-sheet cash of Financial Health is never shown as cash flow."""
+    d = used.get("cashflow")
+    if not d or not d.get("rows"):
+        why = "Cash flow is not entered (Cash Flow module). Accounting profit is not a substitute for cash flow."
+        return {"cash": _none(why, unit), "cashRunway": _none(why, "months")}
+    res = _cashflow.compute(d["rows"])
+    if not res.get("available"):
+        why = "Cash flow rows are incomplete: " + "; ".join(f"row {x['row']}: {x['reason']}" for x in (res.get("invalidRows") or [])[:2])
+        return {"cash": _none(why, unit), "cashRunway": _none(why, "months")}
+    s, rw = res["summary"], res["runway"]
+    cash = _tile(s["closingCash"], unit, s["last"], "cashflow", netChange=(res["periods"][-1]["netChange"]), warnings=len(res["warnings"]),
+                 basis="closing cash as entered in the Cash Flow module" if res["periods"][-1]["closingCashBasis"] == "entered" else "closing cash derived from opening cash and entered flows")
+    if rw["value"] is not None:
+        runway = _tile(rw["value"], "months", s["last"], "cashflow", basis="estimate: closing cash / average monthly net burn, assuming the burn continues", window=rw["windowPeriods"])
+    else:
+        runway = _tile(None, "months", s["last"], "cashflow", rw["reason"])
+    return {"cash": cash, "cashRunway": runway}
+
+
+def _insight(m: str, d: dict, profile: Optional[dict]) -> dict:
+    """insights.insight, except for a module the insight builder does not know yet: then a minimal, honest card from the module's own calculation."""
+    try:
+        return insights.insight(m, d, profile)
+    except KeyError:
+        res = modules.compute(m, d["rows"]) if d and d.get("rows") else {"available": False}
+        ok = bool(res.get("available"))
+        hl = _cashflow.headline(res) if m == "cashflow" else None
+        return {"module": m, "available": ok, "reason": None if ok else res.get("reason", "no_data"), "headline": hl, "risks": [
+            {"severity": w["severity"], "text": w["text"]} for w in (res.get("warnings") or [])] if ok else []}
 
 
 def build(datasets: dict, profile: Optional[dict] = None) -> dict:
@@ -81,7 +114,7 @@ def build(datasets: dict, profile: Optional[dict] = None) -> dict:
         cur = next((d.get("currency") for d in used.values() if d.get("currency")), None)
     if not cur and used.get("risk"):
         cur = next((r.get("currency") for r in used["risk"]["rows"] if r.get("currency")), None)
-    ins = {m: insights.insight(m, used[m], profile) for m in ORDER if m in used}
+    ins = {m: _insight(m, used[m], profile) for m in ORDER if m in used}
     alerts = [{"severity": r["severity"], "text": r["text"], "module": m} for m, i in ins.items() if i["available"] for r in i["risks"] if r["severity"] in ("high", "medium")]
     alerts.sort(key=lambda a: -insights.SEV[a["severity"]])
     mods = []

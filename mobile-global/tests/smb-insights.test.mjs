@@ -30,7 +30,9 @@ test('direction colours follow meaning, not sign', () => {
 test('insight change bars: negative churn change is green, rising costs red, from the server direction', () => {
   const ch = C.insightCharts(ins()).find((c) => c.id === 'insight-changes');
   const col = (l) => ch.colors[ch.labels.findIndex((x) => x.startsWith(l))];
-  assert.equal(col('Revenue'), C.DIR.better); assert.equal(col('Costs'), C.DIR.worse); assert.equal(col('Churn rate'), C.DIR.better); assert.equal(col('Customers'), C.DIR.neutral);
+  assert.equal(col('Revenue'), C.DIR.better); assert.equal(col('Costs'), C.DIR.worse); assert.equal(col('Customers'), C.DIR.neutral);
+  const pp = C.insightCharts(ins()).find((c) => c.id === 'insight-pp');   // 0.3.36: rates change in percentage points and live in their own chart
+  assert.equal(pp.colors[pp.labels.indexOf('Churn rate')], C.DIR.better); assert.equal(pp.unit, 'pp'); assert.equal(pp.values[pp.labels.indexOf('Churn rate')], -1);
   assert.ok(!ch.labels.some((l) => l.startsWith('Cash ratio')), 'unknown change (no previous value) is not drawn');
   const pc = C.insightCharts(ins()).find((c) => c.id === 'insight-period');
   assert.deepEqual(pc.labels, ['Revenue', 'Costs']); assert.deepEqual(pc.series[1].values, [1100000, 800000]);

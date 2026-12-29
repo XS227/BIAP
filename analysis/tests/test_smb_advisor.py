@@ -12,6 +12,10 @@ from global_markets.smb.fields import ORDER
 from test_smb_e2e_fixtures import A, B, C, FIXTURE, client, near, put_csv  # noqa: F401
 
 
+# modules with a shipped fixture (the V2 cashflow module has no Fjordbakeri sample unless one is added); the advisor must work with any subset
+LOADED = [m for m in ORDER if FIXTURE[m].exists()]
+
+
 def raw(m):
     with open(FIXTURE[m], encoding="utf-8", newline="") as fh:
         return list(csv.DictReader(fh))
@@ -19,7 +23,7 @@ def raw(m):
 
 def load_all(client, headers=A):
     client.put(f"{B}/profile", headers=headers, json={"currency": "NOK"})
-    for m in ORDER:
+    for m in LOADED:
         assert put_csv(client, m, headers)["saved"], m
 
 
@@ -30,7 +34,7 @@ def adv(client, headers=A):
 def test_fixtures_all_nine_integrated(client):
     load_all(client)
     a = adv(client)
-    assert a["available"] and not a["sample"] and a["modulesUsed"] == list(ORDER) and a["modulesMissing"] == []
+    assert a["available"] and not a["sample"] and a["modulesUsed"] == LOADED and [x["module"] for x in a["modulesMissing"]] == [m for m in ORDER if m not in LOADED]
     ids = {f["id"] for f in a["findings"]}
     # break-even ROAS by hand: 1 / contribution margin of unit economics
     ue = raw("unit_economics")
@@ -103,7 +107,7 @@ def test_roas_below_break_even_is_a_high_conflict_and_missing_data_is_not_zero()
     near(next(m for m in a["metrics"] if m["id"] == "breakeven_roas")["value"], 1 / 0.4, 1e-3)
     only = advisor.analyze({"campaign": ds([{"channel": "Ads", "spend": 1000.0, "revenue": 1500.0}])})
     assert not any(m["id"] == "breakeven_roas" for m in only["metrics"]) and not any(x["id"].startswith("roas_") for x in only["findings"])    # no margin: no check, no guess
-    assert len(only["modulesMissing"]) == 8
+    assert len(only["modulesMissing"]) == len(ORDER) - 1
 
 
 def test_revenue_mismatch_and_growth_vs_health_and_price_vs_voc():

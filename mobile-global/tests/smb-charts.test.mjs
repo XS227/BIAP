@@ -149,7 +149,8 @@ test('journey funnel: stage counts, step conversion, drop-off and overall conver
 test('cohort retention matrix: exact percentages, unobserved cells stay null', () => {
   const res = { module: 'behavior', available: true, cohorts: [{ cohort: '2026-01', size: 100, retentionPct: { 0: 100, 1: 62.5, 2: 48 } }, { cohort: '2026-02', size: 80, retentionPct: { 0: 100, 1: 60 } }] };
   const h = mid(mc('behavior', res, [], undefined), 'beh-heat'); assert.deepEqual(h.values, [[100, 62.5, 48], [100, 60, null]]); assert.deepEqual(h.colLabels, ['+0', '+1', '+2']);
-  assert.match(C.chartSummary(h), /\+2 no data/); close(mid(mc('behavior', res, [], undefined), 'behavior-key').cards.find((x) => /\+1/.test(x.label)).value, 61.25, 1e-9);
+  assert.match(C.chartSummary(h), /\+2 no data/); close(mid(mc('behavior', res, [], undefined), 'behavior-key').cards.find((x) => /unweighted/.test(x.label)).value, 61.25, 1e-9);
+  close(mid(mc('behavior', res, [], undefined), 'behavior-key').cards.find((x) => /weighted by cohort size/.test(x.label)).value, (100 * 62.5 + 80 * 60) / 180, 1e-9);   // 0.3.36: weighted AND unweighted
 });
 
 test('satisfaction: weighted by responses, sample size shown, small sample warned, trend only with periods', () => {

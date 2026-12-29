@@ -1,3 +1,3 @@
-period,currency,current_assets,current_liabilities,retained_earnings,operating_income,total_assets,total_liabilities,total_equity,revenue,gross_profit,net_income,interest_expense,cash,inventory,debt_service
-2025,NOK,950000,620000,410000,260000,2100000,1250000,850000,3400000,1500000,190000,38000,260000,180000,140000
-2024,NOK,880000,600000,330000,210000,1980000,1210000,770000,3050000,1350000,150000,41000,220000,170000,140000
+period,currency,current_assets,current_liabilities,retained_earnings,operating_income,total_assets,total_liabilities,total_equity,revenue,gross_profit,net_income,interest_expense,cash,inventory,debt_service,depreciation_amortization,total_debt,market_value_equity
+2025,NOK,950000,620000,410000,260000,2100000,1250000,850000,3400000,1500000,190000,38000,260000,180000,140000,120000,700000,
+2024,NOK,880000,600000,330000,210000,1980000,1210000,770000,3050000,1350000,150000,41000,220000,170000,140000,115000,720000,

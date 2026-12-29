@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-KINDS = ("compute", "import", "advisor", "export", "demo")
+KINDS = ("compute", "import", "advisor", "export", "demo", "listed")
 MAX_ENTRIES = 50
 DEDUPE_SECONDS = 300
 

@@ -204,6 +204,39 @@ class CustomerStore:
         finally:
             lock.close()
 
+    def merge_profile(self, user_id: str, updates: dict, *, remove: tuple = ()) -> dict:
+        """Merges ``updates`` into the stored profile under the company lock (keys not mentioned are kept; ``remove`` drops keys). Returns the new profile."""
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            prof = {**(data.get("profile") or {}), **{k: v for k, v in updates.items() if v is not None}}
+            for k in remove:
+                prof.pop(k, None)
+            data["profile"] = prof
+            self._write(user_id, data)
+            return dict(prof)
+        finally:
+            lock.close()
+
+    # -- public section (listed companies). ONLY official/market/calculated public data lives here, under its own key, never inside ``datasets``.
+    def get_public(self, user_id: str) -> dict:
+        return dict(self.load(user_id).get("public") or {})
+
+    def put_public(self, user_id: str, public: dict, *, profile_updates: Optional[dict] = None) -> dict:
+        """Replaces the company's public section (and, in the same locked write, merges ``profile_updates`` into the profile, e.g. refresh bookkeeping)."""
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            data["public"] = dict(public)
+            if profile_updates:
+                data["profile"] = {**(data.get("profile") or {}), **profile_updates}
+            self._write(user_id, data)
+            return dict(public)
+        finally:
+            lock.close()
+
     def change_currency(self, user_id: str, profile: dict, *, action: str, rate: Optional[float] = None) -> dict:
         """Saves ``profile`` (carrying the new currency) and, in the same locked write, relabels or converts every saved dataset of THIS customer.
 

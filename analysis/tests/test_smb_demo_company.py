@@ -21,7 +21,7 @@ def load(client, headers=A):
 
 def test_twelve_months_for_every_module_and_all_rows_pass_the_importer():
     rows = D.validated_rows()
-    assert set(rows) == set(ORDER) and len(ORDER) == 9
+    assert set(rows) == set(ORDER) and len(ORDER) == 10
     assert [r["period"] for r in rows["kpi"]] == D.MONTHS and len(D.MONTHS) == 12
     assert [r["period"] for r in rows["unit_economics"]] == D.MONTHS
     assert {r["period"] for r in rows["campaign"]} == set(D.MONTHS) and len(rows["campaign"]) == 48

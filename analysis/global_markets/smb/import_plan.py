@@ -33,6 +33,8 @@ _NAMES: dict[str, tuple] = {
     "governance": ("governance", "styring", "kpi register", "kpi register", "kpi styring", "målstyring", "malstyring", "objectives", "mål", "okr"),
     "journey": ("customer journey", "journey", "kundereise", "kundereisen", "funnel", "salgstrakt"),
     "voc": ("voice of customer", "voc", "kundetilbakemeldinger", "tilbakemeldinger", "kundefeedback", "feedback", "customer feedback", "nps", "kundeundersøkelse"),
+    "cashflow": ("cash flow", "cashflow", "cash flows", "kontantstrøm", "kontantstrom", "kontantstrømoppstilling", "likviditet", "likviditetsbudsjett", "likviditetsoversikt",
+                 "kassaflöde", "kassaflode", "likviditetsanalys", "pengestrøm", "pengestrom", "liquidity", "cash position", "liquidity budget", "kassebeholdning"),
     "behavior": ("customer behaviour", "customer behavior", "behaviour", "behavior", "kundeatferd", "kundeadferd", "kundeadferd", "kohort", "kohorter",
                  "cohort", "cohorts", "retention", "kunder", "customers", "kundeadferd"),
 }

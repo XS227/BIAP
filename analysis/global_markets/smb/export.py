@@ -16,7 +16,7 @@ from openpyxl.comments import Comment
 from openpyxl.formatting.rule import CellIsRule, FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from . import NOTICE_EN, dashboard as _dash, insights as _ins, modules
+from . import NOTICE_EN, dashboard as _dash, financial_intel as _fin, insights as _ins, modules
 from .fields import MODULES, ORDER
 
 _HEAD = Font(bold=True, color="FFFFFF")
@@ -212,8 +212,54 @@ def _res_governance(ws, result: dict, rows: list) -> None:
     _chart("bar", "KPIs by status", ws, top, len(counts), [2], _below(ws))
 
 
+def _res_cashflow(ws, result: dict, rows: list) -> None:
+    per = result["periods"]
+    data = [[p["period"], p["opening_cash"], p["cash_inflows"], p["cash_outflows"], p["operating_cf"], p["investing_cf"], p["financing_cf"], p["netChange"], p["closing_cash"],
+             p["closingCashBasis"] or "", p["reconciliation"]["status"].replace("_", " ")] for p in per]
+    top = _table(ws, ["Period", "Opening cash", "Cash inflows", "Cash outflows", "Operating CF", "Investing CF", "Financing CF", "Net cash change", "Closing cash", "Closing cash basis", "Reconciliation"], data,
+                 {i: _money() for i in range(2, 10)})
+    n = len(data)
+    ws.conditional_formatting.add(f"H{top + 1}:H{top + n}", CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))
+    ws.conditional_formatting.add(f"K{top + 1}:K{top + n}", FormulaRule(formula=[f'K{top + 1}="mismatch"'], font=Font(color="C00000", bold=True)))
+    _chart("line", "Closing cash", ws, top, n, [9], _below(ws), y_title="Cash")
+    ws.append([])
+    _put(ws, ["Metrics (basis: calculated = formula on entered figures; estimated = assumes the recent burn continues)"])
+    ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    mrows = [[m["name"]["en"], m["value"], m["unit"], m["basis"], m["formula"], m.get("period") or "", m.get("reason") or ""] for m in result["metrics"]]
+    _table(ws, ["Metric", "Value", "Unit", "Basis", "Formula", "Period", "Why not available"], mrows, {2: "#,##0.##"})
+    ws.append([])
+    wrows = [[w["severity"], w["id"].replace("_", " "), w["text"], w["rule"], w.get("period") or ""] for w in result["warnings"]] or [["none", "", "No liquidity warning from the entered figures.", "", ""]]
+    _table(ws, ["Severity", "Warning", "Text", "Rule", "Period"], wrows)
+    ws.append([])
+    _put(ws, ["Cash flow is only what was entered; it is never derived from accounting profit. Mismatches are reported, never corrected."])
+
+
+def _financial_intel_sheet(wb, fi: dict) -> None:
+    ws = wb.create_sheet("Financial intelligence")
+    _title(ws, "Financial intelligence", "Calculations on the saved figures. Basis: calculated = formula on the figures shown; estimated = proxy or assumption; provider = passed through from public listed-company data.")
+    if not fi.get("available"):
+        _put(ws, [fi.get("message") or "Not enough figures for financial intelligence."])
+        return
+    _put(ws, [f"Period {fi.get('period')} ({fi.get('currency') or 'currency not set'}); input: {fi.get('inputSource')}; origin: {fi.get('origin')}. {fi['classification']['evidence']}."])
+    mrows = []
+    for k, m in fi["models"].items():
+        mrows.append([m["name"], "yes" if m.get("applicable") else "no", m.get("value"), m.get("zone") or "", m.get("formula") or "", m.get("reason") or m.get("applicabilityRule") or "", m.get("reference") or ""])
+    _table(ws, ["Model", "Applied", "Value", "Zone", "Formula", "Why not applied / unavailable / rule", "Reference"], mrows, {3: "0.00"})
+    ws.append([])
+    rrows = []
+    for grp, items in fi["metrics"].items():
+        for m in items:
+            rrows.append([grp, m["name"], m["value"], m["unit"], m["basis"], m["formula"], ", ".join(f"{k}={v}" for k, v in m["inputs"].items()), m["period"], (m.get("previous") or {}).get("value"), m.get("reason") or ""])
+    _table(ws, ["Group", "Metric", "Value", "Unit", "Basis", "Formula", "Inputs", "Period", "Previous year", "Why not available"], rrows, {3: "0.####", 9: "0.####"})
+    if fi.get("listed"):
+        ws.append([])
+        lrows = [[m["name"], m["value"], m["basis"], m["origin"], m.get("period") or "", m.get("reason") or ""] for m in fi["listed"]["metrics"]]
+        _table(ws, ["Listed-company metric", "Value", "Basis", "Origin", "Period", "Why not available"], lrows, {2: "0.####"})
+    _widths(ws)
+
+
 _RESULTS = {"kpi": _res_kpi, "risk": _res_risk, "campaign": _res_campaign, "journey": _res_journey, "behavior": _res_behavior, "voc": _res_voc,
-            "pricing": _res_pricing, "unit_economics": _res_unit_economics, "governance": _res_governance}
+            "pricing": _res_pricing, "unit_economics": _res_unit_economics, "governance": _res_governance, "cashflow": _res_cashflow}
 
 
 def _unavailable(result: dict) -> str:
@@ -493,6 +539,13 @@ def _action_plan_sheet(wb, adv: dict, base: int) -> None:
     ws.freeze_panes = f"A{top + 1}"
     for col, w in zip("ABCDEFGH", (24, 9, 56, 44, 80, 20, 14, 12)):
         ws.column_dimensions[col].width = w
+    plan = adv.get("actionPlanRows") or []
+    if plan:
+        ws.append([])
+        _put(ws, ["Prioritised actions (Business Advisor v2): immediate, next 30 days, next 90 days, long-term"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+        hn = {"immediate": "Immediate", "next30": "Next 30 days", "next90": "Next 90 days", "longTerm": "Strategic (long-term)"}
+        _table(ws, ["Horizon", "Action", "Rationale", "KPI", "Expected direction", "Limitations", "Evidence"],
+               [[hn.get(r.get("horizon"), r.get("horizon")), r.get("action"), r.get("rationale"), r.get("kpi"), r.get("expectedDirection"), r.get("limitations"), r.get("evidence")] for r in plan])
     sc = [r for r in adv.get("scenarios", [])]
     if sc:
         ws.append([])
@@ -507,7 +560,7 @@ def _meta_line(i: Optional[dict], d: dict) -> str:
     return f"Source: {src}. Period: {per['label'] if per else 'not applicable'}. Currency: {cur or 'not set'}." + (" SAMPLE DATA: fictional example figures." if src == "demo" else "")
 
 
-def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Optional[dict] = None) -> bytes:
+def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Optional[dict] = None, public: Optional[dict] = None) -> bytes:
     """``datasets``: {module: {rows, source, savedAt, confirmed}}. Only confirmed datasets are included; sample (demo) data is left out when real data exists.
 
     Sheet order: Executive Dashboard, Management summary, Period comparison, advisor sheets (when given), Summary, then Data and Results per module.
@@ -515,7 +568,8 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
     _CUR.set((profile or {}).get("currency"))
     used, sample = _ins.select(datasets)
     inc = [m for m in included_modules(datasets) if m in used]
-    ins = {m: _ins.insight(m, used[m], profile) for m in inc}
+    ins = {m: _ins.insight(m, used[m], profile) for m in inc if m in _ins._BUILD}
+    _stub = {"available": True, "period": None, "currency": (profile or {}).get("currency")}     # a module the insight builder does not know yet still gets its data/results sheets
     dash = _dash.build({m: used[m] for m in inc}, profile)
     wb = Workbook()
     ws0 = wb.active
@@ -529,7 +583,7 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
     _header(summary, 1, 7)
     for m in inc:
         d = used[m]
-        i = ins[m]
+        i = ins.get(m, _stub)
         _put(summary, [MODULES[m].en, len(d["rows"]), d.get("source"), str(d.get("savedAt") or "")[:19].replace("T", " "), NOTICE_EN, (i.get("period") or {}).get("label", ""), i.get("currency") or ""])
     summary.append([])
     _put(summary, ["Generated from the figures you saved in My Company. " + NOTICE_EN])
@@ -537,14 +591,18 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
         _put(summary, [_SAMPLE_TEXT + " Modules with source 'demo' contain fictional example figures."])
     summary.freeze_panes = "A2"
     _widths(summary)
+    fi = _fin.compute({m: used[m] for m in inc}, profile, public)                      # sheet only when figures exist; listed extras come from `public` (read only)
+    if fi.get("available") and (fi.get("models") or fi.get("cashFlow")):
+        _financial_intel_sheet(wb, fi)
     for m in inc:
         d, cols = used[m], [c.name for c in MODULES[m].columns]
+        im = ins.get(m, _stub)
         is_sample = d.get("source") == "demo"
         ws = wb.create_sheet(f"{m} data"[:31])
         _put(ws, cols)
         _header(ws, 1, len(cols))
         for c, cell in zip(MODULES[m].columns, ws[1]):
-            cell.comment = Comment(f"{c.en} ({'required' if c.required else 'optional'}; {c.kind}" + (f"; amounts in {ins[m]['currency']}" if c.kind == "number" and ins[m].get("currency") else "") + ")", "BIAP")
+            cell.comment = Comment(f"{c.en} ({'required' if c.required else 'optional'}; {c.kind}" + (f"; amounts in {im['currency']}" if c.kind == "number" and im.get("currency") else "") + ")", "BIAP")
         for r in d["rows"]:
             _put(ws, [r.get(c) for c in cols])
         for ci, c in enumerate(MODULES[m].columns, start=1):
@@ -554,7 +612,7 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
         _widths(ws)
         ws.freeze_panes = "A2"
         mc = len(cols) + 2                                                       # record of source, period and currency, beside the table
-        ws.cell(row=1, column=mc, value="Record of this data: " + _meta_line(ins[m], d) + f" Saved: {str(d.get('savedAt') or '')[:19].replace('T', ' ')}.").font = Font(bold=True)
+        ws.cell(row=1, column=mc, value="Record of this data: " + _meta_line(im, d) + f" Saved: {str(d.get('savedAt') or '')[:19].replace('T', ' ')}.").font = Font(bold=True)
         ws.column_dimensions[ws.cell(row=1, column=mc).column_letter].width = 90
         if is_sample:
             ws.sheet_properties.tabColor = "ED7D31"
@@ -568,7 +626,7 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
         else:
             _RESULTS[m](rs, result, d["rows"])
             if rs["A2"].value is None:
-                rs["A2"] = _meta_line(ins[m], d) + (f" Amounts in {ins[m]['currency']}." if ins[m].get("currency") else "")
+                rs["A2"] = _meta_line(im, d) + (f" Amounts in {im['currency']}." if im.get("currency") else "")
                 rs["A2"].font = Font(italic=True)
         if is_sample:
             rs.sheet_properties.tabColor = "ED7D31"

@@ -1,10 +1,16 @@
 /** Pure chart descriptions built from the user's SAVED rows and the server's calculation result. No numbers are invented here:
  *  every value is read from `rows` (what the user saved) or `result` (what the server calculated from them). */
-export type Unit = 'money' | 'pct' | 'num' | 'x';
-export type Series = { name: string; color: string; values: (number | null)[] };
+import { changeLabel, cohortStats, contextualDirections, dedupCharts, isRate } from './smb-semantics.ts';
+export type Unit = 'money' | 'pct' | 'num' | 'x' | 'pp';
+export type Series = { name: string; color: string; values: (number | null)[]; /** drawn dashed / hatched: the values are estimates (forecast, assumption), not calculated from saved data */ estimated?: boolean; /** only used by splitMixedUnits: a series with its own unit */ unit?: Unit };
+export type RiskCell = { severity: 'high' | 'medium' | 'low' | 'none' | 'na'; text: string };
+export type RiskHeatSpec = { kind: 'riskheat'; id: string; title: string; rowLabels: string[]; colLabels: string[]; cells: RiskCell[][]; note?: string };
+export type TableSpec = { kind: 'table'; id: string; title: string; columns: string[]; rows: string[][]; note?: string };
 export type ChartSpec =
-  | { kind: 'bars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; note?: string }
-  | { kind: 'line'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; note?: string }
+  | RiskHeatSpec
+  | TableSpec
+  | { kind: 'bars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; axis?: { min: number; max: number }; note?: string }
+  | { kind: 'line'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; series: Series[]; refLine?: { value: number; label: string }; axis?: { min: number; max: number }; note?: string }
   | { kind: 'hbars'; id: string; title: string; unit: Unit; currency?: string; labels: string[]; values: (number | null)[]; colors?: string[]; ref?: { value: number; label: string }; note?: string }
   | { kind: 'gauge'; id: string; title: string; value: number; min: number; max: number; zones: { from: number; to: number; color: string; label: string }[]; caption: string }
   | { kind: 'heat'; id: string; title: string; rowLabels: string[]; colLabels: string[]; values: (number | null)[][]; note?: string }
@@ -32,6 +38,7 @@ export function groupDigits(n: number, decimals = 0): string {
 export function formatValue(v: number | null | undefined, unit: Unit, currency?: string, short = false): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
   if (unit === 'pct') return `${groupDigits(v, 1)} %`;
+  if (unit === 'pp') return `${v > 0 ? '+' : ''}${groupDigits(v, 1)} pp`;
   if (unit === 'x') return `${groupDigits(v, 2)}×`;
   if (unit === 'money') return `${short ? compact(v) : groupDigits(v)}${currency ? `\u00a0${currency}` : ''}`;
   return short ? compact(v) : groupDigits(v, Math.abs(v) < 100 && !Number.isInteger(v) ? 2 : 0);
@@ -104,11 +111,11 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: Char
       .map(([k, n, c]) => ({ name: n, color: PALETTE[c], values: get(k) })).filter((s) => ok(s.values));
     if (bs.length) out.push({ kind: 'bars', id: 'risk-bs', title: 'Assets, liabilities and equity', unit: 'money', currency: cur, labels: rs.map((r) => String(r.period)), series: bs });
     const ratioIds = (ids: string[]) => ids.map((id) => ({ id, series: ys.map((y) => { const r = (y.ratios || []).find((x: Row) => x.id === id); return r?.available ? num(r.value) : null; }), meta: (latest?.ratios || []).find((x: Row) => x.id === id) })).filter((x) => ok(x.series));
-    const group = (id: string, title: string, ids: string[], unit: Unit, scale: number) => {
+    const group = (id: string, title: string, ids: string[], unit: Unit, scale: number, refLine?: { value: number; label: string }) => {
       const rr = ratioIds(ids); if (!rr.length) return;
-      out.push({ kind: 'line', id, title, unit, labels, series: rr.map((x, i) => ({ name: x.meta?.name?.en || x.id, color: PALETTE[i % PALETTE.length], values: x.series.map((v) => (v === null ? null : v * scale)) })) });
+      out.push({ kind: 'line', id, title, unit, labels, series: rr.map((x, i) => ({ name: x.meta?.name?.en || x.id, color: PALETTE[i % PALETTE.length], values: x.series.map((v) => (v === null ? null : v * scale)) })), refLine });
     };
-    group('risk-liq', 'Liquidity ratios', ['current_ratio', 'quick_ratio', 'cash_ratio'], 'x', 1);
+    group('risk-liq', 'Liquidity ratios', ['current_ratio', 'quick_ratio', 'cash_ratio'], 'x', 1, { value: 1, label: 'Ratio 1.0×: short-term assets cover short-term liabilities' });
     group('risk-margins', 'Profit margins', ['gross_margin', 'operating_margin', 'net_margin'], 'pct', 100);
     group('risk-lev', 'Leverage', ['equity_ratio', 'liabilities_to_assets'], 'pct', 100);
     group('risk-cover', 'Coverage', ['interest_coverage', 'ebit_to_debt_service'], 'x', 1);
@@ -155,8 +162,14 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: Char
     const cs: Row[] = result.cohorts || [];
     const offs = [...new Set(cs.flatMap((c) => Object.keys(c.retentionPct || {}).map(Number)))].sort((a, b) => a - b);
     out.push({ kind: 'heat', id: 'beh-heat', title: 'Cohort retention', rowLabels: cs.map((c) => `${c.cohort} (${c.size})`), colLabels: offs.map((o) => `+${o}`), values: cs.map((c) => offs.map((o) => num((c.retentionPct || {})[String(o)]))), note: 'Share of each cohort still active. Empty = not observed yet.' });
-    const avg = offs.map((o) => { const v = cs.map((c) => num((c.retentionPct || {})[String(o)])).filter((x) => x !== null) as number[]; return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
-    out.push({ kind: 'line', id: 'beh-curve', title: 'Average retention curve', unit: 'pct', labels: offs.map((o) => `+${o}`), series: [{ name: 'Average retention', color: PALETTE[0], values: avg }] });
+    const st = cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} })));
+    const labels = st.rows.map((r) => `+${r.offset}`);
+    out.push({ kind: 'line', id: 'beh-curve', title: 'Retention by period: weighted and unweighted average', unit: 'pct', labels, axis: { min: 0, max: 100 },
+      series: [{ name: 'Weighted average (by cohort size)', color: PALETTE[0], values: st.rows.map((r) => r.weighted) }, { name: 'Unweighted average (mean of cohorts)', color: PALETTE[1], values: st.rows.map((r) => r.unweighted) }],
+      note: 'Fixed 0–100 % axis. Only cohorts that have reached a period count for it; a period that is not yet observed is never treated as zero.' });
+    if (st.rows.length) out.push({ kind: 'table', id: 'beh-stats', title: `Retention statistics (${st.totalCohorts} cohorts)`, columns: ['Period', 'Eligible cohorts', 'Weighted', 'Unweighted', 'Change (pp)', 'Churn'],
+      rows: st.rows.map((r) => [`+${r.offset}`, `${r.eligible} of ${st.totalCohorts}`, formatValue(r.weighted, 'pct'), formatValue(r.unweighted, 'pct'), r.ppChange === null ? '—' : `${formatValue(r.ppChange, 'pp')}${r.comparable ? '' : ' *'}`, formatValue(r.churn, 'pct')]),
+      note: 'Change = weighted retention versus the previous period, in percentage points (pp). * = a different number of cohorts is eligible, so the change is not like-for-like.' });
   }
   if (moduleId === 'voc') {
     const th: Row[] = [...(result.themes || [])].sort((a, b) => (num(a.scorePct) ?? 0) - (num(b.scorePct) ?? 0));
@@ -183,8 +196,8 @@ export function forecastChart(fc: Record<string, any> | null | undefined, curren
   const labels = [...hist.map((h) => h.period), ...pts.map((p) => p.period)];
   const pad = (xs: number[], front: boolean): (number | null)[] => front ? [...xs, ...pts.map(() => null)] : [...hist.map(() => null), ...xs];
   return { kind: 'line', id: 'advisor-forecast', title: 'Monthly revenue: history and straight-line forecast', unit: 'money', currency, labels, note: 'Estimate. The range is the typical deviation of past months around the line, not a confidence level.',
-    series: [{ name: 'Revenue (calculated)', color: PALETTE[0], values: pad(hist.map((h) => h.revenue), true) }, { name: 'Forecast (estimate)', color: PALETTE[1], values: pad(pts.map((p) => p.value), false) },
-      { name: 'Low', color: PALETTE[5], values: pad(pts.map((p) => p.low), false) }, { name: 'High', color: PALETTE[5], values: pad(pts.map((p) => p.high), false) }] };
+    series: [{ name: 'Revenue (calculated)', color: PALETTE[0], values: pad(hist.map((h) => h.revenue), true) }, { name: 'Forecast (estimate)', color: PALETTE[1], values: pad(pts.map((p) => p.value), false), estimated: true },
+      { name: 'Low', color: PALETTE[5], values: pad(pts.map((p) => p.low), false), estimated: true }, { name: 'High', color: PALETTE[5], values: pad(pts.map((p) => p.high), false), estimated: true }] };
 }
 
 
@@ -209,8 +222,10 @@ export type Insight = {
   module: string; available: boolean; reason?: string; sample: boolean; currency: string | null; period: { from?: string | null; to?: string | null; label?: string | null } | null; source: string;
   executiveSummary: string; keyFindings: { text: string; basis: 'calculated' | 'estimated' }[]; positive: { text: string; evidence?: InsightEvidence[] }[];
   risks: { text: string; severity: 'high' | 'medium' | 'low'; evidence?: InsightEvidence[] }[];
-  periodComparison: { available: boolean; reason?: string; rows: InsightRow[] };
+  periodComparison: { available: boolean; reason?: string; rows: InsightRow[]; previousLabel?: string; currentLabel?: string };
   actions: { priority: number; text: string; horizon: 'short' | 'long' }[]; missingInformation: { field: string; neededFor: string }[]; improve: { field: string; unlocks: string }[]; limits: string[];
+  /** Insights v2 (0.3.36), all optional and parsed defensively by smb-insights-model.ts */
+  positiveIndicators?: unknown; riskIndicators?: unknown; earlyWarnings?: unknown; possibleExplanations?: unknown; recommendedActions?: unknown; dataQuality?: unknown; limitations?: unknown; confirmed?: unknown; possible?: unknown;
 };
 export type ScenarioChanges = { priceChangePct?: number; volumeChangePct?: number; costChangePct?: number; adBudgetChangePct?: number; marginChangePct?: number; cashChange?: number; debtChange?: number };
 export type ScenarioResult = {
@@ -248,11 +263,16 @@ export function insightCharts(ins: Insight | null | undefined): ChartSpec[] {
   const out: ChartSpec[] = [];
   const pc = ins?.periodComparison; if (!ins || !pc?.available || !pc.rows?.length) return out;
   const cur = ins.currency || undefined;
-  const money = pc.rows.filter((r) => unitOf(r.unit) === 'money' && num(r.previous) !== null && num(r.current) !== null);
+  const rows = contextualDirections(pc.rows);   // cost growth below revenue growth is not red
+  const money = rows.filter((r) => unitOf(r.unit) === 'money' && num(r.previous) !== null && num(r.current) !== null);
   if (money.length >= 1) out.push({ kind: 'bars', id: 'insight-period', title: `Period comparison${ins.period?.label ? ` (${ins.period.label})` : ''}`, unit: 'money', currency: cur, labels: money.map((r) => r.label),
-    series: [{ name: 'Previous', color: PALETTE[5], values: money.map((r) => num(r.previous)) }, { name: 'Current', color: PALETTE[0], values: money.map((r) => num(r.current)) }] });
-  const ch = changeBars('Changes vs previous period (green = better, red = worse)', 'insight-changes', pc.rows.map((r) => ({ label: r.label, previous: num(r.previous), current: num(r.current), changePct: num(r.changePct), direction: r.direction || 'unknown' })));
+    series: [{ name: pc.previousLabel ? String(pc.previousLabel) : 'Previous', color: PALETTE[5], values: money.map((r) => num(r.previous)) }, { name: pc.currentLabel ? String(pc.currentLabel) : 'Current', color: PALETTE[0], values: money.map((r) => num(r.current)) }] });
+  // relative change (%) only for amounts and counts; rates (shares in %) change in percentage points and are drawn separately and labelled "pp"
+  const rel = rows.filter((r) => !isRate(r.unit)), rate = rows.filter((r) => isRate(r.unit) && num(r.previous) !== null && num(r.current) !== null);
+  const ch = changeBars('Relative change vs previous period, % (green = better, red = worse)', 'insight-changes', rel.map((r) => ({ label: r.label, previous: num(r.previous), current: num(r.current), changePct: num(r.changePct), direction: r.direction || 'unknown' })));
   if (ch) out.push(ch);
+  if (rate.length) out.push({ kind: 'hbars', id: 'insight-pp', title: 'Change in rates, percentage points (pp)', unit: 'pp', labels: rate.map((r) => r.label), values: rate.map((r) => changeLabel('pct', num(r.previous), num(r.current)).value), colors: rate.map((r) => directionColor(r.direction)),
+    note: 'Rates are compared as percentage-point (pp) differences, not as relative %. Colour = better or worse for the business.' });
   return out;
 }
 
@@ -336,6 +356,8 @@ export function chartSummary(spec: MgmtChart): string {
   if (spec.kind === 'bars' || spec.kind === 'line') return `${spec.title}. ${spec.series.map((s) => `${s.name}: ${spec.labels.map((l, i) => `${l} ${s.values[i] === null || s.values[i] === undefined ? miss : formatValue(s.values[i], spec.unit, spec.currency)}`).join(', ')}`).join('. ')}.${spec.refLine ? ` Reference ${spec.refLine.label}: ${formatValue(spec.refLine.value, spec.unit, spec.currency)}.` : ''}`;
   if (spec.kind === 'hbars') return `${spec.title}. ${spec.labels.map((l, i) => `${l}: ${spec.values[i] === null ? miss : formatValue(spec.values[i], spec.unit, spec.currency)}`).join('; ')}.${spec.ref ? ` Reference ${spec.ref.label}.` : ''}`;
   if (spec.kind === 'gauge') return `${spec.title}. ${spec.caption}`;
+  if (spec.kind === 'riskheat') return `${spec.title}. ${spec.rowLabels.map((r, i) => `${r}: ${spec.colLabels.map((c, k) => `${c} ${spec.cells[i][k].text}`).join(', ')}`).join('. ')}.`;
+  if (spec.kind === 'table') return `${spec.title}. ${spec.rows.map((r) => r.join(', ')).join('. ')}.`;
   if (spec.kind === 'heat') return `${spec.title}. ${spec.rowLabels.map((r, i) => `${r}: ${spec.colLabels.map((c, k) => `${c} ${spec.values[i][k] === null ? miss : formatValue(spec.values[i][k], 'pct')}`).join(', ')}`).join('. ')}.`;
   return `${spec.title}. ${spec.labels.map((l, i) => `${l}: ${spec.missing?.[i] ? miss : formatValue(spec.values[i], 'num')}, ${spec.notes[i]}`).join('; ')}.`;
 }
@@ -418,7 +440,7 @@ export function keyFigures(moduleId: string, result: Row, rows: Row[], currency?
     const cs: Row[] = result.cohorts || [];
     const at = (o: string) => { const v = cs.map((c) => num((c.retentionPct || {})[o])).filter((x): x is number => x !== null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
     cards.push(card({ label: 'Cohorts', value: cs.length, unit: 'num' }), card({ label: 'Customers in cohorts', value: sumNonNull(cs.map((c) => num(c.size))), unit: 'num' }));
-    if (at('1') !== null) cards.push(card({ label: 'Average retention at +1 period', value: at('1'), unit: 'pct' }));
+    if (at('1') !== null) { const w1 = cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} }))).rows.find((r) => r.offset === 1); cards.push(card({ label: 'Retention at +1 period (weighted by cohort size)', value: w1?.weighted ?? null, unit: 'pct' }), card({ label: 'Retention at +1 period (unweighted mean)', value: at('1'), unit: 'pct' })); }
   }
   const kept = cards.filter((c) => c.value !== null || c.text);
   return kept.length ? { kind: 'cards', id: `${moduleId}-key`, title: 'Key figures', cards: kept, note } : null;
@@ -509,7 +531,7 @@ export function managementCharts(moduleId: string, result: Row, rows: Row[], ctx
   if (moduleId === 'unit_economics') extra.push(...cacLtvCharts(result, rows, cur));
   if (moduleId === 'voc') { const t = satisfactionTrend(rows); if (t) extra.push(t); }
   const all: MgmtChart[] = [...base, ...extra].flatMap((c) => adaptSparse(c));
-  const seen = new Set<string>(); const uniq = all.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)));
+  const uniq = dedupCharts(all);
   const key = keyFigures(moduleId, result, rows, cur);
   return key ? [key, ...uniq] : uniq;
 }

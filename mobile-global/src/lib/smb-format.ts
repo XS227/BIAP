@@ -225,6 +225,13 @@ export const FIELD_HELP: Record<string, string> = {
   period_offset: '0 = the month the group started, 1 = one month later, and so on.',
   active_users: 'How many of the group were still active in that month. Example: 62.',
   scale_max: 'The top of your rating scale (5 if scores run 1 to 5). If empty, 5 is assumed.',
+  opening_cash: 'Cash and bank balances at the start of the period. Example: 250 000.',
+  closing_cash: 'Cash and bank balances at the end of the period. Example: 310 000. If opening, flows and closing do not add up, the app reports the difference and does not correct it.',
+  cash_inflows: 'All money received in the period (customer payments, loans received, other). Example: 480 000.',
+  cash_outflows: 'All money paid out in the period (suppliers, wages, tax, loan instalments). Example: 420 000.',
+  operating_cf: 'Net cash from running the business (not accounting profit). Negative means the business used cash. Example: 55 000.',
+  investing_cf: 'Net cash from buying or selling equipment, property or investments. Usually negative. Example: -20 000.',
+  financing_cf: 'Net cash from loans, repayments, owner contributions and dividends. Example: 15 000.',
   direction: 'higher_better (default) or lower_better, for example no-show rate.',
 };
 /** Groups of the Financial health form (balance sheet short term, balance sheet totals, income). Other modules show one group. */
@@ -270,7 +277,7 @@ export function periodLabel(v: string | null | undefined): string {
 }
 /** Which parts a module's period field takes: financial health is a fiscal year; KPI accepts both; the others are months. */
 export function periodGranularity(moduleId: string): 'year' | 'month' | 'both' {
-  return moduleId === 'risk' ? 'year' : moduleId === 'kpi' ? 'both' : 'month';
+  return moduleId === 'risk' ? 'year' : moduleId === 'kpi' || moduleId === 'cashflow' ? 'both' : 'month';
 }
 /** Stepping the year in the picker keeps the month; the result is always a valid period string. */
 export function stepPeriodYear(v: string, delta: number, fallbackYear: number): string {
@@ -292,7 +299,7 @@ export function toggleSign(v: string): string { return v.startsWith('-') ? v.sli
 export function keyboardFor(kind: string): 'decimal-pad' | 'number-pad' | 'default' { return kind === 'int' ? 'number-pad' : kind === 'number' ? 'decimal-pad' : 'default'; }
 
 const TITLE_FIELDS: Record<string, string[]> = {
-  pricing: ['product'], campaign: ['channel'], governance: ['kpi_name'], journey: ['stage'], voc: ['theme'], behavior: ['cohort'], unit_economics: [], kpi: [], risk: [],
+  pricing: ['product'], campaign: ['channel'], governance: ['kpi_name'], journey: ['stage'], voc: ['theme'], behavior: ['cohort'], unit_economics: [], kpi: [], risk: [], cashflow: [],
 };
 /** A meaningful row title from the row's own values (product, campaign/channel, KPI name, stage, theme, cohort, period); "New row" when nothing identifies it. Never "Row 1". */
 export function rowTitle(moduleId: string, row: Record<string, string | number | null | undefined>): string {

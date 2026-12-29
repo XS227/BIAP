@@ -3,7 +3,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbScreen, SmbText, useSmbLang } from '@/components/smb-ui';
 import { smbDashboard, smbInsight, type DashModule } from '@/lib/smb-api-dash';
-import { cardStatus, moduleCard } from '@/lib/smb-dash-format';
+import { cardStatus, moduleCardsFrom } from '@/lib/smb-dash-format';
+import { smbSpec } from '@/lib/smb-api';
 import { useCompanyVersion } from '@/lib/smb-company';
 import { SmbCompanyBar } from '@/components/smb-company-bar';
 
@@ -11,7 +12,8 @@ import { SmbCompanyBar } from '@/components/smb-company-bar';
 export default function SmbModuleScreen() {
   const lang = useSmbLang();
   const { module } = useLocalSearchParams<{ module?: string }>();
-  const card = moduleCard(String(module || ''));
+  const [specMods, setSpecMods] = useState<any[]>([]);
+  const card = moduleCardsFrom(null, specMods).find((x) => x.id === String(module || ''));
   const [m, setM] = useState<DashModule | undefined>();
   const [sample, setSample] = useState(false);
   const [ins, setIns] = useState<Record<string, any> | null>(null);
@@ -21,6 +23,7 @@ export default function SmbModuleScreen() {
   const version = useCompanyVersion();
   const load = useCallback(async () => {
     if (!card) return;
+    smbSpec(lang).then((r) => setSpecMods(r.modules)).catch(() => undefined);
     setBusy(true); setMsg(''); setM(undefined); setIns(null); setShowIns(false);
     try { const d = await smbDashboard(lang); setM(d.modules.find((x) => x.id === card.id)); setSample(Boolean(d.sample)); } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load.'); } finally { setBusy(false); }
   }, [lang, card?.id, version]);

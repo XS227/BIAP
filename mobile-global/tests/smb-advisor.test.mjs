@@ -116,8 +116,66 @@ test('management PDF: escapes advisor text and states the real data case without
 
 test('advisor screen shows medium plan, scenarios, evidence, reliability and basis badges, and avoids horizontal overflow patterns', () => {
   const src = readFileSync('src/app/smb-advisor.tsx', 'utf8');
-  for (const needle of ['Scenarios (simulation)', 'vm.plans', 'Evidence', 'Reliability', 'BASIS_COLOR', 'Relationships between areas', 'Cannot assess', 'Risk alerts']) assert.ok(src.includes(needle), needle);
+  for (const needle of ['Scenarios (simulation)', 'horizons.map', 'Evidence', 'Reliability', 'BASIS_COLOR', 'Relationships between areas', 'Cannot assess', 'Risk alerts']) assert.ok(src.includes(needle), needle);
   assert.doesNotMatch(src, /width:\s*\d{3,}|horizontal/);                            // no fixed wide widths and no sideways scroll; cards go through SmbGrid (1 column on phones, 2 when unfolded)
   const ui = readFileSync('src/components/smb-ui.tsx', 'utf8');
   assert.match(ui, /smbColumns/); assert.match(ui, /minWidth: 0/);
+});
+
+// ------------------------------------------------------------------ Advisor v2 (0.3.36)
+const V2 = JSON.parse(readFileSync(new URL('./fixtures/smb-advisor-v2.json', import.meta.url), 'utf8'));
+const V2THIN = JSON.parse(readFileSync(new URL('./fixtures/smb-advisor-v2-thin.json', import.meta.url), 'utf8'));
+
+test('v2: components view has status badges, findings with basis and origin, and evidence lines with origin', () => {
+  const cv = A.componentsView(V2);
+  assert.equal(cv.length, 9);
+  assert.ok(cv.every((c) => ['Assessed', 'Cannot assess'].includes(c.statusLabel)));
+  const f = cv.find((c) => c.id === 'cash_flow_liquidity').findings[0];
+  assert.ok(f.originLabel && f.basis && f.evidence.length && /Internal data/.test(f.evidence[0]));
+  const thin = A.componentsView(V2THIN).filter((c) => c.status === 'cannot_assess');
+  assert.ok(thin.length >= 5 && thin.every((c) => c.reason && c.findings.length === 0));
+});
+
+test('v2: coordination shows ranked priorities with the reason, conflicts with a status, and the formula', () => {
+  const co = A.coordinationView(V2);
+  assert.ok(co.priorities.length > 0 && co.priorities[0].rank === 1 && /^Rank 1: severity/.test(co.priorities[0].why));
+  assert.ok(co.conflicts.some((x) => x.status === 'detected' && x.statusLabel === 'Conflict detected' && x.evidence.length > 0));
+  assert.equal(co.detected, co.conflicts.filter((x) => x.status === 'detected').length);
+  assert.match(co.rankFormula, /severity .* breadth .* evidence quality/);
+  const thin = A.coordinationView(V2THIN);
+  assert.ok(thin.conflicts.every((x) => x.status !== 'detected') && thin.conflicts.some((x) => x.statusLabel === 'Cannot assess' && /Cannot assess/.test(x.statement)));
+});
+
+test('v2: four action horizons with action, rationale, KPI, limitations, direction and evidence', () => {
+  const hs = A.actionHorizons(V2);
+  assert.deepEqual(hs.map((h) => h.horizon), ['immediate', 'next30', 'next90', 'longTerm']);
+  assert.deepEqual(hs.map((h) => h.title), ['Immediate', 'Next 30 days', 'Next 90 days', 'Long term']);
+  for (const h of hs) { assert.ok(h.items.length > 0, h.horizon); for (const x of h.items) { assert.ok(x.action && x.rationale && x.kpi && x.limitations && x.evidence.length > 0 && /^Expected direction: /.test(x.directionLabel)); } }
+});
+
+test('v2: public context is labelled, investment-style wording is absent, external AI is stated as not enabled', () => {
+  const p = A.publicContextView(V2);
+  assert.match(p.label, /not an investment recommendation/);
+  assert.ok(p.rows.some((r) => r.value === '[investment-style wording withheld]'));
+  assert.equal(A.publicContextView(V2THIN), null);
+  assert.match(A.externalAiNote(V2), /not enabled \(requires explicit consent\)/);
+  assert.match(A.externalAiNote({}), /requires explicit consent/);
+  const all = JSON.stringify([A.componentsView(V2), A.coordinationView(V2), A.actionHorizons(V2)]);
+  assert.ok(!/\b(buy|sell|hold|outperform|target price)\b/i.test(all));
+});
+
+test('v2: PDF sections include the four horizons and components, with basis labels and no undefined/NaN', () => {
+  const secs = A.advisorSections(V2, (id) => id);
+  const titles = secs.map((s) => s.title);
+  assert.ok(titles.includes('Action plan: Immediate') && titles.includes('Action plan: Long term') && titles.includes('Analytical components'));
+  assert.ok(!/undefined|NaN|null/.test(JSON.stringify(secs)));
+  assert.equal(A.BASIS_LABEL.official, 'Official');
+  assert.equal(A.BASIS_LABEL.market, 'Market data');
+});
+
+test('v2: screen renders components, coordination, four horizons, public context and the external AI note without overflow patterns', () => {
+  const src = readFileSync(new URL('../src/app/smb-advisor.tsx', import.meta.url), 'utf8');
+  for (const k of ['componentsView', 'coordinationView', 'actionHorizons', 'publicContextView', 'externalAiNote', 'Analytical components', 'Management priorities (ranked)', 'Conflicting signals', 'Prioritised action plan', 'KPI to watch', 'Limitations:']) assert.ok(src.includes(k), k);
+  assert.ok(!/numberOfLines=\{1\}|whiteSpace:\s*'nowrap'|width:\s*\d{3,}/.test(src));
+  assert.ok(!/fetch\(|anthropic|openai/i.test(src));
 });

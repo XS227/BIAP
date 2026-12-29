@@ -21,7 +21,7 @@ from auth import require_user_id
 from global_smb_scope import scoped_user
 from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
-from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, companies, demo, demo_company, enabled, export, importer, modules, shared, templates
+from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, financial_intel, companies, demo, demo_company, enabled, export, importer, modules, shared, templates
 from global_markets.smb.history import get_history, record_history
 from global_markets.smb import dashboard as _dash, insights as _ins, scenario as _scn
 from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
@@ -88,6 +88,8 @@ class ProfileRequest(BaseModel):
     market: Optional[str] = Field(default=None, pattern="^(NO|SE|DK|FI)$")
     industry: Optional[str] = Field(default=None, max_length=60)
     country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
+    companyType: Optional[str] = Field(default=None, pattern="^(smb|private|listed)$")
+    sector: Optional[str] = Field(default=None, max_length=60)
     currencyAction: Optional[str] = Field(default=None, pattern="^(relabel|convert)$")
     rate: Optional[float] = Field(default=None, gt=0, le=1e9)       # only with currencyAction=convert: the rate the user typed
 
@@ -96,7 +98,8 @@ class ProfileRequest(BaseModel):
 def get_profile(user: str = Depends(scoped_user)) -> dict:
     """The company profile (currency, market, name). Currency is asked once here and filled into every module that needs it."""
     _gate()
-    return {"profile": _guard(lambda: _store().get_profile(user)), "currencies": list(CURRENCIES), "markets": list(MARKETS)}
+    return {"profile": companies.profile_view(_guard(lambda: _store().get_profile(user))), "currencies": list(CURRENCIES), "markets": list(MARKETS),
+            "companyTypes": list(companies.COMPANY_TYPES)}
 
 
 @router.put("/profile")
@@ -105,7 +108,7 @@ def put_profile(req: ProfileRequest, user: str = Depends(scoped_user)) -> dict:
     profile = {k: v for k, v in req.model_dump().items() if k not in ("currencyAction", "rate") and v not in (None, "")}
     store = _store()
     data = _guard(lambda: store.load(user))
-    for keep in ("industry", "country"):                   # a profile save that does not mention them must not erase them
+    for keep in ("industry", "country", "companyType", "sector", "listing", "refresh"):   # a profile save that does not mention them must not erase them
         if keep not in profile and (data.get("profile") or {}).get(keep):
             profile[keep] = data["profile"][keep]
     old = (data.get("profile") or {}).get("currency")
@@ -123,7 +126,7 @@ def put_profile(req: ProfileRequest, user: str = Depends(scoped_user)) -> dict:
         return out
     saved = _guard(lambda: store.put_profile(user, profile))
     companies.sync_from_profile(store, user, profile)
-    return {"profile": saved}
+    return {"profile": companies.profile_view(saved)}
 
 
 RESEARCH_ENV = "BIAP_RESEARCH_USER_IDS"
@@ -162,12 +165,16 @@ class CompanyCreate(BaseModel):
     currency: str = Field(pattern="^(" + "|".join(CURRENCIES) + ")$")
     industry: Optional[str] = Field(default=None, max_length=60)
     country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
+    companyType: Optional[str] = Field(default=None, pattern="^(smb|private|listed)$")
+    sector: Optional[str] = Field(default=None, max_length=60)
 
 
 class CompanyUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
     industry: Optional[str] = Field(default=None, max_length=60)
     country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
+    companyType: Optional[str] = Field(default=None, pattern="^(smb|private|listed)$")       # switching the type never deletes saved data
+    sector: Optional[str] = Field(default=None, max_length=60)
 
 
 def _company_call(fn, *, missing_status: int = 404):
@@ -189,14 +196,15 @@ def list_companies(user: str = Depends(require_user_id)) -> dict:
 @router.post("/companies", status_code=201)
 def create_company(req: CompanyCreate, user: str = Depends(require_user_id)) -> dict:
     _gate()
-    return _company_call(lambda: companies.create_company(_store(), user, name=req.name, currency=req.currency, industry=req.industry, country=req.country))
+    return _company_call(lambda: companies.create_company(_store(), user, name=req.name, currency=req.currency, industry=req.industry, country=req.country,
+                                                          company_type=req.companyType, sector=req.sector))
 
 
 @router.put("/companies/{company_id}")
 def update_company(company_id: str, req: CompanyUpdate, user: str = Depends(require_user_id)) -> dict:
     _gate()
     store = _store()
-    entry = _company_call(lambda: companies.update_company(store, user, company_id, **req.model_dump()))
+    entry = _company_call(lambda: companies.update_company(store, user, company_id, **req.model_dump()))       # also writes companyType/sector to the profile
     key = companies.scope_key(user, company_id)           # the company's own profile carries the same name/industry/country
     prof = _guard(lambda: store.get_profile(key))
     changes = {k: v for k, v in (("companyName", req.name), ("industry", req.industry), ("country", req.country)) if v}
@@ -306,7 +314,7 @@ def get_advisor(user: str = Depends(scoped_user)) -> dict:
     """BIAP Business Advisor: one integrated, rule-based reading of the saved modules (no AI service). Read only: nothing is stored."""
     _gate()
     data = _guard(lambda: _store().load(user))
-    out = advisor.analyze(data.get("datasets", {}), data.get("profile"))
+    out = advisor.analyze(data.get("datasets", {}), data.get("profile"), public=data.get("public"))
     if out.get("available"):
         record_history(_store(), user, "advisor", None, "Business Advisor analysis run")
     return out
@@ -318,7 +326,7 @@ def advisor_export_xlsx(user: str = Depends(scoped_user)) -> dict:
     _gate()
     data = _guard(lambda: _store().load(user))
     datasets = data.get("datasets", {})
-    adv = advisor.analyze(datasets, data.get("profile"))
+    adv = advisor.analyze(datasets, data.get("profile"), public=data.get("public"))
     if not adv.get("available"):
         raise HTTPException(status_code=422, detail="nothing to report: save and confirm data for at least one module first")
     keep = {m: datasets[m] for m in export.included_modules(datasets) if (datasets[m].get("source") == "demo") == bool(adv["sample"])}
@@ -458,7 +466,11 @@ def compute(module: str, user: str = Depends(scoped_user)) -> dict:
                 "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
     result = modules.compute(module, data["rows"])
     record_history(_store(), user, "compute", module, f"Calculated {MODULES[module].en}" + (" (sample data)" if data.get("source") == "demo" else ""))
-    return {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "sample": data.get("source") == "demo", "improve": shared.improve(module, data["rows"]), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
+    out = {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "sample": data.get("source") == "demo", "improve": shared.improve(module, data["rows"]), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
+    if module == "risk":
+        full = _guard(lambda: _store().load(user))
+        financial_intel.attach(out, full.get("datasets", {}), full.get("profile"), full.get("public"))
+    return out
 
 
 # ---------------------------------------------------------------------- accounting connections (read only)

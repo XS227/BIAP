@@ -67,9 +67,12 @@ MODULES: dict[str, Module] = {m.id: m for m in (
             _c("interest_expense", "هزینهٔ بهره", "number", False, "Interest expense (positive number).", "هزینهٔ بهره (عدد مثبت).", "38000", "rentekostnader", "räntekostnader", "renteudgifter", "korkokulut"),
             _c("cash", "وجه نقد", "number", False, "Cash and bank balances.", "وجه نقد و موجودی بانک.", "260000", "kontanter", "kassa och bank", "likvider", "rahat ja pankkisaamiset"),
             _c("inventory", "موجودی کالا", "number", False, "Inventory.", "موجودی کالا.", "180000", "varelager", "varulager", "varebeholdninger", "vaihto-omaisuus"),
-            _c("debt_service", "اقساط بدهی سالانه", "number", False, "Yearly principal plus interest payments.", "اقساط سالانهٔ اصل و فرع بدهی.", "140000", "avdrag og renter")),
-           1, (("2025", "NOK", "950000", "620000", "410000", "260000", "2100000", "1250000", "850000", "3400000", "1500000", "190000", "38000", "260000", "180000", "140000"),
-               ("2024", "NOK", "880000", "600000", "330000", "210000", "1980000", "1210000", "770000", "3050000", "1350000", "150000", "41000", "220000", "170000", "140000"))),
+            _c("debt_service", "اقساط بدهی سالانه", "number", False, "Yearly principal plus interest payments.", "اقساط سالانهٔ اصل و فرع بدهی.", "140000", "avdrag og renter"),
+            _c("depreciation_amortization", "استهلاک", "number", False, "Depreciation and amortisation (positive number); gives EBITDA = EBIT + this.", "استهلاک و مستهلک‌سازی (عدد مثبت)؛ EBITDA = EBIT + این مقدار.", "120000", "avskrivninger", "avskrivningar", "afskrivninger", "poistot"),
+            _c("total_debt", "بدهی بهره‌دار", "number", False, "Interest-bearing debt (loans and credit lines); used for debt-to-equity on interest-bearing debt.", "بدهی بهره‌دار (وام و اعتبار).", "700000", "rentebærende gjeld", "räntebärande skulder", "rentebærende gæld", "korollinen vieras pääoma"),
+            _c("market_value_equity", "ارزش بازار سهام", "number", False, "Market value of equity. Only for a company with a market price (listed); leave empty for a private company. Needed for the original Altman Z.", "ارزش بازار حقوق صاحبان سهام؛ فقط برای شرکت بورسی.", "", "markedsverdi egenkapital", "börsvärde", "markedsværdi", "markkina-arvo")),
+           1, (("2025", "NOK", "950000", "620000", "410000", "260000", "2100000", "1250000", "850000", "3400000", "1500000", "190000", "38000", "260000", "180000", "140000", "120000", "700000", ""),
+               ("2024", "NOK", "880000", "600000", "330000", "210000", "1980000", "1210000", "770000", "3050000", "1350000", "150000", "41000", "220000", "170000", "140000", "115000", "720000", ""))),
     Module("pricing", "Pricing", "قیمت‌گذاری",
            "Unit margin per product and price elasticity when enough price variation exists (at least 6 observations and 4 distinct prices).",
            "حاشیهٔ هر واحد برای هر محصول و کشش قیمتی در صورت وجود تنوع کافی قیمت (حداقل ۶ مشاهده و ۴ قیمت متفاوت).",
@@ -129,6 +132,20 @@ MODULES: dict[str, Module] = {m.id: m for m in (
             _c("period_offset", "فاصلهٔ دوره", "int", True, "0 for the first period, 1 for the next, and so on.", "۰ برای دورهٔ اول، ۱ برای بعدی و ...", "0", "offset"),
             _c("active_users", "مشتریان فعال", "int", True, "Customers of the cohort active in that period.", "مشتریان فعال گروه در آن دوره.", "100", "aktive", "aktiva")),
            2, (("2026-01", "0", "100"), ("2026-01", "1", "62"), ("2026-01", "2", "48"), ("2026-02", "0", "90"), ("2026-02", "1", "58"))),
+    Module("cashflow", "Cash flow", "جریان نقدی",
+           "Monthly (or yearly) cash balance and flows: net change, a check that opening plus flows equals closing, runway and liquidity warnings. Cash flow is never derived from accounting profit.",
+           "موجودی و جریان نقد ماهانه (یا سالانه): تغییر خالص، بررسی تطابق، دورهٔ بقا و هشدارهای نقدینگی. جریان نقد هرگز از سود حسابداری استخراج نمی‌شود.",
+           (_c("period", "دوره", "period", True, "Month (YYYY-MM) or year (YYYY).", "ماه (YYYY-MM) یا سال (YYYY).", "2026-01", "month", "måned", "månad", "kuukausi", "periode"),
+            _c("currency", "ارز", "text", False, "Currency code (one currency per file); defaults to the company currency.", "کد ارز؛ پیش‌فرض ارز شرکت.", "NOK", "valuta"),
+            _c("opening_cash", "موجودی ابتدای دوره", "number", False, "Cash and bank balance at the start of the period.", "موجودی نقد و بانک در ابتدای دوره.", "260000", "inngående kontanter", "inngående likviditet", "ingående kassa", "åbningssaldo", "alkusaldo"),
+            _c("cash_inflows", "ورودی نقد", "number", False, "Total cash received in the period.", "کل وجه نقد دریافتی دوره.", "190000", "innbetalinger", "kontantstrøm inn", "inbetalningar", "indbetalinger", "tulorahavirta"),
+            _c("cash_outflows", "خروجی نقد", "number", False, "Total cash paid in the period (positive number).", "کل وجه نقد پرداختی دوره (عدد مثبت).", "175000", "utbetalinger", "kontantstrøm ut", "utbetalningar", "udbetalinger", "menorahavirta"),
+            _c("operating_cf", "جریان نقد عملیاتی", "number", False, "Cash flow from operating activities (negative when cash leaves).", "جریان نقد عملیاتی.", "21000", "kontantstrøm fra drift", "driftskontantstrøm", "operating cash flow", "kassaflöde från den löpande verksamheten"),
+            _c("investing_cf", "جریان نقد سرمایه‌گذاری", "number", False, "Cash flow from investing activities (usually negative).", "جریان نقد سرمایه‌گذاری.", "-4000", "kontantstrøm fra investering", "investeringer", "investeringsaktivitet"),
+            _c("financing_cf", "جریان نقد تأمین مالی", "number", False, "Cash flow from financing activities (loans, repayments, owner payments).", "جریان نقد تأمین مالی.", "-2000", "kontantstrøm fra finansiering", "finansiering", "finansieringsaktivitet"),
+            _c("closing_cash", "موجودی پایان دوره", "number", False, "Cash and bank balance at the end of the period.", "موجودی نقد و بانک در پایان دوره.", "275000", "utgående kontanter", "utgående likviditet", "likviditet", "kontanter", "bankinnskudd", "slutsaldo", "loppusaldo", "closing cash balance")),
+           1, (("2026-01", "NOK", "260000", "190000", "175000", "21000", "-4000", "-2000", "275000"), ("2026-02", "NOK", "275000", "186000", "178000", "10000", "-2000", "0", "283000")),
+           (("closing_cash", "opening_cash"),)),
 )}
 
 ORDER = tuple(MODULES)
@@ -154,6 +171,7 @@ BASIC: dict[str, tuple] = {
     "journey": ("stage", "users"),
     "voc": ("theme", "score"),
     "behavior": ("cohort", "period_offset", "active_users"),
+    "cashflow": ("period", "opening_cash", "cash_inflows", "cash_outflows", "closing_cash"),
 }
 # What an optional field adds (shown in "Improve analysis" when no row has it).
 UNLOCKS: dict[tuple, str] = {
@@ -168,6 +186,11 @@ UNLOCKS: dict[tuple, str] = {
     ("governance", "current_value"): "status against target", ("governance", "owner"): "who is responsible", ("governance", "unit"): "unit shown next to values",
     ("governance", "cadence"): "review rhythm", ("governance", "direction"): "lower-is-better targets (otherwise higher is assumed better)",
     ("journey", "stage_order"): "an explicit stage order (otherwise the row order is used)",
+    ("risk", "depreciation_amortization"): "EBITDA and EBITDA margin", ("risk", "total_debt"): "interest-bearing debt to equity", ("risk", "market_value_equity"): "the original Altman Z (listed manufacturers) and market-based ratios",
+    ("cashflow", "currency"): "an explicit currency per row", ("cashflow", "opening_cash"): "the opening-plus-flows check and net change", ("cashflow", "cash_inflows"): "net cash change (needs outflows too)",
+    ("cashflow", "cash_outflows"): "net cash change (needs inflows too)", ("cashflow", "operating_cf"): "operating cash flow warnings and free cash flow",
+    ("cashflow", "investing_cf"): "free cash flow and the cash flow split", ("cashflow", "financing_cf"): "the cash flow split",
+    ("cashflow", "closing_cash"): "runway, closing balance and liquidity warnings",
     ("voc", "responses"): "weighting of scores by number of responses", ("voc", "scale_max"): "percent of scale (otherwise a 1-5 scale is assumed)",
 }
 

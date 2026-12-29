@@ -29,7 +29,7 @@ test('drafts, countries and request bodies', () => {
   assert.deepEqual(countryOptions(['DE', 'NO', 'xx', 'SE']).slice(0, 5), ['NO', 'SE', 'DK', 'FI', 'DE']);
   assert.equal(validateCompanyDraft({ name: ' ', currency: '', industry: '', country: '' }).length, 2);
   assert.deepEqual(validateCompanyDraft({ name: 'A', currency: 'NOK', industry: '', country: 'NO' }), []);
-  assert.deepEqual(createBody({ name: ' A ', currency: 'NOK', industry: '', country: 'NO' }), { name: 'A', currency: 'NOK', country: 'NO' });
+  assert.deepEqual(createBody({ name: ' A ', currency: 'NOK', industry: '', country: 'NO' }), { name: 'A', currency: 'NOK', country: 'NO', companyType: 'smb' });
   assert.deepEqual(updateBody({ name: 'A', currency: 'NOK', industry: 'Bakery', country: 'NO' }), { name: 'A', industry: 'Bakery', country: 'NO' });
 });
 

@@ -3,7 +3,8 @@ calculated / estimated / assumption labels, reliability per module. Uses the Fjo
 import copy
 
 from global_markets.smb import advisor
-from test_smb_advisor import adv, load_all
+from global_markets.smb.fields import ORDER
+from test_smb_advisor import LOADED, adv, load_all
 from test_smb_e2e_fixtures import A, B, client  # noqa: F401
 
 EV_KEYS = {"module", "metric", "value", "unit", "period", "basis", "calculation", "source"}
@@ -52,7 +53,7 @@ def test_response_structure_and_backward_compatible_fields(client):
     assert all(r["horizon"] == "medium" for r in a["planMedium"])
     assert {r["id"] for r in a["relationships"]} == {"revenue_profitability", "pricing_margins", "advertising_cac", "retention_ltv", "liquidity_risk", "objectives_actual"}
     assert all(c["kind"] in ("conflict", "data") for c in a["conflicts"])
-    assert a["executiveSummary"]["headline"] and "9 of 9" in a["executiveSummary"]["text"]
+    assert a["executiveSummary"]["headline"] and f"{len(LOADED)} of {len(ORDER)}" in a["executiveSummary"]["text"]
     assert not a["forecasts"]["revenueProfit"]["available"] and a["forecasts"]["cashFlow"]["available"] is False   # fixture has 3 months: withheld
     assert "confidence" not in repr([q["reliability"] for q in a["dataQuality"]]).replace("not a statistical confidence", "")
 

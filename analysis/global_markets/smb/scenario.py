@@ -221,3 +221,44 @@ def simulate(datasets: dict, profile: Optional[dict], changes: dict) -> dict:
         U.append({"what": "Scenario", "why": "None of the given changes applies to the saved modules."})
     return {"simulation": True, "label": LABEL, "sample": sample, "currency": None if cur == "currency" else cur, "changes": ch, "assumptions": A, "baseline": baseline, "scenario": scenario,
             "delta": delta, "unavailable": U, "unchanged": UNCHANGED}
+
+
+def simulate_with_forecast(datasets: dict, profile: Optional[dict], changes: dict, horizon: Optional[int] = None) -> dict:
+    """``simulate`` plus, when ``horizon`` (3, 6 or 12) is given, a ``forecastComparison``: the base revenue and entered-cost forecast with and without the
+    same changes. Price and volume multiply the forecast revenue, a cost change multiplies the forecast costs, a margin change sets the costs from the
+    forecast revenue. Ad budget, cash and debt changes are not carried into the forecast. Works on copies; nothing is saved."""
+    from . import forecast as fc
+    out = simulate(datasets, profile, changes)
+    if horizon is None:
+        return out
+    if horizon not in (3, 6, 12):
+        raise ScenarioRefused("horizon must be 3, 6 or 12")
+    ch = out["changes"]
+    f = fc.forecast(datasets, profile, horizon)
+    rev, cost = f["series"]["revenue"], f["series"]["costs"]
+    cmp_ = {"horizon": horizon, "label": "Simulation on a forecast: not actual data", "forecastLabel": fc.LABEL}
+    if rev["status"] != "available":
+        cmp_.update(available=False, reason="Revenue forecast withheld: " + str(rev.get("reason")))
+    else:
+        p, v, c, m = (1 + ch.get("priceChangePct", 0) / 100), (1 + ch.get("volumeChangePct", 0) / 100), (1 + ch.get("costChangePct", 0) / 100), ch.get("marginChangePct")
+        cb = {x["period"]: x["base"] for x in cost["points"]} if cost["status"] == "available" else {}
+        rows = []
+        for pt in rev["points"]:
+            r0, r1 = pt["base"], pt["base"] * p * v
+            c0 = cb.get(pt["period"])
+            row = {"period": pt["period"], "baselineRevenue": r0, "scenarioRevenue": round(r1, 2)}
+            if c0 is not None:
+                if m is not None:
+                    c1 = r1 * (1 - ((r0 - c0) / r0 * 100 + m) / 100) if r0 else None
+                else:
+                    c1 = c0 * c
+                if c1 is not None:
+                    row.update(baselineCosts=c0, scenarioCosts=round(c1, 2), baselineProfit=round(r0 - c0, 2), scenarioProfit=round(r1 - c1, 2))
+            rows.append(row)
+        cmp_.update(available=True, method=rev["method"], reliability=rev["reliability"], points=rows,
+                    notes=["Baseline = the base forecast (estimated); scenario = the same forecast with your changes. Profit means revenue minus entered costs.",
+                           "Ad budget, cash and debt changes are not carried into the forecast." if any(k in ch for k in ("adBudgetChangePct", "cashChange", "debtChange")) else "",
+                           "" if cost["status"] == "available" else "Costs forecast withheld: " + str(cost.get("reason"))])
+        cmp_["notes"] = [n for n in cmp_["notes"] if n]
+    out["forecastComparison"] = cmp_
+    return out

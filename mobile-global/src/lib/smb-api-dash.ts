@@ -34,7 +34,7 @@ export async function fetchWorkspaces(): Promise<WorkspaceInfo[]> {
 }
 
 export type DashTile = { value: number | null; unit?: string; period?: string | null; from?: string | null; reason?: string | null; extra?: Record<string, unknown> };
-export type DashModule = { id: string; status: 'no_data' | 'analysed'; savedAt?: string | null; source?: string | null; headline?: string | null };
+export type DashModule = { id: string; title?: string | null; status: 'no_data' | 'analysed'; savedAt?: string | null; source?: string | null; headline?: string | null };
 export type Dashboard = { currency?: string | null; sample?: boolean; tiles: Record<string, DashTile>; alerts: { severity: string; text: string; module?: string }[]; modules: DashModule[] };
 export const smbDashboard = (lang: SmbLang = 'en') => call<Dashboard>('/dashboard', lang);
 export const smbInsight = (module: string, lang: SmbLang = 'en') => call<Record<string, any>>(`/insights/${encodeURIComponent(module)}`, lang);

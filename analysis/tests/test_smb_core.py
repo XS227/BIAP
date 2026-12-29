@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 # ---- contract and generated documents
-def test_nine_modules_with_english_names_and_persian_equivalents():
-    assert set(ORDER) == {"kpi", "risk", "pricing", "unit_economics", "campaign", "governance", "journey", "voc", "behavior"}
+def test_ten_modules_with_english_names_and_persian_equivalents():      # 0.3.36: nine -> ten (Cash Flow added)
+    assert set(ORDER) == {"kpi", "risk", "pricing", "unit_economics", "campaign", "governance", "journey", "voc", "behavior", "cashflow"}
     for m in MODULES.values():
         assert m.fa and m.purpose_fa
         for c in m.columns:

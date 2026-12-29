@@ -7,21 +7,20 @@ import { SmbBadge, SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbSwitch, S
 import { SmbCompanyBar } from '@/components/smb-company-bar';
 import { smbImportCommit, smbImportPreview, SmbError } from '@/lib/smb-api';
 import { useCompanies } from '@/lib/smb-company';
-import { SMB_MODULE_CARDS } from '@/lib/smb-dash-format';
 import { readPickedFile } from '@/lib/smb-share';
 import { SMB_CURRENCIES, readableField } from '@/lib/smb-format';
 import {
   buildCommitBody, canApprove, commitBlockers, commitLines, currencyNote, duplicateLines, emptySelection, existsAlready, fileProblem, invalidLines, missingLines, pdfBlockers, pdfCommitBody, pdfDraft, pdfRowFromDraft,
-  replaceWarning, selectAllValid, setDraftValue, statusInfo, stripDataUrl, summarize, summaryLine, toggleApprove, toggleReplace, willBeSkipped,
+  importModuleTitle, replaceWarning, selectAllValid, setDraftValue, statusInfo, stripDataUrl, summarize, summaryLine, toggleApprove, toggleReplace, willBeSkipped,
   type FileKind, type ImportCommitResult, type ImportPreview, type PdfDraftRow, type PreviewModule, type Selection,
 } from '@/lib/smb-import-format';
 
 type Picked = { name: string; b64: string };
 const TYPES: Record<'xlsx' | 'csv' | 'pdf', string[]> = { xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'], csv: ['text/csv', 'text/comma-separated-values', 'text/plain'], pdf: ['application/pdf'] };
-const modTitle = (id: string) => SMB_MODULE_CARDS.find((m) => m.id === id)?.title || id;
+const modTitle = (id: string) => importModuleTitle(id);
 const toneColor = (t: string) => (t === 'good' ? Brand.positive : t === 'warn' ? Brand.warning : t === 'bad' ? Brand.negative : '#64748b');
 
-/** Central data import: one Excel workbook with all nine modules, CSV, PDF, manual entry or an accounting link. Preview first; nothing is saved or replaced without approval. */
+/** Central data import: one Excel workbook with all modules, CSV, PDF, manual entry or an accounting link. Preview first; nothing is saved or replaced without approval. */
 export default function SmbImportScreen() {
   const lang = useSmbLang();
   const colors = useSmbColors();
@@ -126,7 +125,7 @@ export default function SmbImportScreen() {
     {!preview && !result ? <>
       <SmbText secondary small>Choose how to bring in your figures. You always see a preview first. Nothing is saved or overwritten until you approve it.</SmbText>
       <SmbGrid>{[
-        card('📗', 'Excel workbook (.xlsx)', 'One workbook with all nine modules in a single import. Sheets, columns, periods and currency are detected.', () => void pick('xlsx'), kind === 'xlsx'),
+        card('📗', 'Excel workbook (.xlsx)', 'One workbook with all modules in a single import. Sheets, columns, periods and currency are detected.', () => void pick('xlsx'), kind === 'xlsx'),
         card('📄', 'CSV file', 'One module per file. The module is detected from the columns.', () => void pick('csv'), kind === 'csv'),
         card('📑', 'PDF financial statement', 'Figures are read from the text and shown for you to check. Missing figures stay empty.', () => void pick('pdf'), kind === 'pdf'),
         card('✍️', 'Manual entry', 'Type the figures module by module (Basic or Advanced).', () => router.push('/smb-data' as never)),

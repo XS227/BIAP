@@ -292,7 +292,7 @@ def test_export_workbook_has_sheets_readable_results_and_native_charts(client):
     for m in ORDER:
         assert f"{m} data" in wb.sheetnames and f"{m} results" in wb.sheetnames
     summary = [[c.value for c in r] for r in wb["Summary"].iter_rows()]
-    assert summary[0][:4] == ["Module", "Rows", "Source", "Saved"] and len([r for r in summary[1:] if r[1]]) == 9 and "Not investment" in summary[1][4]
+    assert summary[0][:4] == ["Module", "Rows", "Source", "Saved"] and len([r for r in summary[1:] if r[1]]) == 10 and "Not investment" in summary[1][4]
     assert [c.value for c in wb["risk data"][1]][:3] == ["period", "currency", "current_assets"] and wb["risk data"].max_row == 3
     for m in ("kpi", "risk", "campaign", "journey", "behavior", "voc", "pricing", "unit_economics", "governance"):
         assert len(wb[f"{m} results"]._charts) >= 1, m

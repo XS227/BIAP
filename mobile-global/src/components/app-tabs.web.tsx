@@ -98,6 +98,9 @@ export default function AppTabs() {
           <TabTrigger name="smb-scenario" href={'/smb-scenario' as never} asChild>
             <HiddenTab />
           </TabTrigger>
+          <TabTrigger name="smb-listed" href={'/smb-listed' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
           <TabTrigger name="workspace" href={'/workspace' as never} asChild>
             <HiddenTab />
           </TabTrigger>

@@ -1,25 +1,46 @@
 import { advisorViewModel, BASIS_COLOR, BASIS_LABEL, RELIABILITY_COLOR, RELIABILITY_LABEL } from './smb-advisor-format.ts';
-import { directionColor, directionWord, formatValue, unitOf, type ChartSpec, type Insight } from './smb-charts-data.ts';
+import { directionColor, directionWord, formatValue, type ChartSpec, type Insight } from './smb-charts-data.ts';
+import { axisScale, legendFlags } from './smb-semantics.ts';
+import { CONFIRMED_LABEL, POSSIBLE_LABEL, insightView, rowChange, rowValue, type Item } from './smb-insights-model.ts';
 
 /** A printable report (HTML) of the results and charts, for "Export PDF". Pure: it only formats what it is given. */
-const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
 
 function svgXY(c: Extract<ChartSpec, { kind: 'bars' | 'line' }>): string {
-  const W = 520, Hh = 170, L = 46, B = 22;
+  const W = 520, Hh = 176, L = 46, B = 22;
   const vals = c.series.flatMap((s) => s.values).filter((v): v is number => v !== null);
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals, lo + 1e-9);
+  const sc = axisScale(vals, c.kind, { axis: c.axis, ref: c.refLine?.value }); const { lo, hi } = sc;
   const y = (v: number) => 6 + ((hi - v) / (hi - lo || 1)) * (Hh - B - 6);
   const gw = (W - L) / Math.max(1, c.labels.length);
   const bw = Math.max(4, Math.min(28, (gw - 6) / c.series.length));
-  let g = `<line x1="${L}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#94a3b8"/>`;
-  g += `<text x="2" y="12" font-size="9">${esc(formatValue(hi, c.unit, undefined, true))}</text><text x="2" y="${Hh - B}" font-size="9">${esc(formatValue(lo, c.unit, undefined, true))}</text>`;
-  if (c.kind === 'bars') c.series.forEach((s, k) => s.values.forEach((v, i) => { if (v === null) return; const x = L + gw * i + (gw - bw * c.series.length) / 2 + bw * k; g += `<rect x="${x}" y="${y(Math.max(v, 0))}" width="${bw - 1}" height="${Math.max(1.5, Math.abs(y(v) - y(0)))}" fill="${s.color}"/>`; }));
-  else c.series.forEach((s) => { const pts = s.values.map((v, i) => (v === null ? null : [L + gw * i + gw / 2, y(v)])).filter(Boolean) as number[][]; g += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" points="${pts.map((p) => p.join(',')).join(' ')}"/>${pts.map((p) => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s.color}"/>`).join('')}`; });
-  if (c.refLine) g += `<line x1="${L}" x2="${W}" y1="${y(c.refLine.value)}" y2="${y(c.refLine.value)}" stroke="#d97706" stroke-dasharray="4 3"/><text x="${W - 4}" y="${y(c.refLine.value) - 3}" font-size="9" text-anchor="end" fill="#d97706">${esc(c.refLine.label)}</text>`;
-  c.labels.forEach((l, i) => { g += `<text x="${L + gw * i + gw / 2}" y="${Hh - 6}" font-size="9" text-anchor="middle">${esc(l)}</text>`; });
-  const legend = c.series.map((s) => `<span style="margin-right:10px"><i style="display:inline-block;width:9px;height:9px;background:${s.color};border-radius:5px"></i> ${esc(s.name)}</span>`).join('');
-  const table = `<table>${`<tr><th></th>${c.series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr>`}${c.labels.map((l, i) => `<tr><td>${esc(l)}</td>${c.series.map((s) => `<td>${esc(formatValue(s.values[i], c.unit, c.currency))}</td>`).join('')}</tr>`).join('')}</table>`;
-  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%">${g}</svg><div style="font-size:10px">${legend}</div>${table}`;
+  const suffix = c.unit === 'pct' ? ' %' : c.unit === 'x' ? '×' : '';
+  const defs = c.series.some((s) => s.estimated) ? `<defs>${c.series.filter((s) => s.estimated).map((s, k) => `<pattern id="h${esc(c.id)}${k}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="${s.color}" stroke-width="2"/></pattern>`).join('')}</defs>` : '';
+  let g = defs;
+  for (const t of sc.ticks) g += `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="${t === 0 ? '#64748b' : '#e2e8f0'}" stroke-width="${t === 0 ? 1 : 0.7}"/><text x="${L - 4}" y="${y(t) + 3}" font-size="8.5" text-anchor="end" fill="#475569">${esc(formatValue(t, 'num', undefined, true))}${suffix}</text>`;
+  const est = c.series.filter((s) => s.estimated);
+  if (c.kind === 'bars') c.series.forEach((s, k) => s.values.forEach((v, i) => {
+    const x = L + gw * i + (gw - bw * c.series.length) / 2 + bw * k;
+    if (v === null || v === undefined) { const [f, l] = [s.values.findIndex((q) => q !== null), s.values.length - 1 - [...s.values].reverse().findIndex((q) => q !== null)]; if (f >= 0 && i >= f && i <= l) g += `<text x="${x + bw / 2}" y="${y(0) - 3}" font-size="10" font-weight="bold" text-anchor="middle" fill="#64748b">×</text>`; return; }
+    const fill = s.estimated ? `url(#h${esc(c.id)}${est.indexOf(s)})` : s.color;
+    g += `<rect x="${x}" y="${y(Math.max(v, 0))}" width="${bw - 1}" height="${Math.max(1.5, Math.abs(y(v) - y(0)))}" fill="${fill}"${s.estimated ? ` stroke="${s.color}" stroke-dasharray="3 2"` : ''}/>`; }));
+  else c.series.forEach((s) => {
+    const dash = s.estimated ? ' stroke-dasharray="6 4"' : '';
+    let seg: string[] = []; const flush = () => { if (seg.length > 1) g += `<polyline fill="none" stroke="${s.color}" stroke-width="2.5"${dash} points="${seg.join(' ')}"/>`; seg = []; };
+    s.values.forEach((v, i) => { if (v === null || v === undefined) { flush(); return; } seg.push(`${L + gw * i + gw / 2},${y(v)}`); });
+    flush();
+    const f = s.values.findIndex((q) => q !== null), l = s.values.length - 1 - [...s.values].reverse().findIndex((q) => q !== null);
+    s.values.forEach((v, i) => { if (v === null || v === undefined) { if (f >= 0 && i > f && i < l) g += `<text x="${L + gw * i + gw / 2}" y="${Hh - B - 4}" font-size="10" font-weight="bold" text-anchor="middle" fill="#64748b">×</text>`; return; }
+      g += s.estimated ? `<circle cx="${L + gw * i + gw / 2}" cy="${y(v)}" r="3" fill="#fff" stroke="${s.color}" stroke-width="1.6"/>` : `<circle cx="${L + gw * i + gw / 2}" cy="${y(v)}" r="3" fill="${s.color}"/>`; });
+  });
+  if (c.refLine) g += `<line x1="${L}" x2="${W}" y1="${y(c.refLine.value)}" y2="${y(c.refLine.value)}" stroke="#d97706" stroke-dasharray="4 3"/><text x="${W - 4}" y="${y(c.refLine.value) - 3}" font-size="9" text-anchor="end" fill="#b45309">${esc(c.refLine.label)}</text>`;
+  const every = Math.ceil(c.labels.length / Math.max(1, Math.floor((W - L) / 40)));
+  c.labels.forEach((l, i) => { if (i % every === 0) g += `<text x="${L + gw * i + gw / 2}" y="${Hh - 6}" font-size="9" text-anchor="middle">${esc(l)}</text>`; });
+  const flags = legendFlags(c);
+  const legend = c.series.map((s) => `<span style="margin-right:10px"><i style="display:inline-block;width:9px;height:9px;background:${s.estimated ? '#fff' : s.color};border:${s.estimated ? `1.5px dashed ${s.color}` : '0'};border-radius:5px"></i> ${esc(s.name)}${s.estimated ? ' (estimated)' : ''}</span>`).join('')
+    + (flags.includes('Missing – not zero') ? '<span style="margin-right:10px"><b>×</b> Missing – not zero</span>' : '');
+  const trunc = sc.truncated ? `<div class="n">Axis starts at ${esc(formatValue(lo, 'num', undefined, true))}${suffix}, not at zero.</div>` : '';
+  const table = c.labels.length > 8 ? '<p class="n">Many periods: the exact value of every period is in the results table of this module.</p>' : `<table>${`<tr><th></th>${c.series.map((s) => `<th>${esc(s.name)}</th>`).join('')}</tr>`}${c.labels.map((l, i) => `<tr><td>${esc(l)}</td>${c.series.map((s) => `<td>${s.values[i] === null || s.values[i] === undefined ? 'Missing – not zero' : esc(formatValue(s.values[i], c.unit, c.currency))}</td>`).join('')}</tr>`).join('')}</table>`;
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%">${g}</svg><div style="font-size:10px">${legend}</div>${trunc}${table}`;
 }
 
 export function chartHtml(c: ChartSpec): string {
@@ -29,13 +50,16 @@ export function chartHtml(c: ChartSpec): string {
     body = (c.ref ? `<div style="font-size:10px;color:#b45309;font-weight:bold">| ${esc(c.ref.label)}</div>` : '') + c.labels.map((l, i) => `<div style="margin:3px 0"><div style="display:flex;justify-content:space-between;font-size:11px"><span>${esc(l)}</span><b>${esc(formatValue(c.values[i], c.unit, c.currency))}</b></div><div style="position:relative;background:#e2e8f0;height:8px;border-radius:4px"><div style="width:${Math.max(2, (Math.abs(c.values[i] ?? 0) / m) * 100)}%;height:8px;border-radius:4px;background:${c.colors?.[i] || ((c.values[i] ?? 0) < 0 ? '#dc2626' : '#2563eb')}"></div>${refPct !== null ? `<div style="position:absolute;top:-2px;left:${refPct}%;width:2px;height:12px;background:#d97706"></div>` : ''}</div></div>`).join(''); }
   else if (c.kind === 'gauge') { const span = c.max - c.min; body = `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden">${c.zones.map((z) => `<div style="flex:${(z.to - z.from) / span};background:${z.color}"></div>`).join('')}</div><div style="position:relative;height:14px"><div style="position:absolute;left:${((c.value - c.min) / span) * 100}%;width:3px;height:14px;background:#111"></div></div><div style="display:flex;font-size:10px">${c.zones.map((z) => `<span style="flex:${(z.to - z.from) / span};text-align:center">${esc(z.label)}</span>`).join('')}</div><b>${esc(c.caption)}</b>`; }
   else if (c.kind === 'heat') body = `<table><tr><th></th>${c.colLabels.map((l) => `<th>${esc(l)}</th>`).join('')}</tr>${c.rowLabels.map((r, i) => `<tr><td>${esc(r)}</td>${c.values[i].map((v) => `<td style="text-align:center;background:${v === null ? '#f1f5f9' : `rgba(37,99,235,${0.12 + 0.88 * Math.min(1, v / 100)})`};color:${v !== null && v > 55 ? '#fff' : '#111'}">${v === null ? '' : Math.round(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+  else if (c.kind === 'riskheat') { const BG: Record<string, string> = { high: '#dc2626', medium: '#f59e0b', low: '#fde68a', none: '#bbf7d0', na: '#cbd5e1' }, FG: Record<string, string> = { high: '#fff', medium: '#1f2937', low: '#1f2937', none: '#14532d', na: '#334155' };
+    body = `<table><tr><th></th>${c.colLabels.map((l) => `<th style="text-align:center">${esc(l)}</th>`).join('')}</tr>${c.rowLabels.map((r, i) => `<tr><td>${esc(r)}</td>${c.cells[i].map((x) => `<td style="text-align:center;background:${BG[x.severity]};color:${FG[x.severity]};font-weight:bold;font-size:9.5px">${esc(x.text)}</td>`).join('')}</tr>`).join('')}</table>`; }
+  else if (c.kind === 'table') body = `<table><tr>${c.columns.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>${c.rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
   else { const m = Math.max(1, ...c.values); body = c.labels.map((l, i) => `<div style="margin:4px 0;font-size:11px">${esc(l)}: <b>${esc(formatValue(c.values[i], 'num'))}</b> <span style="color:#64748b">${esc(c.notes[i])}</span><div style="margin:0 auto;width:${Math.max(6, (c.values[i] / m) * 100)}%;height:14px;background:#2563eb;border-radius:3px"></div></div>`).join(''); }
   const note = (c as { note?: string }).note;
   return `<div class="chart"><h3>${esc(c.title)}</h3>${body}${note ? `<p class="n">${esc(note)}</p>` : ''}</div>`;
 }
 
 
-const CSS = `@page{size:A4;margin:14mm 12mm 18mm 12mm}
+export const CSS = `@page{size:A4;margin:14mm 12mm 18mm 12mm}
 body{font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#111;margin:0;padding:6px;position:relative}
 h1{font-size:20px;margin:0}h2{font-size:15px;margin:14px 0 6px;color:#1e3a8a;border-bottom:2px solid #dbeafe;padding-bottom:3px;break-after:avoid;page-break-after:avoid}h3{font-size:13px;margin:0 0 6px;break-after:avoid;page-break-after:avoid}
 .card,.chart,.sec{border:1px solid #e2e8f0;border-radius:8px;padding:9px;margin:7px 0;page-break-inside:avoid;break-inside:avoid}
@@ -45,33 +69,34 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11px}thea
 .n{color:#64748b;font-size:10px}.hdr{display:flex;align-items:center;gap:12px;border-bottom:3px solid #2563eb;padding-bottom:8px;margin-bottom:6px}.meta{font-size:10.5px;color:#475569;margin:2px 0}
 .tag{display:inline-block;background:#7c3aed;color:#fff;border-radius:4px;padding:1px 6px;font-size:10px;font-weight:bold}.wm{position:fixed;top:42%;left:6%;width:88%;text-align:center;font-size:64px;font-weight:bold;color:rgba(124,58,237,0.10);transform:rotate(-24deg);z-index:0;pointer-events:none}
 .foot{margin-top:10px;font-size:9px;color:#64748b;text-align:center}.mod{break-before:page;page-break-before:always}
-.good{color:#15803d}.bad{color:#b91c1c}ul{margin:2px 0 2px 16px;padding:0}li{margin:1px 0}
+.good{color:#15803d}.possible{border:1.5px dashed #7c3aed;background:#faf5ff}.bad{color:#b91c1c}ul{margin:2px 0 2px 16px;padding:0}li{margin:1px 0}
 @page{@bottom-center{content:"BIAP My Company  |  page " counter(page) " of " counter(pages);font-size:9px;color:#64748b}}`;
 
 /** BIAP mark: inline SVG + word mark (no external image, so it prints offline). */
 export const LOGO_SVG = `<svg width="38" height="38" viewBox="0 0 38 38" xmlns="http://www.w3.org/2000/svg"><rect width="38" height="38" rx="8" fill="#1d4ed8"/><path d="M9 28V12h8.2c3 0 4.8 1.5 4.8 3.9 0 1.7-.9 2.9-2.4 3.4 2 .4 3.2 1.8 3.2 3.8 0 2.8-2.1 4.9-5.5 4.9H9zm4-9.6h3.7c1.2 0 1.9-.6 1.9-1.6 0-1-.7-1.6-1.9-1.6H13v3.2zm0 6.6h4.2c1.3 0 2.1-.7 2.1-1.8s-.8-1.8-2.1-1.8H13V25z" fill="#fff"/><rect x="26" y="18" width="3" height="10" fill="#93c5fd"/><rect x="30.5" y="12" width="3" height="16" fill="#fff"/></svg>`;
 
-const list = (xs: string[]) => (xs.length ? `<ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
-const evText = (e: { metric: string; value: unknown; unit?: string | null }, cur?: string) => `${esc(e.metric)}: ${typeof e.value === 'number' ? esc(formatValue(e.value, unitOf(e.unit), cur)) : esc(e.value ?? '—')}`;
+export const list = (xs: string[]) => (xs.length ? `<ul>${xs.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
 
-/** The eight Management Intelligence sections as printable HTML (Executive Summary is rendered separately on page 1). */
-export function insightHtml(ins: Insight | null | undefined, opts: { withSummary?: boolean; heading?: string } = {}): string {
-  if (!ins) return '';
+/** The eleven Management Intelligence sections as printable HTML (insights v2, parsed by the same model as the screen so both show the same text and figures). Executive Summary is rendered separately on page 1 unless `withSummary`. Empty sections are left out, never printed as a bare heading. */
+const itemLi = (f: Item) => `${f.severity ? `<b style="color:${sevColor(f.severity)}">${esc(f.severity.toUpperCase())}</b> ` : ''}${esc(f.text)}${f.basis ? ` <span class="n">[${esc(BASIS_LABEL[f.basis] || f.basis)}]</span>` : ''}${f.detail ? `<div class="n">${esc(f.detail)}</div>` : ''}${f.evidence.map((e) => `<div class="ev">${esc(e)}</div>`).join('')}${f.kpi ? `<div class="ev">KPI to watch: ${esc(f.kpi)}${f.direction ? ` (expected: ${esc(f.direction)})` : ''}</div>` : ''}${f.limitations ? `<div class="ev">Limitation: ${esc(f.limitations)}</div>` : ''}`;
+export function insightHtml(ins: Insight | null | undefined, opts: { withSummary?: boolean; heading?: string; compact?: boolean } = {}): string {
+  const v = insightView(ins); if (!v) return '';
   const h = opts.heading ? `<h2>${esc(opts.heading)}</h2>` : '';
-  if (!ins.available) return `${h}<div class="sec"><h3>Management interpretation</h3><p>${esc(ins.reason || 'Not enough saved data for an interpretation.')}</p><p class="n">Nothing is estimated: without data there is no interpretation.</p></div>`;
-  const cur = ins.currency || undefined;
-  const sums = opts.withSummary ? `<div class="sec"><h3>Executive Summary</h3><p>${esc(ins.executiveSummary)}</p></div>` : '';
-  const find = `<div class="sec"><h3>Key Findings</h3>${ins.keyFindings.length ? list(ins.keyFindings.map((f) => `${esc(f.text)} <span class="n">[${f.basis === 'estimated' ? 'Estimate' : 'Calculated'}]</span>`)) : '<p class="n">None.</p>'}</div>`;
-  const pos = `<div class="sec"><h3>Positive Indicators</h3>${ins.positive.length ? list(ins.positive.map((f) => `<span class="good">${esc(f.text)}</span>${(f.evidence || []).length ? ` <span class="n">(${(f.evidence || []).map((e) => evText(e, cur)).join('; ')})</span>` : ''}`)) : '<p class="n">None found by the rules in the saved data.</p>'}</div>`;
-  const risk = `<div class="sec"><h3>Risk Indicators</h3>${ins.risks.length ? list(ins.risks.map((f) => `<b class="bad">${esc(f.severity.toUpperCase())}</b> ${esc(f.text)}${(f.evidence || []).length ? ` <span class="n">(${(f.evidence || []).map((e) => evText(e, cur)).join('; ')})</span>` : ''}`)) : '<p class="n">No risk flagged by the rules. Not a guarantee: the rules only see what was entered.</p>'}</div>`;
-  const pc = ins.periodComparison;
-  const cmp = `<div class="sec"><h3>Period Comparison</h3>${pc?.available && pc.rows.length ? `<table><tr><th>Metric</th><th>Previous</th><th>Current</th><th>Change</th><th>Meaning</th></tr>${pc.rows.map((r) => {
-    const f = (v: number | null) => (v === null || v === undefined ? '—' : formatValue(v, unitOf(r.unit), cur));
-    return `<tr><td>${esc(r.label)}</td><td>${esc(f(r.previous))}</td><td>${esc(f(r.current))}</td><td>${r.changePct === null || r.changePct === undefined ? '—' : esc(`${r.changePct > 0 ? '+' : ''}${formatValue(r.changePct, 'pct')}`)}</td><td style="color:${directionColor(r.direction)};font-weight:bold">${esc(directionWord(r.direction))}</td></tr>`; }).join('')}</table><p class="n">Meaning = better or worse for the business (rising costs, churn, CAC or debt are worse), not up or down.</p>` : `<p class="n">${esc(pc?.reason || 'At least two periods are needed.')}</p>`}</div>`;
-  const acts = `<div class="sec"><h3>Recommended Actions</h3>${ins.actions.length ? (['short', 'long'] as const).map((hz) => { const a = ins.actions.filter((x) => x.horizon === hz); return a.length ? `<p class="n"><b>${hz === 'short' ? 'Short term' : 'Longer term'}</b></p>${list(a.map((x) => `${esc(x.priority)}. ${esc(x.text)}`))}` : ''; }).join('') + '<p class="n">Options to weigh, not instructions.</p>' : '<p class="n">No action is suggested by the rules for these data.</p>'}</div>`;
-  const miss = `<div class="sec"><h3>Missing Information</h3>${ins.missingInformation.length ? list(ins.missingInformation.map((m) => `${esc(m.field)} <span class="n">needed for ${esc(m.neededFor)}</span>`)) : '<p class="n">Nothing required is missing.</p>'}${ins.improve.length ? `<h3 style="margin-top:6px">Improve Analysis</h3>${list(ins.improve.map((m) => `${esc(m.field)} <span class="n">unlocks ${esc(m.unlocks)}</span>`))}` : ''}</div>`;
-  const lim = (ins.limits || []).length ? `<div class="sec"><h3>Limits of this analysis</h3>${list(ins.limits.map(esc))}</div>` : '';
-  return h + sums + find + pos + risk + cmp + acts + miss + lim;
+  if (!v.available) return `${h}<div class="sec"><h3>Management interpretation</h3><p>${esc(v.reason || 'Not enough saved data for an interpretation.')}</p><p class="n">Nothing is estimated: without data there is no interpretation.</p></div>`;
+  const cur = v.currency;
+  const sec = (title: string, body: string, cls = '') => (body ? `<div class="sec ${cls}"><h3>${esc(title)}</h3>${body}</div>` : '');
+  const ul = (xs: Item[]) => (xs.length ? list(xs.map(itemLi)) : '');
+  const conf = `<span class="b" style="background:#15803d">${esc(CONFIRMED_LABEL)}</span>`;
+  const pc = v.comparison;
+  const cmp = pc.available ? `<table><tr><th>Metric</th><th>Previous</th><th>Current</th><th>Change</th><th>Meaning</th></tr>${pc.rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(rowValue(r.previous, r, cur))}</td><td>${esc(rowValue(r.current, r, cur))}</td><td>${esc(rowChange(r))}</td><td style="color:${directionColor(r.direction)};font-weight:bold">${esc(directionWord(r.direction))}</td></tr>${r.note ? `<tr><td colspan="5" class="n">${esc(r.note)}</td></tr>` : ''}`).join('')}</table>${pc.statement ? `<p>${esc(pc.statement)}</p>` : ''}<p class="n">Meaning = better or worse for the business (a rise in costs, churn or debt is worse unless context says otherwise), not up or down. Rates are compared in percentage points (pp).</p>` : `<p class="n">${esc(pc.reason || 'At least two periods of saved data are needed to compare.')}</p>`;
+  const hz = (['short', 'long'] as const).filter((k) => v.actions.some((x) => x.horizon === k)).map((k) => `<p class="n"><b>${k === 'short' ? 'Short term' : 'Longer term'}</b></p>${ul(v.actions.filter((x) => x.horizon === k))}`).join('') + ul(v.actions.filter((x) => x.horizon !== 'short' && x.horizon !== 'long'));
+  const q = v.quality ? `<p>Quality: <b>${esc(v.quality.level || 'not stated')}</b>${v.quality.confidence ? ` · Confidence: <b>${esc(v.quality.confidence)}</b>` : ''}</p>${v.quality.factors.length ? list(v.quality.factors.map(esc)) : ''}` : '';
+  const miss = (v.missing.length ? list(v.missing.map((m) => `${esc(m.text)}${m.detail ? ` <span class="n">${esc(m.detail)}</span>` : ''}`)) : '') + (v.improve.length ? `<p class="n"><b>Improve Analysis</b></p>${list(v.improve.map((m) => `${esc(m.text)}${m.detail ? ` <span class="n">unlocks ${esc(m.detail)}</span>` : ''}`))}` : '');
+  return h + (opts.withSummary && v.executiveSummary ? `<div class="sec"><h3>Executive Summary</h3><p>${esc(v.executiveSummary)}</p></div>` : '')
+    + sec('Key Findings', conf + ul(v.keyFindings)) + sec('Positive Indicators', ul(v.positive).replace(/<li>/g, '<li class="good">')) + sec('Risk Indicators', ul(v.risks) || '<p class="n">No risk flagged by the rules. Not a guarantee: the rules only see what was entered.</p>')
+    + sec('Early Warning Signals', ul(v.early)) + sec(POSSIBLE_LABEL, v.possible.length ? ul(v.possible) + '<p class="n">Hypotheses to check, not findings: a pattern in the numbers does not show its cause.</p>' : '', 'possible')
+    + sec('Period Comparison', cmp) + sec('Recommended Actions', hz ? hz + '<p class="n">Options to weigh, not instructions.</p>' : '') + sec('Missing Information', miss)
+    + sec('Data Quality and Confidence', q) + sec('Analysis Limitations', v.limitations.length ? list(v.limitations.map(esc)) : '');
 }
 
 export type ReportArgs = {
@@ -79,15 +104,15 @@ export type ReportArgs = {
   currency?: string; period?: string; sample?: boolean; insight?: Insight | null; limits?: string[]; summary?: string; advisor?: Record<string, any>; titleOf?: (id: string) => string;
 };
 
-function header(a: { title: string; company?: string; generated: string; currency?: string; period?: string; sample?: boolean }): string {
+export function header(a: { title: string; company?: string; generated: string; currency?: string; period?: string; sample?: boolean }): string {
   const meta = [`Company: ${esc(a.company || 'My Company')}`, `Generated: ${esc(a.generated)}`, a.period ? `Analysis period: ${esc(a.period)}` : '', a.currency ? `Currency: ${esc(a.currency)}` : ''].filter(Boolean).join(' &middot; ');
   return `<div class="hdr">${LOGO_SVG}<div><h1>${esc(a.title)}</h1><div class="meta">${meta}</div>${a.sample ? '<div style="margin-top:3px"><span class="tag">DEMO / SAMPLE DATA</span> <span class="n">fictional figures, not a real company</span></div>' : ''}</div></div>`;
 }
-const keyTables = (sections: ReportArgs['sections']) => sections.map((s) => `<div class="card">${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<table><colgroup><col style="width:66%"/><col style="width:34%"/></colgroup>${s.rows.map((r) => `<tr><td>${esc(r.label)}</td><td style="text-align:right"><b>${esc(r.value)}</b></td></tr>`).join('')}</table></div>`).join('');
-const footer = (company: string, generated: string, sample?: boolean) => `<div class="foot">BIAP My Company &middot; ${esc(company || 'My Company')} &middot; ${esc(generated)}${sample ? ' &middot; DEMO / SAMPLE DATA' : ''}</div>`;
+export const keyTables = (sections: ReportArgs['sections']) => sections.map((s) => `<div class="card">${s.title ? `<h3>${esc(s.title)}</h3>` : ''}<table><colgroup><col style="width:66%"/><col style="width:34%"/></colgroup>${s.rows.map((r) => `<tr><td>${esc(r.label)}</td><td style="text-align:right"><b>${esc(r.value)}</b></td></tr>`).join('')}</table></div>`).join('');
+export const footer = (company: string, generated: string, sample?: boolean) => `<div class="foot">BIAP My Company &middot; ${esc(company || 'My Company')} &middot; ${esc(generated)}${sample ? ' &middot; DEMO / SAMPLE DATA' : ''}</div>`;
 /** Final safety net: a printed report must never show these tokens. Sources already format missing values as an em dash; this only catches a stray. */
-const clean = (html: string) => html.replace(/<table>((?:<colgroup>[\s\S]*?<\/colgroup>)?)(<tr><th[\s\S]*?<\/tr>)/g, '<table>$1<thead>$2</thead>').replace(/\bNaN\b/g, '&mdash;').replace(/\bundefined\b/g, '').replace(/>\s*null\s*</g, '>&mdash;<');
-const wrap = (title: string, body: string) => `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+export const clean = (html: string) => html.replace(/<table>((?:<colgroup>[\s\S]*?<\/colgroup>)?)(<tr><th[\s\S]*?<\/tr>)/g, '<table>$1<thead>$2</thead>').replace(/\bNaN\b/g, '&mdash;').replace(/\bundefined\b/g, '').replace(/>\s*null\s*</g, '>&mdash;<');
+export const wrap = (title: string, body: string) => `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 
 /** One module (or the advisor): header, Executive Summary FIRST, then tables, charts, management interpretation, actions and limits. Cards and charts never split across pages. */
 export function reportHtml(args: ReportArgs): string {

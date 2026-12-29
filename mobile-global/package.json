@@ -45,7 +45,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:api": "node --experimental-strip-types --no-warnings --test tests/blocking-gate.test.mjs tests/global-api.test.mjs tests/freshness-labels.test.mjs tests/scan-summary.test.mjs tests/engine-labels.test.mjs tests/analysis-stale.test.mjs tests/reporting-currency.test.mjs tests/scan-display.test.mjs tests/agent-format.test.mjs tests/tab-routes.test.mjs tests/broker-handoff.test.mjs tests/audit-analysis.test.mjs tests/statement-status.test.mjs tests/source-labels.test.mjs tests/help-guides.test.mjs tests/accounting-format.test.mjs tests/smb-format.test.mjs tests/smb-charts.test.mjs tests/smb-insights.test.mjs tests/smb-advisor.test.mjs tests/update-logic.test.mjs tests/workspace.test.mjs tests/smb-import.test.mjs tests/smb-company.test.mjs"
+    "test:api": "node --experimental-strip-types --no-warnings --test tests/blocking-gate.test.mjs tests/global-api.test.mjs tests/freshness-labels.test.mjs tests/scan-summary.test.mjs tests/engine-labels.test.mjs tests/analysis-stale.test.mjs tests/reporting-currency.test.mjs tests/scan-display.test.mjs tests/agent-format.test.mjs tests/tab-routes.test.mjs tests/broker-handoff.test.mjs tests/audit-analysis.test.mjs tests/statement-status.test.mjs tests/source-labels.test.mjs tests/help-guides.test.mjs tests/accounting-format.test.mjs tests/smb-format.test.mjs tests/smb-charts.test.mjs tests/smb-forecast.test.mjs tests/smb-insights.test.mjs tests/smb-advisor.test.mjs tests/update-logic.test.mjs tests/workspace.test.mjs tests/smb-import.test.mjs tests/smb-company.test.mjs tests/smb-listed.test.mjs tests/smb-report-v2.test.mjs"
   },
   "expo": {
     "install": {

@@ -6,17 +6,20 @@ import { SmbBadge, SmbButton, SmbCard, SmbGrid, SmbScreen, SmbText, smbStyles, u
 import { SmbCompanyBar } from '@/components/smb-company-bar';
 import { smbDashboard, type Dashboard } from '@/lib/smb-api-dash';
 import { useCompanyVersion } from '@/lib/smb-company';
-import { SMB_MODULE_CARDS, cardStatus } from '@/lib/smb-dash-format';
+import { moduleCardsFrom, cardStatus } from '@/lib/smb-dash-format';
+import { smbSpec } from '@/lib/smb-api';
 
-/** The nine My Company modules with their status from the dashboard API. Each opens its own page. */
+/** The My Company modules (as the server provides them) with their status from the dashboard API. Each opens its own page. */
 export default function SmbModulesScreen() {
   const lang = useSmbLang();
   const version = useCompanyVersion();
   const [d, setD] = useState<Dashboard | null>(null);
   const [msg, setMsg] = useState('');
+  const [specMods, setSpecMods] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     setBusy(true); setMsg(''); setD(null);               // the previous company's statuses are dropped first
+    smbSpec(lang).then((r) => setSpecMods(r.modules)).catch(() => undefined);
     try { setD(await smbDashboard(lang)); } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load the modules.'); } finally { setBusy(false); }
   }, [lang, version]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -25,7 +28,7 @@ export default function SmbModulesScreen() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><SmbCompanyBar /></View>
     {d?.sample ? <SmbCard tone={Brand.warning}><SmbText bold>Sample data</SmbText><SmbText secondary small>These modules show the fictional demo company.</SmbText></SmbCard> : null}
     {msg ? <SmbCard tone={Brand.negative}><SmbText color={Brand.negative}>{msg}</SmbText><SmbButton label="Try again" onPress={() => void load()} /></SmbCard> : null}
-    <SmbGrid>{SMB_MODULE_CARDS.map((m) => {
+    <SmbGrid>{moduleCardsFrom(d?.modules, specMods).map((m) => {
       const mod = byId[m.id]; const st = cardStatus(mod);
       return <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push(`/smb-module?module=${m.id}` as never)}>
         <SmbCard tone={st.analysed ? Brand.positive : undefined}>

@@ -222,7 +222,12 @@ def test_management_workbook_order_formats_charts_and_widths(client):
     # Action Plan: three horizons available, owner left blank, evidence present
     ap = [[c.value for c in r] for r in wb["Action Plan"].iter_rows()]
     hdr = next(i for i, r in enumerate(ap) if r[0] == "Horizon")
-    body = [r for r in ap[hdr + 1:] if r[0] and str(r[0]).startswith(("Short", "Medium", "Long"))]
+    first_table = []
+    for r in ap[hdr + 1:]:
+        if not any(r):
+            break                                                                                        # the v2 four-horizon table follows after a blank row
+        first_table.append(r)
+    body = [r for r in first_table if r[0] and str(r[0]).startswith(("Short", "Medium", "Long"))]
     assert body and all(r[5] in (None, "") and r[4] for r in body)
     assert any(str(r[0]).startswith("Medium") for r in body)
     # source, period and currency are recorded on the data and result sheets

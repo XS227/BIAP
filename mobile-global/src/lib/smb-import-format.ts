@@ -158,3 +158,12 @@ export function pdfBlockers(rows: PdfDraftRow[], confirmed: boolean, period: str
 export function pdfCommitBody(filename: string, contentBase64: string, module: string, row: Record<string, unknown>, replace: boolean): Record<string, unknown> {
   return { filename, contentBase64, approve: [module], replace: replace ? [module] : [], rows: { [module]: [row] } };
 }
+
+/** Titles of detected sheets/modules (cash flow included). Unknown ids are made readable instead of shown raw. */
+const IMPORT_TITLES: Record<string, string> = {
+  kpi: 'KPI', risk: 'Financial Health', pricing: 'Pricing', unit_economics: 'Unit Economics', campaign: 'Campaign', governance: 'Governance',
+  journey: 'Customer Journey', voc: 'Voice of Customer', behavior: 'Customer Behaviour', cashflow: 'Cash Flow',
+};
+export function importModuleTitle(id: string): string {
+  return IMPORT_TITLES[id] || String(id || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}

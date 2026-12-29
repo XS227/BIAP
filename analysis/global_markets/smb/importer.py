@@ -167,7 +167,7 @@ def _issue(row: int, column: str, code: str, message: str) -> dict:
 
 # Columns that identify a row; two rows equal in all of them are a duplicate. None = "the whole row" (only a fully identical row is a duplicate).
 _KEYS: dict = {"risk": ("period",), "kpi": ("period",), "unit_economics": ("period",), "campaign": ("period", "channel"), "journey": ("stage_order",),
-               "behavior": ("cohort", "period_offset"), "governance": ("kpi_name",), "voc": None, "pricing": None}
+               "behavior": ("cohort", "period_offset"), "governance": ("kpi_name",), "cashflow": ("period",), "voc": None, "pricing": None}
 
 
 def _duplicate_key(module: str, rec: dict):
