@@ -171,3 +171,9 @@ Minimum rows / حداقل ردیف: 2
 | `period_offset` | فاصلهٔ دوره | int | yes | 0 for the first period, 1 for the next, and so on. | ۰ برای دورهٔ اول، ۱ برای بعدی و ... | 0 |
 | `active_users` | مشتریان فعال | int | yes | Customers of the cohort active in that period. | مشتریان فعال گروه در آن دوره. | 100 |
 
+
+### Reusing annual revenue across modules
+
+For a single company with a calendar financial year, set the company currency before entering data. Save 12 distinct monthly revenue figures excluding VAT in KPI or Unit economics. In Financial health, use Advanced and enter the year. Review the source and period, then tap the suggestion if the definition matches your accounts. A company with a different fiscal year should use its own annual statement.
+
+An incomplete year, unconfirmed data, a sample or a currency mismatch cannot supply an annual total. If two eligible totals disagree, reconcile them before reuse. Earlier KPI and Unit economics datasets without a recorded currency must be checked and saved again for suggestions. No automatic currency conversion or cross-company consolidation occurs.

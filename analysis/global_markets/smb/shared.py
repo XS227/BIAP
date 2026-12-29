@@ -25,26 +25,33 @@ def suggestions(datasets: dict, module: str, period: str, currency: Optional[str
     """Values this module may reuse for ``period``. Each: field, value, from (module id), fromPeriod, how, currency."""
     out = []
     period = str(period or "").strip()
-    if not period or (datasets.get(module) or {}).get("source") == "demo":
+    if not period or not currency or (datasets.get(module) or {}).get("source") == "demo":
         return out
     for fld, mods in SHARED_FIELDS.items():
         if module not in mods or any(o["field"] == fld for o in out):
             continue
+        candidates = []
         for src in mods:
-            if src == module or not _real(datasets, src):
+            data = _real(datasets, src)
+            if src == module or not data:
                 continue
-            rows = _real(datasets, src)["rows"]
+            rows = data["rows"]
             if src == "risk":
-                rows = [r for r in rows if not currency or str(r.get("currency") or "").upper() == currency]
-            exact = [r for r in rows if str(r.get("period")) == period and r.get(fld) is not None]
-            if exact:
-                out.append({"field": fld, "value": exact[0][fld], "from": src, "fromPeriod": period, "how": "same period", "currency": currency})
-                break
-            if _YEAR.match(period) and src == "kpi":                       # a year equals the sum of its 12 saved months, only when all 12 exist
-                months = {str(r["period"]): r[fld] for r in rows if str(r.get("period", "")).startswith(period + "-") and r.get(fld) is not None}
-                if len(months) == 12:
-                    out.append({"field": fld, "value": round(sum(months.values()), 2), "from": src, "fromPeriod": period, "how": "sum of 12 saved months", "currency": currency})
-                    break
+                rows = [r for r in rows if str(r.get("currency") or "").upper() == currency]
+            elif data.get("savedCurrency") != currency:
+                continue
+            values = [(str(r["period"]), r[fld]) for r in rows if r.get(fld) is not None]
+            for key, value in values:
+                if key == period:
+                    candidates.append((src, value, "same period"))
+            if _YEAR.fullmatch(period) and src in ("kpi", "unit_economics"):
+                months = [(key, v) for key, v in values if key.startswith(period + "-")]
+                if len(months) == 12 and {key for key, _ in months} == {f"{period}-{m:02d}" for m in range(1, 13)}:
+                    candidates.append((src, round(sum(v for _, v in months), 2), "sum of 12 saved months"))
+        # Do not silently choose between conflicting books or add overlapping periods.
+        if candidates and len({round(value, 2) for _, value, _ in candidates}) == 1:
+            src, value, how = candidates[0]
+            out.append({"field": fld, "value": value, "from": src, "fromPeriod": period, "how": how, "currency": currency})
     return out
 
 

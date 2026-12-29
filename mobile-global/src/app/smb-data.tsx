@@ -163,7 +163,7 @@ export default function SmbDataScreen() {
                 if (c.name === 'period') askSuggestions(i, nv);
               }, c.example === null || c.example === undefined ? '' : String(c.example))}
               {help[hk] ? <SmbText small secondary>{c.description.en}{tip ? ` ${tip}` : ''}{c.unlocks ? ` Adds: ${c.unlocks}.` : ''}</SmbText> : null}
-              {(sugg[i] || []).filter((x) => x.field === c.name && !value).map((x) => <Pressable key={x.field} accessibilityRole="button" onPress={() => setForms(forms.map((y, k) => k === i ? { ...y, [c.name]: String(x.value) } : y))}>
+              {(sugg[i] || []).filter((x) => !isDemo && x.field === c.name && !value && x.fromPeriod === f.period?.trim() && !!x.currency && x.currency === (f.currency || profile.currency)).map((x) => <Pressable key={x.field} accessibilityRole="button" onPress={() => setForms(forms.map((y, k) => k === i ? { ...y, [c.name]: String(x.value) } : y))}>
                 <SmbText small color={Brand.primary}>Use saved value → {suggestionText(x, (id) => specs.find((m) => m.id === id)?.title.en || id)}</SmbText></Pressable>)}
             </View>;
           })}

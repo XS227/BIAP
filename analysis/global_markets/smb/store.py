@@ -158,6 +158,9 @@ class CustomerStore:
         try:
             data = self.load(user_id)
             entry = {"rows": rows, "source": source, "confirmed": bool(confirmed), "savedAt": _now(), **(extra or {})}
+            # A later edit to the company profile must not relabel historic revenue.
+            if module in ("kpi", "unit_economics"):
+                entry["savedCurrency"] = (data.get("profile") or {}).get("currency")
             data.setdefault("datasets", {})[module] = entry
             self._write(user_id, data)
             return {k: v for k, v in entry.items() if k != "rows"} | {"rowCount": len(rows)}
