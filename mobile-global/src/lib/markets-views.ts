@@ -35,6 +35,11 @@ export type MarketViews = {
     abstainingAgents?: string[]; confidenceScaledForFewAgents?: boolean; tierNote?: string; constants?: Record<string, number>;
     agents?: Array<{ agent: string; vote: number; confidence: number; counted: boolean; weightShare: number; contribution: number; excludedBecause?: string | null }>;
   };
+  priceHistory?: {
+    status?: string; points?: Array<{ date: string; close: number; volume?: number }>; pointCount?: number; firstDate?: string; lastDate?: string;
+    lastAgeDays?: number; stale?: boolean; currency?: string | null; source?: string | null; sourceNote?: string; adjustment?: string; gapsOver10Days?: number;
+    lastCloseVsQuotePct?: number | null; note?: string;
+  };
   peerTable?: {
     status?: string; metric?: string; scope?: string | null; sector?: string | null; sampleSize?: number; median?: number | null; mean?: number | null;
     companyValue?: number | null; cohort?: string; omittedPeers?: number; note?: string; scanCacheState?: string | null;

@@ -12,8 +12,8 @@ import { reportingCurrencyNote, reportingSuffix } from '@/lib/reporting-currency
 import { AgentSections } from '@/components/agent-sections';
 import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
-import { DisplayModeToggle, MarketsCharts, useDisplayMode } from '@/components/markets-charts';
-import { chartSpecs, showCharts, showTable } from '@/lib/markets-charts-data';
+import { DisplayModeToggle, MarketsCharts, PriceChart, useDisplayMode } from '@/components/markets-charts';
+import { chartSpecs, priceChartModel, showCharts, showTable } from '@/lib/markets-charts-data';
 import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
@@ -197,6 +197,7 @@ export default function GlobalStockDetailScreen() {
   }, [company, decision?.metrics]);
   const [displayMode, setDisplayMode] = useDisplayMode();
   const charts = useMemo(() => chartSpecs(analysis), [analysis]);
+  const priceModel = useMemo(() => priceChartModel(analysis?.marketViews?.priceHistory), [analysis]);
   const marketRows = useMemo(() => [
     ['Price', price == null ? '—' : `${priceN(price)} ${analysis?.currency || ''}`],
     ['52-week range', company?.price_52w_low == null || company?.price_52w_high == null ? '—' : `${priceN(company.price_52w_low)} – ${priceN(company.price_52w_high)}`],
@@ -383,6 +384,8 @@ export default function GlobalStockDetailScreen() {
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Display</Text>
         <DisplayModeToggle mode={displayMode} onChange={setDisplayMode} colors={colors} />
+        {showCharts(displayMode) && priceModel ? <PriceChart model={priceModel} colors={colors} /> : null}
+        {showCharts(displayMode) && !priceModel ? <Text style={[styles.body, { color: colors.textSecondary }]}>{analysis?.marketViews?.priceHistory?.note || 'No verified price history is stored for this stock; no price chart is drawn.'}</Text> : null}
         {showCharts(displayMode) ? <MarketsCharts specs={charts} colors={colors} /> : null}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Market & risk</Text>

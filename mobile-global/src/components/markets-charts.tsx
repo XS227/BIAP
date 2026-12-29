@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { LayoutChangeEvent } from 'react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
-import { DISPLAY_MODES, type ChartSpec, type DisplayMode } from '@/lib/markets-charts-data';
+import { DISPLAY_MODES, type ChartSpec, type DisplayMode, type PriceChartModel } from '@/lib/markets-charts-data';
 
 const KEY = 'biap:markets:display-mode:v1';
 const LABEL: Record<DisplayMode, string> = { table: 'Table', charts: 'Charts', both: 'Both' };
@@ -56,6 +57,40 @@ export function BarChart({ spec, colors }: { spec: ChartSpec; colors: Colors }) 
 export function MarketsCharts({ specs, colors }: { specs: ChartSpec[]; colors: Colors }) {
   if (!specs.length) return <Text style={[s.note, { color: colors.textSecondary }]}>No chart data is available for this stock; the tables show what exists.</Text>;
   return <View style={s.grid}>{specs.map((spec) => <View key={spec.id} style={s.cell}><BarChart spec={spec} colors={colors} /></View>)}</View>;
+}
+
+/** Daily closes as thin columns from the lowest stored close; tap or drag along the chart to read a date and close. No data is drawn beyond the last stored point. */
+export function PriceChart({ model, colors }: { model: PriceChartModel; colors: Colors }) {
+  const [w, setW] = useState(0);
+  const [i, setI] = useState<number | null>(null);
+  const H = 120;
+  const n = model.columns.length;
+  const colW = w > 0 ? w / n : 0;
+  const pick = (x: number) => setI(Math.max(0, Math.min(n - 1, Math.floor(x / (colW || 1)))));
+  const active = i == null ? model.last : model.columns[i];
+  const up = (model.changePct ?? 0) >= 0;
+  const tone = up ? Brand.positive : Brand.negative;
+  const f = (v: number) => v.toFixed(Math.abs(v) >= 100 ? 1 : 2);
+  return <View style={[s.card, { backgroundColor: colors.backgroundElement }]}>
+    <Text style={[s.title, { color: colors.text }]}>Price history ({model.currency || 'listing currency'})</Text>
+    <Text style={[s.note, { color: colors.text, fontWeight: '800', marginTop: 0 }]}>{active.date}: {f(active.close)} {model.currency}{model.changePct == null ? '' : ` • ${model.changePct >= 0 ? '+' : ''}${model.changePct.toFixed(1)}% over the period shown`}</Text>
+    <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+      <View style={{ justifyContent: 'space-between', height: H, width: 44 }}>
+        <Text style={[s.note, { color: colors.textSecondary, marginTop: 0 }]}>{f(model.max)}</Text><Text style={[s.note, { color: colors.textSecondary, marginTop: 0 }]}>{f(model.min)}</Text>
+      </View>
+      <Pressable accessibilityRole="adjustable" accessibilityLabel={`Price history, last close ${f(model.last.close)} on ${model.last.date}`}
+        onLayout={(e: LayoutChangeEvent) => setW(Math.round(e.nativeEvent.layout.width))}
+        onPress={(e) => pick(e.nativeEvent.locationX)} onTouchMove={(e) => pick(e.nativeEvent.locationX)}
+        style={{ flex: 1, minWidth: 0, height: H, flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderBottomColor: colors.backgroundSelected }}>
+        {model.columns.map((c, k) => <View key={c.date} style={{ width: colW || undefined, flex: colW ? undefined : 1, height: 3 + c.ratio * (H - 3), backgroundColor: tone, opacity: i == null || i === k ? 0.9 : 0.35, borderTopLeftRadius: 1, borderTopRightRadius: 1 }} />)}
+      </Pressable>
+    </View>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginLeft: 50 }}>
+      <Text style={[s.note, { color: colors.textSecondary }]}>{model.first.date}</Text><Text style={[s.note, { color: colors.textSecondary }]}>{model.last.date}</Text>
+    </View>
+    {model.stale ? <Text style={[s.note, { color: Brand.warning, fontWeight: '800' }]}>The stored history is out of date; the chart stops at its last stored day.</Text> : null}
+    {model.notes.map((t) => <Text key={t} style={[s.note, { color: colors.textSecondary }]}>{t}</Text>)}
+  </View>;
 }
 
 const s = StyleSheet.create({

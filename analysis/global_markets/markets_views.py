@@ -331,3 +331,58 @@ def metrics_audit_view(company) -> dict:
     ]
     return {"currency": reporting, "periodEnd": period, "metrics": rows,
             "note": "Every value comes from the stored filing facts and the listed price; a missing input leaves the ratio unavailable."}
+
+
+def price_history_view(company, now: Optional[datetime] = None, *, max_points: int = 260, read=None) -> dict:
+    """Stored daily closes for the price chart: the points as saved, their source and last date, and what was checked.
+
+    Only the durable history store is read (no request is made). Points are never interpolated, extended to today or averaged;
+    a stale history says so. The close is the raw close in the listing currency (the store already applies the pence-to-pound scale);
+    dividend/split adjustment is not applied to the plotted line.
+    """
+    from . import history_store as hs
+    read = read or hs.read_json
+    now = now or datetime.now(timezone.utc)
+    base = hs.history_path(company, "x").parent
+    best = None
+    try:
+        files = sorted(base.glob("*.json")) if base.is_dir() else []
+    except OSError:
+        files = []
+    for path in files:
+        data = read(path, default={})
+        pts = [p for p in (data.get("points") or []) if isinstance(p, dict)] if isinstance(data, dict) else []
+        clean = {}
+        for p in pts:
+            d, c = str(p.get("date") or "")[:10], p.get("close")
+            if len(d) == 10 and isinstance(c, (int, float)) and not isinstance(c, bool) and c > 0:
+                clean[d] = {"date": d, "close": float(c), **({"volume": float(p["volume"])} if isinstance(p.get("volume"), (int, float)) and p["volume"] >= 0 else {})}
+        if clean:
+            ordered = [clean[k] for k in sorted(clean)]
+            key = (ordered[-1]["date"], len(ordered))
+            if best is None or key > best[0]:
+                best = (key, ordered, data)
+    if best is None:
+        return {"status": "UNAVAILABLE", "points": [], "note": "No stored daily price history for this stock. Nothing is estimated."}
+    _, ordered, data = best
+    shown = ordered[-max_points:]
+    last = datetime.strptime(shown[-1]["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    age = max(0.0, (now - last).total_seconds() / 86400.0)
+    gaps = 0
+    for a, b in zip(shown, shown[1:]):
+        if (datetime.strptime(b["date"], "%Y-%m-%d") - datetime.strptime(a["date"], "%Y-%m-%d")).days > 10:
+            gaps += 1
+    quote = getattr(company, "price", None)
+    quote_date = str(getattr(company, "price_observed_at", "") or "")[:10]
+    vs_quote = None
+    if quote and quote_date == shown[-1]["date"]:
+        vs_quote = round((float(quote) / shown[-1]["close"] - 1.0) * 100.0, 2)
+    meta = data.get("metadata") or {}
+    return {"status": "AVAILABLE", "points": shown, "pointCount": len(shown), "storedPointCount": len(ordered),
+            "firstDate": shown[0]["date"], "lastDate": shown[-1]["date"], "lastAgeDays": round(age, 1), "stale": age > 7.0,
+            "currency": (data.get("identity") or {}).get("currency") or company.currency, "source": data.get("provider"),
+            "sourceNote": "Yahoo public chart data (unofficial public endpoint, not audited); the same history the Risk agent reads." if "yahoo" in str(data.get("provider") or "") else "Provider history as stored.",
+            "adjustment": "Plotted line is the raw close; dividend and split adjustment is not applied.",
+            "gapsOver10Days": gaps, "lastCloseVsQuotePct": vs_quote, "storedAt": data.get("updatedAt"),
+            "note": (f"Stored history ends {shown[-1]['date']}, {round(age)} days ago; the chart is not extended to today." if age > 7.0 else "Stored daily closes, shown as saved.")
+                    + (f" {gaps} gap(s) longer than 10 days are left as gaps." if gaps else "")}

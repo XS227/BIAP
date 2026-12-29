@@ -938,6 +938,7 @@ def _analysis_payload(
             "decisionBreakdown": markets_views.decision_breakdown(signals),
             "peerTable": peer_table,
             "metricsAudit": markets_views.metrics_audit_view(enriched),
+            "priceHistory": markets_views.price_history_view(enriched),
         },
         "distress": asdict(distress),
         "creditScoring": credit_scoring,

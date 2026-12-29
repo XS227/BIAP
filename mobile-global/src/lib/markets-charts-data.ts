@@ -51,3 +51,31 @@ export function chartSpecs(a?: GlobalAnalysis | null): ChartSpec[] {
   out.push(build('ratios', 'Financial ratios', [['Net margin', company.net_margin_pct, pct], ['Revenue growth YoY', company.revenue_yoy_pct, pct]]));
   return out.filter((c): c is ChartSpec => c !== null);
 }
+
+export type PricePoint = { date: string; close: number };
+export type PriceChartModel = {
+  columns: Array<PricePoint & { ratio: number }>; min: number; max: number; first: PricePoint; last: PricePoint; changePct: number | null;
+  currency: string; source: string; notes: string[]; stale: boolean;
+};
+
+/** Price chart from the stored closes only. Long histories are thinned by keeping real points (the last of each bucket), never by
+ *  averaging or interpolating; a stale end is stated, and an unavailable history gives no chart. */
+export function priceChartModel(history: NonNullable<GlobalAnalysis['marketViews']>['priceHistory'] | undefined, maxColumns = 120): PriceChartModel | null {
+  if (!history || history.status !== 'AVAILABLE' || !Array.isArray(history.points)) return null;
+  const pts = history.points.filter((p) => p && typeof p.date === 'string' && finite(p.close) && p.close > 0);
+  if (pts.length < 2) return null;
+  const n = Math.max(2, Math.floor(maxColumns));
+  const keep: PricePoint[] = [];
+  if (pts.length <= n) keep.push(...pts);
+  else {
+    for (let i = 0; i < n; i++) keep.push(pts[Math.round(((i + 1) * pts.length) / n) - 1]);
+  }
+  const closes = keep.map((p) => p.close);
+  const min = Math.min(...closes), max = Math.max(...closes);
+  const span = max - min || 1;
+  const first = keep[0], last = keep[keep.length - 1];
+  const notes = [history.note, history.adjustment, history.sourceNote].filter((t): t is string => Boolean(t));
+  if (keep.length < pts.length) notes.push(`Thinned from ${pts.length} to ${keep.length} stored points (actual closes kept, none averaged).`);
+  return { columns: keep.map((p) => ({ ...p, ratio: (p.close - min) / span })), min, max, first, last,
+    changePct: first.close ? ((last.close / first.close) - 1) * 100 : null, currency: history.currency || '', source: history.source || 'stored history', notes, stale: Boolean(history.stale) };
+}

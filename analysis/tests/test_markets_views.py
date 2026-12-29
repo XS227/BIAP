@@ -219,3 +219,39 @@ def test_metrics_audit_states_formula_inputs_and_gaps_without_estimating():
     empty = {m["key"]: m for m in mv.metrics_audit_view(GlobalCompany(country="US", exchange="NASDAQ", currency="USD", ticker="Y", name="Y"))["metrics"]}
     assert all(m["status"] == "UNAVAILABLE" and m["value"] is None and m["reason"] for m in empty.values())
     assert "operating cash flow" in empty["fcf"]["reason"]
+
+
+def _hist(pts, provider="yahoo-public-chart-global", ccy="USD"):
+    return {"provider": provider, "identity": {"currency": ccy}, "updatedAt": "2026-10-15T00:00:00+00:00", "points": pts}
+
+
+def test_price_history_shows_stored_closes_as_saved_and_labels_a_stale_end(tmp_path, monkeypatch):
+    c = GlobalCompany(country="US", exchange="NASDAQ", currency="USD", ticker="AMZN", name="A", price=250.0, price_observed_at="2026-12-16T21:00:00+00:00")
+    pts = [{"date": f"2026-10-{d:02d}", "close": 250.0 + d, "volume": 1e6} for d in (1, 2, 5, 6)] + [{"date": "2026-10-07", "close": -1}, {"date": "bad", "close": 5}, {"date": "2026-10-08", "close": None}]
+    v = mv.price_history_view(c, datetime(2026, 12, 29, tzinfo=timezone.utc), read=lambda path, default=None: _hist(pts), )
+    assert v["status"] == "UNAVAILABLE"            # no file exists in this tmp data root: nothing is invented
+    from global_markets import history_store as hs
+    monkeypatch.setenv("BIAP_GLOBAL_DATA_DIR", str(tmp_path))
+    hs.persist_daily_history(c, "yahoo-public-chart-global", pts)
+    v = mv.price_history_view(c, datetime(2026, 12, 29, tzinfo=timezone.utc))
+    assert v["status"] == "AVAILABLE" and [p["date"] for p in v["points"]] == ["2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06"]
+    assert v["lastDate"] == "2026-10-06" and v["stale"] is True and v["lastAgeDays"] > 80 and "not extended to today" in v["note"]
+    assert "unofficial" in v["sourceNote"] and "raw close" in v["adjustment"] and v["lastCloseVsQuotePct"] is None
+    fresh = mv.price_history_view(c, datetime(2026, 10, 8, tzinfo=timezone.utc))
+    assert fresh["stale"] is False and fresh["note"].startswith("Stored daily closes")
+
+
+def test_price_history_caps_points_flags_gaps_and_compares_with_a_same_day_quote(tmp_path, monkeypatch):
+    from global_markets import history_store as hs
+    monkeypatch.setenv("BIAP_GLOBAL_DATA_DIR", str(tmp_path))
+    c = GlobalCompany(country="GB", exchange="LSE", currency="GBP", ticker="SHEL", name="S", price=40.0, price_observed_at="2026-03-31T16:30:00+00:00")
+    from datetime import date, timedelta
+    days = [date(2025, 1, 1) + timedelta(days=i) for i in range(400)]
+    pts = [{"date": d.isoformat(), "close": 30.0 + i * 0.01} for i, d in enumerate(days) if not (date(2025, 4, 1) <= d <= date(2025, 4, 20))]
+    hs.persist_daily_history(c, "yahoo-public-chart-global", pts)
+    v = mv.price_history_view(c, datetime(2026, 2, 5, tzinfo=timezone.utc), max_points=100)
+    assert v["pointCount"] == 100 and v["storedPointCount"] == len(pts) and v["firstDate"] > "2025-09-01"
+    full = mv.price_history_view(c, datetime(2026, 2, 5, tzinfo=timezone.utc), max_points=1000)
+    assert full["gapsOver10Days"] == 1 and "gap(s) longer than 10 days" in full["note"]
+    c2 = GlobalCompany(country="GB", exchange="LSE", currency="GBP", ticker="SHEL", name="S", price=36.0, price_observed_at=f"{pts[-1]['date']}T16:30:00+00:00")
+    assert mv.price_history_view(c2, datetime(2026, 2, 5, tzinfo=timezone.utc))["lastCloseVsQuotePct"] is not None
