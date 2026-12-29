@@ -1,9 +1,12 @@
+import { queueBadge } from '@/lib/signal-display';
+import { DATA_STATUS_FA, dataStatus } from '@/lib/data-status';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BottomTabInset, Brand, Colors, Fonts, Spacing, ThemeColors } from '@/constants/theme';
 import { fetchRecommendation, formatPrice, parsePct, Recommendation, StockItem, MarketSymbolResult } from '@/lib/api';
 import { fetchMarketSymbols } from '@/lib/market-symbols';
+import { trustedHistory } from '@/lib/history-trust';
 import { fetchTsetmcHistory, fetchTsetmcQuote, PricePoint } from '@/lib/market-quote';
 import { getDemoMode } from '@/lib/demo-mode';
 import { isFavorite, toggleFavorite } from '@/lib/favorites';
@@ -14,7 +17,7 @@ import { RealTradeGate } from '@/components/real-trade-gate';
 const COMPANY_ANALYSES = [
   { key:'kpi-extract', title:'KPI', icon:'🎯' },
   { key:'financial-model', title:'مدل مالی', icon:'📈' },
-  { key:'pricing', title:'قیمت‌گذاری', icon:'💰' },
+  { key:'business-kpi', title:'KPI مالی (کدال)', icon:'📊' },
   { key:'sql', title:'SQL / داده', icon:'🗄️' },
   { key:'swot', title:'SWOT', icon:'⚔️' },
   { key:'executive-report', title:'گزارش مدیریتی', icon:'📋' },
@@ -31,7 +34,10 @@ function ExtendedMarketPanel({rec,colors}:{rec:Recommendation;colors:ThemeColors
   const m=rec.dataSource==='live'?rec.extendedMarket:null;
   if(!m)return null;
   const rows:[string,string][]=[
+    ['صورت‌های مالی (کدال)',DATA_STATUS_FA[dataStatus({present:Boolean(rec.dataAvailability?.codal)})]],
+    ['داده‌ی تکمیلی بازار',DATA_STATUS_FA[dataStatus({present:Boolean(rec.dataAvailability?.market_extended)})]],
     m.dayLow!=null&&m.dayHigh!=null?['بازه امروز',`${formatPrice(m.dayLow)} - ${formatPrice(m.dayHigh)}`]:null,
+    queueBadge({dayLow:m.dayLow,dayHigh:m.dayHigh,changePercent:rec.livePrice?.changePercent,volumeToday:m.volumeToday})?['وضعیت صف',queueBadge({dayLow:m.dayLow,dayHigh:m.dayHigh,changePercent:rec.livePrice?.changePercent,volumeToday:m.volumeToday})!.label]:null,
     m.price52wLow!=null&&m.price52wHigh!=null?['بازه ۵۲ هفته',`${formatPrice(m.price52wLow)} - ${formatPrice(m.price52wHigh)}`]:null,
     m.volumeToday!=null?['حجم معاملات امروز',m.volumeToday.toLocaleString('fa-IR')]:null,
     m.avgVolume30d!=null?['میانگین حجم ۳۰ روز',Math.round(m.avgVolume30d).toLocaleString('fa-IR')]:null,
@@ -52,12 +58,12 @@ export default function StockDetailScreen(){
  useEffect(()=>{setLoading(true);setRetryInfo(null);void resolve(false)},[resolve]);
  const retry=async()=>{setRefreshing(true);await resolve(true)};
  const pct=item?.changePercent!==undefined&&!item?.error?parsePct(item.changePercent):null;const livePrice=item&&!item.error?(item.lastPrice??item.closingPrice??null):null;const onFav=async()=>{if(symbol)setFavorite(await toggleFavorite(symbol))};
- const openCompanyAnalysis=(key:string)=>{if(!symbol)return;router.push({pathname:'/module',params:{key,code:symbol.symbol||symbol.code,companyMode:'listed'}} as never)};
+ const openCompanyAnalysis=(key:string)=>{if(!symbol)return;router.push({pathname:'/module',params:{key,code:symbol.code,name:symbol.symbol||symbol.name,companyMode:'listed'}} as never)};
  return <SafeAreaView style={[styles.safe,{backgroundColor:colors.background}]}><ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={retry} tintColor={Brand.stockGreen}/>} contentContainerStyle={[styles.content,{paddingBottom:BottomTabInset+Spacing.four}]}>
    <View style={styles.header}><Pressable onPress={()=>router.back()} style={[styles.back,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.backText,{color:colors.text}]}>← بازگشت</Text></Pressable><Text style={[styles.headerLabel,{color:colors.textSecondary}]}>جزئیات نماد</Text></View>
    {loading?<ActivityIndicator color={Brand.primary} style={{marginTop:40}}/>:symbol&&item?<><View style={[styles.priceCard,{backgroundColor:colors.backgroundElement}]}><View style={styles.head}><Pressable onPress={onFav} style={[styles.favorite,{backgroundColor:favorite?'#4c1d95':colors.backgroundSelected}]}><Text style={{fontSize:23,color:favorite?'#ffd166':colors.textSecondary}}>{favorite?'★':'☆'}</Text></Pressable><View style={styles.identity}><Text style={[styles.symbol,{color:colors.text}]}>{symbol.symbol}</Text><Text style={[styles.company,{color:colors.textSecondary}]}>{symbol.name}</Text></View></View><View style={styles.priceLine}><Text style={[styles.price,{color:colors.text}]}>{livePrice===null?'—':formatPrice(livePrice)}</Text><Text style={[styles.unit,{color:colors.textSecondary}]}>ریال</Text></View>{pct!==null?<Text style={[styles.change,{color:pct>=0?Brand.stockGreen:Brand.negative}]}>{pct>=0?'▲':'▼'} {Math.abs(pct).toFixed(2)}٪</Text>:<Text style={[styles.meta,{color:colors.textSecondary}]}>قیمت تأییدشده فعلاً دریافت نشد.</Text>}</View>
-   <View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.cardTitle,{color:colors.text}]}>تحلیل این شرکت با ماژول‌های BIAP</Text><Text style={[styles.state,{color:colors.textSecondary}]}>برای شرکت بورسی، BIAP ابتدا TSETMC / Tindex / CODAL را بررسی می‌کند. اگر یک ماژول به داده داخلی نیاز داشته باشد، فقط همان فیلدهای ناقص را درخواست می‌کند.</Text><View style={styles.analysisGrid}>{COMPANY_ANALYSES.map(m=><Pressable key={m.key} onPress={()=>openCompanyAnalysis(m.key)} style={[styles.analysisButton,{borderColor:colors.backgroundSelected}]}><Text style={styles.analysisIcon}>{m.icon}</Text><Text style={[styles.analysisText,{color:colors.text}]}>{m.title}</Text></Pressable>)}</View></View>
-   {history.length>=2?<MiniChart points={history} colors={colors}/>:<View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.state,{color:colors.textSecondary}]}>تاریخچه معتبر در دسترس نیست؛ نمودار ساختگی نمایش داده نمی‌شود.</Text></View>}
+   <View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.cardTitle,{color:colors.text}]}>تحلیل این شرکت با ماژول‌های BIAP</Text><Text style={[styles.state,{color:colors.textSecondary}]}>برای شرکت بورسی، BIAP ابتدا TSETMC / CODAL را بررسی می‌کند. اگر یک ماژول به داده داخلی نیاز داشته باشد، فقط همان فیلدهای ناقص را درخواست می‌کند.</Text><View style={styles.analysisGrid}>{COMPANY_ANALYSES.map(m=><Pressable key={m.key} onPress={()=>openCompanyAnalysis(m.key)} style={[styles.analysisButton,{borderColor:colors.backgroundSelected}]}><Text style={styles.analysisIcon}>{m.icon}</Text><Text style={[styles.analysisText,{color:colors.text}]}>{m.title}</Text></Pressable>)}<Pressable key='ai' onPress={()=>{if(symbol)router.push({pathname:'/ai-analysis',params:{code:symbol.code,name:symbol.symbol||symbol.name}} as never)}} style={[styles.analysisButton,{borderColor:colors.backgroundSelected}]}><Text style={styles.analysisIcon}>🤖</Text><Text style={[styles.analysisText,{color:colors.text}]}>تحلیل با هوش مصنوعی</Text></Pressable><Pressable key='audit' onPress={()=>{if(symbol)router.push({pathname:'/audit',params:{code:symbol.code,name:symbol.symbol||symbol.name}} as never)}} style={[styles.analysisButton,{borderColor:colors.backgroundSelected}]}><Text style={styles.analysisIcon}>🧾</Text><Text style={[styles.analysisText,{color:colors.text}]}>تحلیل حسابرسی</Text></Pressable></View></View>
+   {trustedHistory(history).length>=2?<MiniChart points={trustedHistory(history)} colors={colors}/>:<View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.state,{color:colors.textSecondary}]}>داده کافی نیست؛ تاریخچه‌ی معتبر برای روند ۶۰ روز موجود نیست.</Text></View>}
    <View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Row label="آخرین قیمت" value={`${formatPrice(item.lastPrice)} ریال`} colors={colors}/><Row label="قیمت پایانی" value={`${formatPrice(item.closingPrice)} ریال`} colors={colors}/><Row label="قیمت دیروز" value={`${formatPrice(item.yesterdayPrice)} ریال`} colors={colors}/><Row label="شناسه بازار" value={symbol.code} colors={colors}/></View>
    {rec?<ExtendedMarketPanel rec={rec} colors={colors}/>:null}
    {rec?<><KiashaDecisionCard rec={rec} colors={colors} demo={demo}/>{demo?<View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><View style={styles.head}><View style={styles.demoBadge}><Text style={styles.demoBadgeText}>DEMO</Text></View><Text style={[styles.cardTitle,{color:colors.text}]}>حالت آزمایشی فعال</Text></View><Text style={[styles.state,{color:colors.textSecondary}]}>معامله آزمایشی در Demo-wallet انجام می‌شود و به کارگزاری ارسال نمی‌شود.</Text></View>:<RealTradeGate colors={colors}/>}<RecommendationCard rec={rec} colors={colors}/></>:<View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.cardTitle,{color:colors.text}]}>تحلیل کیا‌شا دریافت نشد</Text><Text style={[styles.state,{color:colors.textSecondary}]}>می‌توانید دوباره تلاش کنید. اگر منبع داده همچنان پاسخ ندهد، نتیجه به‌صورت شفاف ثبت می‌شود.</Text><Pressable disabled={refreshing} onPress={retry} style={[styles.retry,{backgroundColor:Brand.primary,opacity:refreshing?0.65:1}]}>{refreshing?<ActivityIndicator color="#fff"/>:<Text style={styles.retryText}>تلاش دوباره برای تحلیل کیا‌شا</Text>}</Pressable>{retryInfo?<Text style={[styles.retryResult,{color:retryInfo.ok?Brand.positive:Brand.warning}]}>{retryInfo.ok?'✓ تلاش انجام شد و داده تأییدشده دریافت شد.':'تلاش انجام شد، اما هنوز داده تأییدشده در دسترس نیست.'}{'  '}• {new Date(retryInfo.at).toLocaleTimeString('fa-IR')}</Text>:null}</View>}

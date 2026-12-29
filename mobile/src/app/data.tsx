@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { displaySymbol } from '@/lib/data-status';
 import { Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -64,7 +65,7 @@ export default function DataScreen() {
             <Pressable onPress={openListed} style={[styles.action, { backgroundColor: colors.backgroundElement, borderColor: '#16a34a55' }]}>
               <Text style={styles.icon}>🏢</Text>
               <Text style={[styles.actionTitle, { color: colors.text }]}>شرکت بورسی / فرابورسی</Text>
-              <Text style={[styles.actionText, { color: colors.textSecondary }]}>انتخاب نماد و دریافت خودکار Tindex / TSETMC / CODAL</Text>
+              <Text style={[styles.actionText, { color: colors.textSecondary }]}>انتخاب نماد و دریافت خودکار TSETMC / CODAL</Text>
             </Pressable>
             <Pressable onPress={openPrivate} style={[styles.action, { backgroundColor: colors.backgroundElement, borderColor: colors.backgroundSelected }]}>
               <Text style={styles.icon}>🔌</Text>
@@ -75,14 +76,14 @@ export default function DataScreen() {
 
           <View style={[styles.card, { backgroundColor: colors.backgroundElement, borderColor: selectedCompany ? '#16a34a66' : colors.backgroundSelected }]}>
             <View style={styles.cardHead}>
-              <View style={[styles.badge, { backgroundColor: selectedCompany ? '#14532d' : '#374151' }]}><Text style={styles.badgeText}>{selectedCompany ? 'LISTED LIVE' : 'SELECT'}</Text></View>
+              <View style={[styles.badge, { backgroundColor: selectedCompany ? '#14532d' : '#374151' }]}><Text style={styles.badgeText}>{selectedCompany ? 'بورسی • داده‌ی ذخیره‌شده' : 'انتخاب شرکت'}</Text></View>
               <Text style={[styles.cardTitle, { color: colors.text }]}>داده عمومی شرکت بورسی</Text>
             </View>
             {selectedCompany ? (
               <>
-                <Text style={[styles.companyName, { color: colors.text }]}>{selectedCompany.symbol} • {selectedCompany.name || selectedCompany.code}</Text>
+                <Text style={[styles.companyName, { color: colors.text }]}>{displaySymbol(selectedCompany.symbol, selectedCompany.name)} • {selectedCompany.name && !/^\d{5,}$/.test(selectedCompany.name) ? selectedCompany.name : ''}</Text>
                 <Text style={[styles.source, { color: colors.textSecondary }]}>
-                  {selectedCompany.market || 'TSE / IFB'} • دیتابیس پایدار BIAP • حداقل روزانه از Tindex، baseline دوره‌ای از TSETMC/CODAL
+                  {selectedCompany.market || 'TSE / IFB'} • دیتابیس پایدار BIAP • حداقل روزانه از TSETMC، baseline دوره‌ای از TSETMC/CODAL
                 </Text>
                 <Text style={[styles.autoNote, { color: Brand.positive }]}>KPI، SQL / Data Query و Financial Model بدون آپلود فایل از همین شرکت خوانده می‌شوند.</Text>
                 <View style={styles.buttonRow}>

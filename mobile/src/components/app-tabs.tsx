@@ -29,6 +29,8 @@ export default function AppTabs({ onLogout }: Props) {
         <Tabs.Screen name="more" options={{ title: 'بیشتر', tabBarActiveTintColor: colors.text, tabBarIcon: ({ size }) => <TabIcon symbol="☰" size={size} /> }} />
 
         {/* Reachable by navigation, hidden from the footer */}
+        <Tabs.Screen name="crm" options={{ href: null }} />
+        <Tabs.Screen name="sql" options={{ href: null }} />
         <Tabs.Screen name="orders" options={{ href: null }} />
         <Tabs.Screen name="portfolio" options={{ href: null }} />
         <Tabs.Screen name="favorites" options={{ href: null }} />
@@ -42,6 +44,8 @@ export default function AppTabs({ onLogout }: Props) {
         <Tabs.Screen name="modules" options={{ href: null }} />
         <Tabs.Screen name="module" options={{ href: null }} />
         <Tabs.Screen name="profile" options={{ href: null }} />
+        <Tabs.Screen name="ai-analysis" options={{ href: null }} />
+        <Tabs.Screen name="audit" options={{ href: null }} />
         <Tabs.Screen name="search" options={{ href: null }} />
       </Tabs>
     </LogoutContext.Provider>

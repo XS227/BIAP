@@ -1,10 +1,13 @@
 import { useCallback, useState } from 'react';
+import { displaySymbol } from '@/lib/data-status';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing, ThemeColors } from '@/constants/theme';
 import { getBusinessDataset } from '@/lib/business-data';
 import { getDemoMode, setDemoMode } from '@/lib/demo-mode';
 import { getSelectedListedCompany, ListedCompanySummary } from '@/lib/listed-company-selection';
+import { fetchReadiness } from '@/lib/iran-modules-api';
+import { readinessText } from '@/lib/iran-module-blocks';
 
 type ModuleItem = { key: string; title: string; subtitle: string; icon: string; href?: '/market' | '/portfolio' | '/kiasha' };
 type ModuleGroup = { key: string; title: string; accent: string; items: ModuleItem[] };
@@ -17,7 +20,7 @@ const GROUPS: ModuleGroup[] = [
   ]},
   { key: 'data', title: 'تحلیل داده', accent: Brand.dataViolet, items: [
     { key: 'eda', title: 'EDA Explorer', subtitle: 'تحلیل اکتشافی و الگوها', icon: '🔬' },
-    { key: 'sql', title: 'SQL Query', subtitle: 'Query روی context واقعی شرکت بورسی', icon: '🗄️' },
+    { key: 'sql', title: 'SQL Query', subtitle: 'Query روی context واقعی شرکت بورسی', icon: '💾' },
     { key: 'anomaly', title: 'تشخیص ناهنجاری', subtitle: 'Outlier و رفتار غیرعادی', icon: '🚨' },
     { key: 'forecast', title: 'پیش‌بینی آماری', subtitle: 'روند و سری زمانی', icon: '📉' },
     { key: 'journey', title: 'Journey Map', subtitle: 'مسیر مشتری و نقاط اصطکاک', icon: '🗺️' },
@@ -25,7 +28,7 @@ const GROUPS: ModuleGroup[] = [
     { key: 'behavior', title: 'رفتار کاربر', subtitle: 'Funnel، Churn و الگوی استفاده', icon: '🧭' },
   ]},
   { key: 'kpi', title: 'KPI و داشبورد', accent: Brand.primary, items: [
-    { key: 'kpi-extract', title: 'استخراج KPI', subtitle: 'KPI عمومی از Tindex/TSETMC/CODAL', icon: '🎯' },
+    { key: 'kpi-extract', title: 'استخراج KPI', subtitle: 'KPI عمومی از TSETMC/CODAL', icon: '🎯' },
     { key: 'dashboard', title: 'BI Dashboard', subtitle: 'داشبورد مدیریتی', icon: '📊' },
     { key: 'governance', title: 'KPI Governance', subtitle: 'مالک، هدف و چرخه شاخص', icon: '📏' },
     { key: 'report', title: 'گزارش تحلیلی', subtitle: 'خلاصه قابل ارائه', icon: '📋' },
@@ -34,7 +37,7 @@ const GROUPS: ModuleGroup[] = [
     { key: 'business-kpi', title: 'داشبورد KPI کسب‌وکار', subtitle: 'شاخص‌های عمومی + داده داخلی اختیاری', icon: '🎯' },
     { key: 'swot', title: 'SWOT + رقبا', subtitle: 'رقبا و موقعیت بازار', icon: '⚔️' },
     { key: 'market-entry', title: 'فرصت و ورود به بازار', subtitle: 'شواهد بازار و اولویت‌ها', icon: '🌍' },
-    { key: 'crm', title: 'CRM + Pipeline', subtitle: 'Lead Scoring، Pipeline و پیگیری', icon: '👥' },
+    { key: 'crm', title: 'CRM + Pipeline', subtitle: 'Lead Scoring، Pipeline و پیگیری', icon: '📇' },
     { key: 'campaign', title: 'کمپین بازاریابی', subtitle: 'هدف، کانال و پیام', icon: '📣' },
     { key: 'pricing', title: 'قیمت‌گذاری هوشمند', subtitle: 'سناریوهای قیمت', icon: '💰' },
     { key: 'plan', title: 'Business Plan', subtitle: 'طرح کسب‌وکار', icon: '📄' },
@@ -54,18 +57,26 @@ function ModuleCard({ item, colors, accent, state, selected }: { item: ModuleIte
       router.push(item.href);
       return;
     }
+    if (item.key === 'crm') {
+      router.push('/crm' as never);
+      return;
+    }
+    if (item.key === 'sql') {
+      router.push({ pathname: '/sql', params: selected ? { code: selected.code } : {} } as never);
+      return;
+    }
     if (!selected) {
       router.push({ pathname: '/data-connect', params: { key: item.key, companyMode: 'listed' } } as never);
       return;
     }
-    router.push({ pathname: '/module', params: { key: item.key, companyMode: 'listed', code: selected.code } } as never);
+    router.push({ pathname: '/module', params: { key: item.key, companyMode: 'listed', code: selected.code, name: selected.symbol } } as never);
   };
   return (
     <Pressable onPress={open} style={({ pressed }) => [styles.moduleCard, { backgroundColor: colors.backgroundElement, opacity: pressed ? 0.75 : 1 }]}>
       <View style={[styles.moduleIcon, { backgroundColor: `${accent}22` }]}><Text style={styles.moduleEmoji}>{item.icon}</Text></View>
       <Text style={[styles.moduleTitle, { color: colors.text }]}>{item.title}</Text>
       <Text style={[styles.moduleSubtitle, { color: colors.textSecondary }]}>{item.subtitle}</Text>
-      <Text style={[styles.state, { color: state === 'LIVE' || state.startsWith('LISTED') ? Brand.stockGreen : state === 'DEMO' ? '#a78bfa' : colors.textSecondary }]}>{state}</Text>
+      <Text style={[styles.state, { color: state === 'آماده' || state === 'داده‌ی BIAP' || state.startsWith('بورسی') ? Brand.stockGreen : state === 'ناقص' ? Brand.warning : state === 'داده ناکافی' ? Brand.negative : state === 'نمایشی' ? '#a78bfa' : colors.textSecondary }]}>{state}</Text>
     </Pressable>
   );
 }
@@ -76,22 +87,27 @@ export default function ModulesScreen() {
   const [demo, setDemo] = useState(false);
   const [companyConnected, setCompanyConnected] = useState(false);
   const [selected, setSelected] = useState<ListedCompanySummary | null>(null);
+  const [readiness, setReadiness] = useState<Record<string, { status: string; missing: string[] }> | null>(null);
 
   const refreshStatus = useCallback(async () => {
     const [d, dataset, listed] = await Promise.all([getDemoMode(), getBusinessDataset(), getSelectedListedCompany()]);
     setDemo(d);
     setCompanyConnected(Boolean(dataset?.rows.length));
     setSelected(listed);
+    if (listed?.code) {
+      const r = await fetchReadiness(listed.code);
+      setReadiness(r.ok ? r.data.modules : null);
+    } else setReadiness(null);
   }, []);
   useFocusEffect(useCallback(() => { refreshStatus(); }, [refreshStatus]));
   const toggle = async () => { const next = !demo; await setDemoMode(next); setDemo(next); };
 
   const stateFor = (group: string) => {
-    if (group === 'investment') return 'LIVE';
-    if (demo) return 'DEMO';
-    if (selected) return `LISTED • ${selected.symbol}`;
-    if (companyConnected) return 'PRIVATE DATA';
-    return 'SELECT LISTED COMPANY';
+    if (group === 'investment') return 'داده‌ی BIAP';
+    if (demo) return 'نمایشی';
+    if (selected) return `بورسی • ${displaySymbol(selected.symbol, selected.name)}`;
+    if (companyConnected) return 'داده‌ی شرکتی';
+    return 'شرکتی انتخاب نشده';
   };
 
   // Listed-company selection is the primary path. Private CSV/Excel remains
@@ -113,25 +129,25 @@ export default function ModulesScreen() {
           <View style={[styles.hero, { backgroundColor: colors.backgroundElement }]}>
             <Text style={styles.heroMark}>BIAP V2</Text>
             <Text style={[styles.heroTitle, { color: colors.text }]}>شرکت بورسی را انتخاب کنید؛ داده عمومی را BIAP خودش می‌آورد</Text>
-            <Text style={[styles.heroBody, { color: colors.textSecondary }]}>در Real Mode، KPI، SQL، Financial Model و تحلیل‌های عمومی از داده پایدار Tindex / TSETMC / CODAL استفاده می‌کنند. Excel/CSV فقط برای فیلدهای داخلی لازم است.</Text>
+            <Text style={[styles.heroBody, { color: colors.textSecondary }]}>در Real Mode، KPI، SQL، Financial Model و تحلیل‌های عمومی از داده پایدار TSETMC / CODAL استفاده می‌کنند. Excel/CSV فقط برای فیلدهای داخلی لازم است.</Text>
           </View>
 
           <View style={[styles.controlCard, { backgroundColor: colors.backgroundElement }]}>
             <View style={{ flex: 1, alignItems: 'flex-end' }}>
               <Text style={[styles.controlTitle, { color: colors.text }]}>حالت ماژول‌ها: {demo ? 'Demo' : 'Real'}</Text>
-              <Text style={[styles.controlSub, { color: colors.textSecondary }]}>{selected ? `شرکت بورسی انتخاب‌شده: ${selected.symbol}${selected.name ? ` • ${selected.name}` : ''}` : companyConnected ? 'داده خصوصی متصل است؛ برای مسیر بورسی یک شرکت انتخاب کنید.' : 'هنوز شرکت بورسی انتخاب نشده است.'}</Text>
+              <Text style={[styles.controlSub, { color: colors.textSecondary }]}>{selected ? `شرکت بورسی انتخاب‌شده: ${displaySymbol(selected.symbol, selected.name)}${selected.name ? ` • ${selected.name}` : ''}` : companyConnected ? 'داده خصوصی متصل است؛ برای مسیر بورسی یک شرکت انتخاب کنید.' : 'هنوز شرکت بورسی انتخاب نشده است.'}</Text>
             </View>
             <Pressable onPress={toggle} style={[styles.modeButton, { backgroundColor: demo ? '#7048e8' : Brand.stockGreen }]}><Text style={styles.modeButtonText}>{demo ? 'DEMO' : 'REAL'}</Text></Pressable>
           </View>
 
           <Pressable onPress={openDataConnections} style={[styles.connect, { borderColor: selected ? Brand.stockGreen : Brand.primary }]}>
-            <Text style={[styles.connectText, { color: selected ? Brand.stockGreen : Brand.primary }]}>{selected ? `تغییر شرکت بورسی • ${selected.symbol}` : 'انتخاب شرکت بورسی / فرابورسی'}</Text>
+            <Text style={[styles.connectText, { color: selected ? Brand.stockGreen : Brand.primary }]}>{selected ? `تغییر شرکت بورسی • ${displaySymbol(selected.symbol, selected.name)}` : 'انتخاب شرکت بورسی / فرابورسی'}</Text>
           </Pressable>
 
           {GROUPS.map(group => (
             <View key={group.key} style={styles.group}>
               <View style={styles.groupHead}><View style={[styles.dot, { backgroundColor: group.accent }]} /><Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text></View>
-              <View style={styles.grid}>{group.items.map(item => <ModuleCard key={item.key} item={item} colors={colors} accent={group.accent} state={stateFor(group.key)} selected={selected} />)}</View>
+              <View style={styles.grid}>{group.items.map(item => <ModuleCard key={item.key} item={item} colors={colors} accent={group.accent} state={readiness && readiness[item.key] ? readinessText(readiness[item.key].status) : item.key === 'sql' ? (selected ? 'پرس‌وجوی فقط‌خواندنی' : stateFor(group.key)) : stateFor(group.key)} selected={selected} />)}</View>
             </View>
           ))}
 
