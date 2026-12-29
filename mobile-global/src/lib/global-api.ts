@@ -468,6 +468,7 @@ export type GlobalPortfolioResponse = {
     objectives?: string[];
     liquidityNeed?: string;
     maxDrawdownComfortPct?: number | null;
+    drawdownNote?: string;
     capital?: number;
     baseCurrency?: string;
     notes?: string;

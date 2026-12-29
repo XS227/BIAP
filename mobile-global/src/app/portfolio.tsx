@@ -1,3 +1,4 @@
+import { exposureLines, portfolioExposure } from '@/lib/portfolio-exposure';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -409,6 +410,7 @@ export default function GlobalPortfolioScreen() {
 
   const proposal = result?.proposal;
   const allocations = proposal?.allocations || [];
+  const exposure = useMemo(() => portfolioExposure(allocations.map((a) => ({ ...a, sector: ((result?.analyses || []).find((x) => analysisKey(x) === `${a.country || ''}:${a.exchange || ''}:${a.ticker || ''}`) as { company?: { sector?: string | null } } | undefined)?.company?.sector ?? null })), proposal?.cash_pct, null, null), [allocations, result, proposal]);
   const analysisMap = useMemo(() => new Map((result?.analyses || []).map((analysis) => [analysisKey(analysis), analysis])), [result]);
   const candidateEvidence = useMemo(() => {
     const analyses = result?.analyses || [];
@@ -538,6 +540,7 @@ export default function GlobalPortfolioScreen() {
             <Text style={[s.cardTitle, { color: colors.text }]}>{String(result.profileAssessment.label || 'BALANCED').replace(/_/g, ' ')}</Text>
             <Text style={[s.body, { color: colors.textSecondary }]}>Horizon {result.profileAssessment.horizon || horizon} • Liquidity need {result.profileAssessment.liquidityNeed || liquidityNeed} • Drawdown comfort {result.profileAssessment.maxDrawdownComfortPct ?? drawdownComfort}%</Text>
             <Text style={[s.body, { color: colors.textSecondary }]}>Priorities: {(result.profileAssessment.objectives || objectives).join(' • ') || 'general'}</Text>
+            {result.profileAssessment.drawdownNote ? <Text style={[s.tiny, { color: colors.textSecondary, marginTop: 4 }]}>{result.profileAssessment.drawdownNote}</Text> : null}
           </View> : null}
           {notes.length ? <View style={[s.card, { backgroundColor: colors.backgroundElement, marginTop: 8 }]}>{notes.map((note) => <Text key={note} style={[s.tiny, { color: colors.textSecondary }]}>• {note}</Text>)}</View> : null}
           {error ? <Text style={[s.error, { color: Brand.warning }]}>{error}</Text> : null}
@@ -608,6 +611,11 @@ export default function GlobalPortfolioScreen() {
               );
             })}
 
+            {exposure ? <View style={[s.card, { backgroundColor: colors.backgroundElement, marginTop: 10 }]}>
+              <Text style={[s.cardTitle, { color: colors.text }]}>Exposure and concentration</Text>
+              {exposureLines(exposure).map((line, i) => <Text key={`${i}-${line}`} style={[s.body, { color: line.includes('above') || line.includes('no sector') ? Brand.warning : colors.textSecondary, marginTop: 3 }]}>{line}</Text>)}
+              <Text style={[s.tiny, { color: colors.textSecondary, marginTop: 4 }]}>Computed from the proposed weights only. It does not change the proposal.</Text>
+            </View> : null}
             {allocations.length ? <>
               <Text style={[s.section, { color: colors.text }]}>Final analytical summary</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
