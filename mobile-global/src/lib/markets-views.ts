@@ -248,3 +248,24 @@ export function governanceLines(views: MarketViews | undefined, hasInvestmentRan
   if (g.reviewTriggers?.length) out.push(`Sent to review when: ${g.reviewTriggers.join('; ')}.`);
   return out.filter(Boolean);
 }
+
+export type DataAgeNote = { text: string; level: 'ok' | 'stale' | 'missing' };
+
+/**
+ * One-line data age for a stock inside a list or proposal. It repeats the server's own limits (price 7 days, statements 550 days unless
+ * the server sent others) and never fills a missing age: unknown stays "not available" and is flagged, not treated as fresh.
+ */
+export function dataAgeNote(views?: MarketViews): DataAgeNote {
+  const f = views?.freshness;
+  const priceAge = f?.price?.ageDays;
+  const stmtAge = f?.statements?.periodAgeDays;
+  const priceLimit = f?.price?.limitDays ?? 7;
+  const stmtLimit = f?.statements?.limitDays ?? 550;
+  const known = (v?: number | null): v is number => typeof v === 'number' && Number.isFinite(v);
+  const parts = [`price ${days(priceAge)} old`, `statements ${days(stmtAge)} old`].join(', ');
+  if (!known(priceAge) || !known(stmtAge)) return { text: `Data age: ${parts} (an age is missing, so freshness is unconfirmed).`, level: 'missing' };
+  const late: string[] = [];
+  if (priceAge > priceLimit) late.push(`price older than the ${priceLimit}-day limit`);
+  if (stmtAge > stmtLimit) late.push(`statements older than the ${stmtLimit}-day limit`);
+  return late.length ? { text: `Data age: ${parts}. Stale: ${late.join(' and ')}.`, level: 'stale' } : { text: `Data age: ${parts}.`, level: 'ok' };
+}

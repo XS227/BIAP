@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import { dataAgeNote } from '@/lib/markets-views';
 import { contentMaxWidth, layoutClass, responsiveStyles } from '@/lib/layout-class';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import {
@@ -611,6 +612,7 @@ export default function GlobalPortfolioScreen() {
                     <Text style={[s.weight, { color: Brand.primary }]}>{n(allocation.weight_pct, 1)}%</Text>
                   </View>
                   <Text style={[s.tiny, { color: colors.textSecondary }]}>Amount {n(allocation.amount_base_currency)} {baseCurrency.toUpperCase()} • Score {n(allocation.score, 3)} • Confidence {pc(allocation.confidence)}</Text>
+                  {(() => { const age = dataAgeNote(analysis?.marketViews); return <Text style={[s.tiny, { color: age.level === 'ok' ? colors.textSecondary : Brand.warning, marginTop: 2 }]}>{age.text}</Text>; })()}
                   <Text style={[s.why, { color: Brand.positive }]}>Why selected: {factors.why}</Text>
                   <Text style={[s.caution, { color: factors.caution.startsWith('No material') ? colors.textSecondary : Brand.warning }]}>Remaining cautions: {factors.caution}</Text>
                 </View>

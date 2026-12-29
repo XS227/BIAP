@@ -144,3 +144,16 @@ test('governance lines state the role, thresholds and the relation to the invest
   assert.match(on, /accept at 0\.55 or above, human review from 0\.35 up to 0\.55, abstain below 0\.35/); assert.match(on, /Hard blocks: Evidence BLOCK\./); assert.match(on, /Sent to review when: Evidence WARN\./);
   assert.deepEqual(governanceLines(undefined, true), []);
 });
+
+test('dataAgeNote: ok, stale on either limit, and unknown ages are never treated as fresh', async () => {
+  const { dataAgeNote } = await import('../src/lib/markets-views.ts');
+  const mk = (p, s, pl, sl) => ({ freshness: { price: { ageDays: p, limitDays: pl }, statements: { periodAgeDays: s, limitDays: sl } } });
+  assert.equal(dataAgeNote(mk(2, 200)).level, 'ok');
+  assert.equal(dataAgeNote(mk(7, 550)).level, 'ok', 'exactly at a limit is still inside it');
+  const lateP = dataAgeNote(mk(75, 200)); assert.equal(lateP.level, 'stale'); assert.match(lateP.text, /price older than the 7-day limit/);
+  const lateS = dataAgeNote(mk(1, 600)); assert.equal(lateS.level, 'stale'); assert.match(lateS.text, /statements older than the 550-day limit/);
+  assert.match(dataAgeNote(mk(75, 600)).text, /price older.* and statements older/);
+  for (const v of [undefined, {}, mk(null, 100), mk(2, undefined), mk(Number.NaN, 5)]) assert.equal(dataAgeNote(v).level, 'missing');
+  assert.match(dataAgeNote(undefined).text, /not available/);
+  assert.equal(dataAgeNote(mk(10, 100, 14, 550)).level, 'ok', 'the server limit is honoured');
+});
