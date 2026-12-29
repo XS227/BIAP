@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Brand, Fonts, Radius, Spacing } from '@/constants/theme';
+import { chartBasis, contentMaxWidth, layoutClass } from '@/lib/layout-class';
 import { DISPLAY_MODES, type ChartSpec, type DisplayMode, type PriceChartModel } from '@/lib/markets-charts-data';
 
 const KEY = 'biap:markets:display-mode:v1';
@@ -56,7 +57,9 @@ export function BarChart({ spec, colors }: { spec: ChartSpec; colors: Colors }) 
 
 export function MarketsCharts({ specs, colors }: { specs: ChartSpec[]; colors: Colors }) {
   if (!specs.length) return <Text style={[s.note, { color: colors.textSecondary }]}>No chart data is available for this stock; the tables show what exists.</Text>;
-  return <View style={s.grid}>{specs.map((spec) => <View key={spec.id} style={s.cell}><BarChart spec={spec} colors={colors} /></View>)}</View>;
+  const win = useWindowDimensions().width;
+  const width = Math.min(win - 32, contentMaxWidth(layoutClass(win)));
+  return <View style={s.grid}>{specs.map((spec) => <View key={spec.id} style={[s.cell, { flexBasis: chartBasis(width) }]}><BarChart spec={spec} colors={colors} /></View>)}</View>;
 }
 
 /** Daily closes as thin columns from the lowest stored close; tap or drag along the chart to read a date and close. No data is drawn beyond the last stored point. */
