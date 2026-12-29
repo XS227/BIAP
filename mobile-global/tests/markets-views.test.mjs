@@ -66,3 +66,28 @@ test('source rows label cached copies and derived metrics, fold duplicates and k
   assert.equal(sourceLines({}), null);
   for (const row of r.rows) assert.doesNotMatch(row.title + row.meta, PERSIAN);
 });
+
+test('the distress explainer gives formulas and limits and does not imply a validated horizon', async () => {
+  const { distressExplainer } = await import('../src/lib/markets-views.ts');
+  const t = distressExplainer().join('\n');
+  assert.match(t, /not market risk/);
+  assert.match(t, /6\.56 x working capital\/total assets \+ 3\.26 x retained earnings/);
+  assert.match(t, /-4\.3 - 4\.5 x net income\/total assets \+ 5\.7 x total liabilities\/total assets - 0\.004/);
+  assert.match(t, /no stated forecast horizon and is not a validated forecast/);
+  assert.match(t, /insufficient data instead of a score/);
+  assert.doesNotMatch(t, PERSIAN);
+  assert.doesNotMatch(t, /1[- ]year|12[- ]month/i);
+});
+
+test('large financial numbers get readable units and an explicit currency', async () => {
+  const { compactAmount } = await import('../src/lib/markets-views.ts');
+  assert.equal(compactAmount(716_924_000_000), '716.92 B');
+  assert.equal(compactAmount(2_712_583_875_443, 'USD'), '2.71 T USD');
+  assert.equal(compactAmount(-1_250_000, 'EUR'), '-1.25 M EUR');
+  assert.equal(compactAmount(45_300), '45.30 K');
+  assert.equal(compactAmount(12), '12');
+  assert.equal(compactAmount(0), '0');
+  assert.equal(compactAmount(null), 'not available');
+  assert.equal(compactAmount(Number.NaN), 'not available');
+  assert.equal(compactAmount(1e9, 'usd'), '1.00 B');
+});

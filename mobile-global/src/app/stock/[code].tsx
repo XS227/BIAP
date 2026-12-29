@@ -12,7 +12,9 @@ import { reportingCurrencyNote, reportingSuffix } from '@/lib/reporting-currency
 import { AgentSections } from '@/components/agent-sections';
 import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
-import { betaText, comparisonLines, dividendText, freshnessLines, sourceLines } from '@/lib/markets-views';
+import { DisplayModeToggle, MarketsCharts, useDisplayMode } from '@/components/markets-charts';
+import { chartSpecs, showCharts, showTable } from '@/lib/markets-charts-data';
+import { betaText, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, sourceLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -193,6 +195,8 @@ export default function GlobalStockDetailScreen() {
       roaPct: server.roaPct ?? ratio(company?.net_income, company?.total_assets, true),
     };
   }, [company, decision?.metrics]);
+  const [displayMode, setDisplayMode] = useDisplayMode();
+  const charts = useMemo(() => chartSpecs(analysis), [analysis]);
   const marketRows = useMemo(() => [
     ['Price', price == null ? '—' : `${priceN(price)} ${analysis?.currency || ''}`],
     ['52-week range', company?.price_52w_low == null || company?.price_52w_high == null ? '—' : `${priceN(company.price_52w_low)} – ${priceN(company.price_52w_high)}`],
@@ -203,12 +207,12 @@ export default function GlobalStockDetailScreen() {
     [analysis?.country === 'DE' ? 'Volume / 30d avg. (Xetra only)' : 'Volume / 30d avg.', `${n(company?.volume_today, 0)} / ${n(company?.avg_volume_30d, 0)}`],
   ], [company, price, analysis?.currency, analysis?.country, analysis?.marketViews]);
   const valuationRows = useMemo(() => [
-    ['Market cap', n(company?.market_cap, 0)], ['P/E', n(company?.pe)], ['P/B', n(company?.pb)], ['EV/EBITDA', n(company?.ev_ebitda)], ['Peer benchmark P/E', n(company?.sector_pe)],
+    ['Market cap', compactAmount(company?.market_cap, analysis?.currency)], ['P/E', n(company?.pe)], ['P/B', n(company?.pb)], ['EV/EBITDA', n(company?.ev_ebitda)], ['Peer benchmark P/E', n(company?.sector_pe)],
     ['Dividend yield', dividendText(analysis?.marketViews, company?.dividend_yield_pct)], [`EPS${reportingSuffix(company)}`, n(company?.eps)], [`Book value / share${reportingSuffix(company)}`, n(company?.book_value_per_share)],
   ], [company, analysis?.marketViews]);
   const financialRows = useMemo(() => [
-    [`Revenue${reportingSuffix(company)}`, n(company?.revenue, 0)], ['Revenue YoY', pct(company?.revenue_yoy_pct)], [`Net income${reportingSuffix(company)}`, n(company?.net_income, 0)], ['Net margin', pct(company?.net_margin_pct)],
-    [`Assets${reportingSuffix(company)}`, n(company?.total_assets, 0)], [`Liabilities${reportingSuffix(company)}`, n(company?.total_liabilities, 0)], [`Equity${reportingSuffix(company)}`, n(company?.total_equity, 0)], [`Operating cash flow${reportingSuffix(company)}`, n(company?.operating_cash_flow, 0)], [`Free cash flow${reportingSuffix(company)}`, n(company?.free_cash_flow, 0)], [`Debt${reportingSuffix(company)}`, n(company?.total_debt, 0)],
+    [`Revenue${reportingSuffix(company)}`, compactAmount(company?.revenue)], ['Revenue YoY', pct(company?.revenue_yoy_pct)], [`Net income${reportingSuffix(company)}`, compactAmount(company?.net_income)], ['Net margin', pct(company?.net_margin_pct)],
+    [`Assets${reportingSuffix(company)}`, compactAmount(company?.total_assets)], [`Liabilities${reportingSuffix(company)}`, compactAmount(company?.total_liabilities)], [`Equity${reportingSuffix(company)}`, compactAmount(company?.total_equity)], [`Operating cash flow${reportingSuffix(company)}`, compactAmount(company?.operating_cash_flow)], [`Free cash flow${reportingSuffix(company)}`, compactAmount(company?.free_cash_flow)], [`Debt${reportingSuffix(company)}`, compactAmount(company?.total_debt)],
   ], [company]);
 
   const valuationMissing = [
@@ -341,6 +345,7 @@ export default function GlobalStockDetailScreen() {
           {distress?.synthetic_credit_band ? <Text style={[styles.agentConfidence, { color: colors.textSecondary }]}>Internal risk band (illustrative): {friendly(distress.synthetic_credit_band)}</Text> : null}
           {distress?.positive_block ? <Text style={[styles.warning, { color: Brand.negative }]}>Positive-decision safety gate active.</Text> : null}
           {distress?.missing_inputs?.length ? <Text style={[styles.warning, { color: Brand.warning }]}>Not guessed: {distress.missing_inputs.join(', ')}</Text> : null}
+          {distressExplainer().map((line) => <Text key={line} style={[styles.agentReason, { color: colors.textSecondary, fontSize: 11, marginTop: 4 }]}>{line}</Text>)}
         </View>
 
         <View style={[styles.agentCard, { backgroundColor: colors.backgroundElement, borderColor: credit?.indicated_rating_sp ? Brand.positive : credit?.status ? Brand.warning : colors.backgroundSelected }]}>
@@ -360,15 +365,19 @@ export default function GlobalStockDetailScreen() {
 
         {agentInstrument ? <AgentSections instrument={agentInstrument} colors={colors} /> : null}
 
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Display</Text>
+        <DisplayModeToggle mode={displayMode} onChange={setDisplayMode} colors={colors} />
+        {showCharts(displayMode) ? <MarketsCharts specs={charts} colors={colors} /> : null}
+
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Market & risk</Text>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{marketRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}</View>
+        {showTable(displayMode) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{marketRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}</View> : null}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Valuation</Text>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{valuationRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}{valuationMissing ? <Text style={[styles.body, { color: colors.textSecondary }]}>Trusted valuation inputs are not available for this instrument yet. BIAP leaves them blank rather than estimating unsupported values.</Text> : null}</View>
+        {showTable(displayMode) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{valuationRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}{valuationMissing ? <Text style={[styles.body, { color: colors.textSecondary }]}>Trusted valuation inputs are not available for this instrument yet. BIAP leaves them blank rather than estimating unsupported values.</Text> : null}</View> : null}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Fundamentals</Text>
         <Text style={[styles.body, { color: statementStatus(analysis.fundamentalEvidence as never, (company as { reporting_currency?: string | null } | undefined)?.reporting_currency).status === 'OK' ? colors.textSecondary : Brand.warning, marginBottom: 6 }]}>{statementStatus(analysis.fundamentalEvidence as never, (company as { reporting_currency?: string | null } | undefined)?.reporting_currency).line}</Text>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{financialRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}{reportingCurrencyNote(company, analysis?.currency) ? <Text style={[styles.body, { color: colors.textSecondary }]}>{reportingCurrencyNote(company, analysis?.currency)}</Text> : null}{fundamentalsMissing ? <Text style={[styles.body, { color: colors.textSecondary }]}>{sourcePlan?.status === 'market-ready' ? `Official filing adapter not connected yet. Planned source: ${sourcePlan.filings || 'issuer/regulator filings'}. Market data can still be analyzed, but Evidence remains blocked without verified fundamentals.` : sourcePlan?.runtimeConfigured === false ? (sourcePlan.runtimeNote || `Official connector exists for ${sourcePlan.filings || 'regulatory filings'}, but it is not configured on this server yet.`) : sourcePlan?.status === 'connected' ? `Official source is connected (${sourcePlan.filings || 'regulatory filings'}), but no verified filing matched this listing yet. Evidence may BLOCK until issuer identity/filing coverage is available.` : 'No verified filing was matched for this listing. Evidence may BLOCK the decision until official fundamentals are available.'}</Text> : null}</View>
+        {showTable(displayMode) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{financialRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}{reportingCurrencyNote(company, analysis?.currency) ? <Text style={[styles.body, { color: colors.textSecondary }]}>{reportingCurrencyNote(company, analysis?.currency)}</Text> : null}{fundamentalsMissing ? <Text style={[styles.body, { color: colors.textSecondary }]}>{sourcePlan?.status === 'market-ready' ? `Official filing adapter not connected yet. Planned source: ${sourcePlan.filings || 'issuer/regulator filings'}. Market data can still be analyzed, but Evidence remains blocked without verified fundamentals.` : sourcePlan?.runtimeConfigured === false ? (sourcePlan.runtimeNote || `Official connector exists for ${sourcePlan.filings || 'regulatory filings'}, but it is not configured on this server yet.`) : sourcePlan?.status === 'connected' ? `Official source is connected (${sourcePlan.filings || 'regulatory filings'}), but no verified filing matched this listing yet. Evidence may BLOCK until issuer identity/filing coverage is available.` : 'No verified filing was matched for this listing. Evidence may BLOCK the decision until official fundamentals are available.'}</Text> : null}</View> : null}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Evidence sources</Text>
         {sourceLines(analysis.marketViews) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>

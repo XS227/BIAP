@@ -127,3 +127,23 @@ export function sourceLines(views?: MarketViews): { summary: string; rows: Sourc
   const n = s.independentCount ?? 0;
   return { summary: `${n} independent source${n === 1 ? '' : 's'} among ${s.recordCount ?? rows.length} record${(s.recordCount ?? rows.length) === 1 ? '' : 's'}${s.cachedOnlyOrigins ? `; ${s.cachedOnlyOrigins} origin(s) seen only as a cached copy` : ''}.`, rows };
 }
+
+/** Static, English explanation of Agent 9 inputs, formulas and limits; it states what the numbers are and are not. */
+export function distressExplainer(): string[] {
+  return [
+    "Agent 9 measures financial distress risk from the company's own statements. It is not market risk: the Risk agent's market risk uses price volatility and drawdown.",
+    "Altman Z'' (1995, non-manufacturer form) = 6.56 x working capital/total assets + 3.26 x retained earnings/total assets + 6.72 x operating income/total assets + 1.05 x book equity/total liabilities. It uses book equity, not market value.",
+    'Zmijewski index = -4.3 - 4.5 x net income/total assets + 5.7 x total liabilities/total assets - 0.004 x current assets/current liabilities; the shown probability is the model score converted to a probability (1984 US data).',
+    'The Zmijewski probability has no stated forecast horizon and is not a validated forecast of default for this company; read it as a ranking signal. Interest coverage (ICR) = operating income / interest expense.',
+    'A missing input is listed as not guessed. When statements do not cover enough inputs the result stays insufficient data instead of a score.',
+  ];
+}
+
+/** Large amounts with a readable unit: 716924000000 -> "716.92 B". Full precision stays in the data; this is display only. */
+export function compactAmount(value?: number | null, currency?: string | null): string {
+  if (value == null || !Number.isFinite(value)) return 'not available';
+  const a = Math.abs(value);
+  const unit = a >= 1e12 ? ['T', 1e12] : a >= 1e9 ? ['B', 1e9] : a >= 1e6 ? ['M', 1e6] : a >= 1e3 ? ['K', 1e3] : null;
+  const text = unit ? `${(value / (unit[1] as number)).toFixed(2)} ${unit[0]}` : value.toFixed(2).replace(/\.00$/, '');
+  return currency && /^[A-Z]{3}$/.test(currency) ? `${text} ${currency}` : text;
+}
