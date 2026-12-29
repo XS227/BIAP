@@ -44,7 +44,7 @@ export const smbSpec = (lang: SmbLang = 'en') => call<SmbSpec>('/spec', {}, lang
 /** True when the server has the flag on and the user is signed in; false otherwise (the More rows stay hidden). */
 export async function smbAvailable(): Promise<boolean> { try { await smbSpec(); return true; } catch { return false; } }
 export const smbList = (lang: SmbLang = 'en') => call<{ datasets: Record<string, DatasetSummary> }>('/datasets', {}, lang);
-export const smbPutRows = (module: string, rows: Record<string, string>[], opts: { dryRun?: boolean; source?: 'manual' | 'pdf' | 'accounting'; confirmed?: boolean } = {}, lang: SmbLang = 'en') =>
+export const smbPutRows = (module: string, rows: Record<string, string>[], opts: { dryRun?: boolean; source?: 'manual' | 'pdf' | 'accounting' | 'demo'; confirmed?: boolean } = {}, lang: SmbLang = 'en') =>
   call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ rows, source: opts.source || 'manual', confirmed: Boolean(opts.confirmed), dryRun: Boolean(opts.dryRun) }) }, lang);
 export const smbPutFile = (module: string, filename: string, contentBase64: string, dryRun: boolean, lang: SmbLang = 'en') =>
   call<PutResult>(`/datasets/${encodeURIComponent(module)}`, { method: 'PUT', body: JSON.stringify({ filename, contentBase64, dryRun }) }, lang);
@@ -82,3 +82,9 @@ export const smbSaveAccounting = (module: string, rows: Record<string, string>[]
 export const smbCompanies = (provider: string, lang: SmbLang = 'en') => call<{ companies: CompanyChoice[] }>(`/connections/${encodeURIComponent(provider)}/companies`, {}, lang);
 export const smbSelectCompany = (provider: string, company: string, lang: SmbLang = 'en') => call<{ ok?: boolean }>(`/connections/${encodeURIComponent(provider)}/select`, { method: 'POST', body: JSON.stringify({ company }) }, lang);
 export const smbSync = (provider: string, module: 'risk' | 'kpi', period: string, lang: SmbLang = 'en') => call<Proposal>(`/connections/${encodeURIComponent(provider)}/sync`, { method: 'POST', body: JSON.stringify({ module, period }) }, lang);
+export type SmbProfile = { companyName?: string; currency?: string; market?: string };
+export const smbGetProfile = (lang: SmbLang = 'en') => call<{ profile: SmbProfile; currencies: string[]; markets: string[] }>('/profile', {}, lang);
+export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLang = 'en') => call<{ profile: SmbProfile }>('/profile', { method: 'PUT', body: JSON.stringify(p) }, lang);
+/** Values already saved for this company that the module may reuse for a period (same definition, period and currency). Suggestions only: the user applies them. */
+export const smbSuggestions = (module: string, period: string, lang: SmbLang = 'en') =>
+  call<{ suggestions: import('@/lib/smb-format').Suggestion[] }>(`/suggestions/${encodeURIComponent(module)}?period=${encodeURIComponent(period)}`, {}, lang);

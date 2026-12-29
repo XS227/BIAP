@@ -257,7 +257,7 @@ def test_campaign_governance_journey_voc_behavior():
     c = modules.campaign([{"channel": "a", "spend": 100.0, "clicks": 50, "impressions": 5000, "conversions": 5, "revenue": 400.0}])["channels"][0]
     assert c["cpc"] == 2 and c["cpa"] == 20 and c["roas"] == 4 and c["ctrPct"] == 1.0
     g = modules.governance([{"kpi_name": "k", "owner": "x", "target": 5.0, "current_value": 7.5, "direction": "lower_better"}, {"kpi_name": "m", "owner": None, "target": 1.0}])
-    assert [i["status"] for i in g["items"]] == ["off_track", "no_owner"]
+    assert [i["status"] for i in g["items"]] == ["off_track", "no_value"]      # a missing owner no longer blocks the status
     j = modules.journey([{"stage": "a", "users": 100}, {"stage": "b", "users": 40}, {"stage": "c", "users": 30}])
     assert j["stages"][1]["stepConversionPct"] == 40.0 and j["largestDropOff"] == "b"
     v = modules.voc([{"theme": "t", "score": 4.0, "responses": 10}, {"theme": "t", "score": 2.0, "responses": 30}, {"theme": "u", "score": 5.0}])

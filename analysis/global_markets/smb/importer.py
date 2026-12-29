@@ -186,12 +186,13 @@ def _duplicate_message(module: str, rec: dict, first: int) -> str:
     return f"This row has {what} row {first}. Remove or merge the duplicate before saving."
 
 
-def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
+def normalize(module: str, headers: list[str], rows: list[list[Any]], defaults: Optional[dict] = None) -> dict:
     """-> {'rows': [{name: value}], 'issues': [...], 'missingColumns': [...], 'unknownColumns': [...], 'ok': bool}. Row numbers are 1-based data rows."""
     m = MODULES[module]
     mapping, unknown = _column_map(module, headers)
     present = {c.name for c in mapping.values()}
-    missing = [c.name for c in m.columns if c.required and c.name not in present]
+    defaults = {k: v for k, v in (defaults or {}).items() if v not in (None, "")}      # e.g. the currency of the company profile; only fills an absent or empty cell
+    missing = [c.name for c in m.columns if c.required and c.name not in present and c.name not in defaults]
     for group in m.any_of:
         if not present.intersection(group):
             missing.append(" or ".join(group))
@@ -201,6 +202,8 @@ def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
         for i, col in mapping.items():
             cell = raw[i] if i < len(raw) else None
             text = "" if cell is None else str(cell).strip()
+            if text == "" and col.name in defaults:
+                text, cell = str(defaults[col.name]), str(defaults[col.name])
             if text == "":
                 rec[col.name] = None
                 if col.required:
@@ -219,6 +222,9 @@ def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
             except ValueError as exc:
                 rec[col.name] = None
                 issues.append(_issue(n, col.name, "invalid_value", f"{col.name}: {exc} ({text[:30]!r})"))
+        for name, value in defaults.items():
+            if name not in present and any(c.name == name for c in m.columns):
+                rec[name] = value
         if "currency" in rec and rec["currency"]:
             cur = str(rec["currency"]).upper()
             rec["currency"] = cur
@@ -235,17 +241,17 @@ def normalize(module: str, headers: list[str], rows: list[list[Any]]) -> dict:
             "ok": not missing and not issues and bool(out)}
 
 
-def from_csv(module: str, content: bytes) -> dict:
+def from_csv(module: str, content: bytes, defaults: Optional[dict] = None) -> dict:
     headers, rows = read_csv(content)
-    return normalize(module, headers, rows)
+    return normalize(module, headers, rows, defaults)
 
 
-def from_excel(module: str, content: bytes) -> dict:
+def from_excel(module: str, content: bytes, defaults: Optional[dict] = None) -> dict:
     headers, rows = read_excel(content, module)
-    return normalize(module, headers, rows)
+    return normalize(module, headers, rows, defaults)
 
 
-def from_records(module: str, records: list[dict]) -> dict:
+def from_records(module: str, records: list[dict], defaults: Optional[dict] = None) -> dict:
     """Manual form: a list of {column: value}. Unknown keys are reported, not ignored silently."""
     if len(records) > MAX_ROWS:
         raise ImportRejected(f"more than {MAX_ROWS} rows")
@@ -254,7 +260,7 @@ def from_records(module: str, records: list[dict]) -> dict:
         for k in rec:
             if k not in headers:
                 headers.append(str(k))
-    return normalize(module, headers, [[rec.get(h) for h in headers] for rec in records])
+    return normalize(module, headers, [[rec.get(h) for h in headers] for rec in records], defaults)
 
 
 # ---------------------------------------------------------------- PDF (risk module only)

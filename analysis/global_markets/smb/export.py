@@ -221,6 +221,8 @@ def build_workbook(datasets: dict) -> bytes:
         _put(summary, [MODULES[m].en, len(d["rows"]), d.get("source"), str(d.get("savedAt") or "")[:19].replace("T", " "), NOTICE_EN])
     summary.append([])
     _put(summary, ["Generated from the figures you saved in My Company. " + NOTICE_EN])
+    if any(datasets[m].get("source") == "demo" for m in inc):
+        _put(summary, ["SAMPLE DATA: modules with source 'demo' contain fictional example figures, not this company's data."])
     _widths(summary)
     for m in inc:
         d, cols = datasets[m], [c.name for c in MODULES[m].columns]

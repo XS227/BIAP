@@ -1,6 +1,6 @@
 /** Pure helpers for the "Small business" screens (no React, no network). Tested in tests/smb-format.test.mjs. */
 
-export type SmbColumn = { name: string; fa: string; kind: string; required: boolean; description: { en: string; fa: string }; example: unknown };
+export type SmbColumn = { name: string; fa: string; kind: string; required: boolean; basic?: boolean; unlocks?: string | null; description: { en: string; fa: string }; example: unknown };
 export type SmbModuleSpec = { id: string; title: { en: string; fa: string }; purpose: { en: string; fa: string }; minRows: number; anyOf: string[][]; columns: SmbColumn[] };
 export type PdfField = { value: number; line: string; label: string; ambiguous?: boolean };
 export type PdfProposal = { module: string; method: string; currency: string | null; scale: number | null; fields: Record<string, PdfField>; stillMissing: string[]; notes: string[]; confirmationRequired: boolean };
@@ -11,10 +11,10 @@ export function buildRows(forms: Record<string, string>[]): Record<string, strin
 }
 
 /** Fast local check before the server check: required columns empty in a row that has any input, and "any of" groups. */
-export function localProblems(spec: SmbModuleSpec, rows: Record<string, string>[]): string[] {
+export function localProblems(spec: SmbModuleSpec, rows: Record<string, string>[], filledElsewhere: string[] = []): string[] {
   const out: string[] = [];
   if (rows.length === 0) return ['Enter at least one row.'];
-  const required = spec.columns.filter((c) => c.required).map((c) => c.name);
+  const required = spec.columns.filter((c) => c.required && !filledElsewhere.includes(c.name)).map((c) => c.name);   // e.g. currency, taken from the company profile
   rows.forEach((r, i) => {
     for (const name of required) if (!r[name]) out.push(`Row ${i + 1}: ${readableField(name)} is required.`);
     for (const group of spec.anyOf) if (!group.some((g) => r[g])) out.push(`Row ${i + 1}: fill in at least one of: ${readableList(group)}.`);
@@ -65,7 +65,7 @@ export function formatMetric(value: number | null | undefined, unit?: string): s
 export type Section = { title: string; rows: { label: string; value: string }[] };
 const LABEL_KEYS = ['name', 'product', 'channel', 'stage', 'theme', 'cohort', 'period', 'id', 'item', 'title'];
 function label(k: string) { return k.replace(/Pct$/, ' (%)').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim(); }
-const MONEY_KEYS = /^(revenue|spend|cpa|cpc|contribution|averagePrice|averageUnitCost|unitMargin|revenuePerCustomer|cac|arpu|ltv|target|current|costs)$/;
+const MONEY_KEYS = /^(revenue|spend|cpa|cpc|cpm|contribution|averagePrice|averageUnitCost|unitMargin|revenuePerCustomer|cac|arpu|ltv|target|current|costs)$/;
 let CURRENCY = '';
 /** Display rules by field name: "...Pct" is a percent, "roas" a multiple, money names carry the currency, everything else a plain number. */
 function scalar(v: unknown, key = ''): string | null {
@@ -83,7 +83,7 @@ export function toSections(result: Record<string, any>, currency = ''): Section[
   const out: Section[] = [];
   const top: Section = { title: '', rows: [] };
   for (const [k, v] of Object.entries(result)) {
-    if (['module', 'available', 'notice', 'source', 'inputRows', 'reason', 'missingColumns'].includes(k)) continue;
+    if (['module', 'available', 'notice', 'source', 'inputRows', 'reason', 'missingColumns', 'improve', 'sample'].includes(k)) continue;
     if (Array.isArray(v)) {
       v.forEach((item, i) => {
         if (item && typeof item === 'object') {
@@ -176,4 +176,67 @@ export function duplicateRows(rows: Record<string, string>[]): number[] {
   const seen = new Map<string, number>(); const out: number[] = [];
   rows.forEach((r, i) => { const k = JSON.stringify(Object.keys(r).sort().map((c) => [c, r[c]])); if (seen.has(k)) out.push(i + 1); else seen.set(k, i + 1); });
   return out;
+}
+
+// ---------------------------------------------------------------- Basic / Advanced entry, shared data, "Improve analysis"
+/** Columns shown in the form. Basic Mode: only the basic fields (everything the module needs to start). Advanced adds the optional ones. The currency column is never typed when the company profile has it. */
+export function visibleColumns(spec: SmbModuleSpec, advanced: boolean, profileCurrency: string | null | undefined): SmbColumn[] {
+  return spec.columns.filter((c) => !(c.name === 'currency' && profileCurrency) && (advanced || c.basic || c.required));
+}
+export function advancedColumns(spec: SmbModuleSpec, profileCurrency: string | null | undefined): SmbColumn[] {
+  return spec.columns.filter((c) => !(c.name === 'currency' && profileCurrency) && !(c.basic || c.required));
+}
+/** Number text for display while typing: thin-space thousands. The stored text has no separators (the server parses plain numbers). */
+export function groupInput(v: string): string {
+  const m = /^(-?)(\d+)(\.\d*)?$/.exec(v);
+  return m ? `${m[1]}${m[2].replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}${m[3] || ''}` : v;
+}
+export function stripInput(v: string): string { return v.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); }
+export function isNumericKind(kind: string): boolean { return kind === 'number' || kind === 'int'; }
+
+export type Suggestion = { field: string; value: number; from: string; fromPeriod: string; how: string; currency?: string | null };
+export function suggestionText(s: Suggestion, moduleTitle: (id: string) => string): string {
+  return `${readableField(s.field)}: ${groupInput(String(s.value))}${s.currency ? ` ${s.currency}` : ''} · from ${moduleTitle(s.from)}, period ${s.fromPeriod} (${s.how})`;
+}
+export type ImproveItem = { field: string; unlocks: string };
+/** Plain lines for the "Improve analysis" section: only fields that are missing from every saved row and would add something. */
+export function improveLines(items: ImproveItem[] | undefined): string[] {
+  return (items || []).map((i) => `${readableField(i.field)} → adds ${i.unlocks}`);
+}
+
+/** Short plain-language help for the technical fields (shown when the user taps the field name). */
+export const FIELD_HELP: Record<string, string> = {
+  current_assets: 'Cash, money owed to you and stock that will turn into cash within a year. Example: 950 000.',
+  current_liabilities: 'Bills and loan instalments due within a year. Example: 620 000.',
+  retained_earnings: 'Profit kept in the company over the years (balance sheet, equity). Example: 410 000.',
+  operating_income: 'Operating profit before interest and tax (EBIT). Example: 260 000.',
+  total_assets: 'Everything the company owns (balance sheet total). Example: 2 100 000.',
+  total_liabilities: 'Everything the company owes, short and long term. Example: 1 250 000.',
+  total_equity: 'Book equity: what is left for the owners (assets minus liabilities in your accounts). Example: 850 000.',
+  interest_expense: 'Interest paid on loans during the year. Example: 38 000.',
+  debt_service: 'Interest plus loan instalments paid in the year. Example: 140 000.',
+  unit_cost: 'What one unit costs you to make or buy (materials and direct labour). Example: 120.',
+  competitor_price: 'The price a comparable competitor charges. Example: 690.',
+  churned_customers: 'Customers who stopped buying in the period. Example: 18.',
+  variable_cost: 'Costs that grow with sales in the period (materials, commissions). Example: 72 000.',
+  marketing_spend: 'Sales and marketing spend in the period. Example: 24 000.',
+  active_customers: 'Customers who bought in the period. Example: 420.',
+  period_offset: '0 = the month the group started, 1 = one month later, and so on.',
+  active_users: 'How many of the group were still active in that month. Example: 62.',
+  scale_max: 'The top of your rating scale (5 if scores run 1 to 5). If empty, 5 is assumed.',
+  direction: 'higher_better (default) or lower_better, for example no-show rate.',
+};
+/** Groups of the Financial health form (balance sheet short term, balance sheet totals, income). Other modules show one group. */
+export const FIELD_GROUPS: Record<string, [string, string[]][]> = {
+  risk: [['Period', ['period', 'currency']], ['Balance sheet: short term', ['current_assets', 'current_liabilities', 'cash', 'inventory']],
+    ['Balance sheet: totals', ['total_assets', 'total_liabilities', 'total_equity', 'retained_earnings']],
+    ['Income statement', ['revenue', 'gross_profit', 'operating_income', 'net_income', 'interest_expense', 'debt_service']]],
+};
+export function groupColumns(moduleId: string, cols: SmbColumn[]): { title: string; cols: SmbColumn[] }[] {
+  const groups = FIELD_GROUPS[moduleId];
+  if (!groups) return [{ title: '', cols }];
+  const out = groups.map(([title, names]) => ({ title, cols: cols.filter((c) => names.includes(c.name)) })).filter((g) => g.cols.length);
+  const used = new Set(out.flatMap((g) => g.cols.map((c) => c.name)));
+  const rest = cols.filter((c) => !used.has(c.name));
+  return rest.length ? [...out, { title: 'Other', cols: rest }] : out;
 }

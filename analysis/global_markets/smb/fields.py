@@ -48,7 +48,7 @@ MODULES: dict[str, Module] = {m.id: m for m in (
             _c("costs", "هزینه‌ها", "number", False, "Total costs in the period.", "کل هزینه‌های دوره.", "132000", "kostnader", "kostnader", "omkostninger", "kulut", "cost"),
             _c("customers", "مشتریان", "int", False, "Number of customers served.", "تعداد مشتریان.", "420", "kunder", "kunder", "asiakkaat"),
             _c("target_revenue", "هدف درآمد", "number", False, "Revenue target for the period.", "هدف درآمد دوره.", "175000", "target", "mål", "tavoite")),
-           2, (("2026-01", "180000", "132000", "420", "175000"), ("2026-02", "186500", "136000", "431", "175000"), ("2026-03", "197200", "140500", "455", "180000"))),
+           1, (("2026-01", "180000", "132000", "420", "175000"), ("2026-02", "186500", "136000", "431", "175000"), ("2026-03", "197200", "140500", "455", "180000"))),
     Module("risk", "Financial health (Altman Z'' and ratios)", "سلامت مالی (آلتمن Z″ و نسبت‌ها)",
            "Altman Z'' for a private company (book equity, no market value) and basic liquidity, margin and debt-coverage ratios. One row per fiscal year.",
            "آلتمن Z″ برای شرکت خصوصی (ارزش دفتری، بدون ارزش بازار) و نسبت‌های پایهٔ نقدینگی، حاشیه و پوشش بدهی. یک ردیف برای هر سال مالی.",
@@ -82,8 +82,8 @@ MODULES: dict[str, Module] = {m.id: m for m in (
     Module("unit_economics", "Unit economics", "اقتصاد واحد",
            "CAC, ARPU, churn, margin-based LTV, LTV:CAC and payback.", "CAC، ARPU، ریزش، LTV بر پایهٔ حاشیه، نسبت LTV:CAC و دورهٔ بازگشت.",
            (_c("period", "دوره", "period", True, "Month (YYYY-MM).", "ماه (YYYY-MM).", "2026-01", "måned", "månad", "kuukausi"),
-            _c("marketing_spend", "هزینهٔ بازاریابی", "number", True, "Sales and marketing spend.", "هزینهٔ فروش و بازاریابی.", "24000", "markedsføring", "marknadsföring", "markedsføring", "markkinointi"),
-            _c("new_customers", "مشتریان جدید", "int", True, "New customers won.", "مشتریان جدید.", "60", "nye kunder", "nya kunder", "uudet asiakkaat"),
+            _c("marketing_spend", "هزینهٔ بازاریابی", "number", False, "Sales and marketing spend.", "هزینهٔ فروش و بازاریابی.", "24000", "markedsføring", "marknadsföring", "markedsføring", "markkinointi"),
+            _c("new_customers", "مشتریان جدید", "int", False, "New customers won.", "مشتریان جدید.", "60", "nye kunder", "nya kunder", "uudet asiakkaat"),
             _c("revenue", "درآمد", "number", True, "Revenue from all customers.", "درآمد از همهٔ مشتریان.", "180000", "omsetning", "omsättning"),
             _c("active_customers", "مشتریان فعال", "int", True, "Active customers at period start.", "مشتریان فعال در ابتدای دوره.", "420", "aktive kunder", "aktiva kunder"),
             _c("churned_customers", "مشتریان ازدست‌رفته", "int", False, "Customers lost in the period.", "مشتریان ازدست‌رفته در دوره.", "18", "tapte kunder", "förlorade kunder"),
@@ -103,7 +103,7 @@ MODULES: dict[str, Module] = {m.id: m for m in (
     Module("governance", "Governance (KPI register)", "حاکمیت (فهرست KPI)",
            "Status of each KPI against its target; flags missing owners and stale values.", "وضعیت هر KPI نسبت به هدف؛ نشان‌دادن KPI بدون مسئول.",
            (_c("kpi_name", "نام KPI", "text", True, "KPI name.", "نام شاخص.", "Customer satisfaction", "kpi", "nøkkeltall"),
-            _c("owner", "مسئول", "text", True, "Person responsible.", "مسئول شاخص.", "Anna", "ansvarlig", "ansvarig", "vastuuhenkilö"),
+            _c("owner", "مسئول", "text", False, "Person responsible.", "مسئول شاخص.", "Anna", "ansvarlig", "ansvarig", "vastuuhenkilö"),
             _c("target", "هدف", "number", True, "Target value.", "مقدار هدف.", "4.5", "mål", "tavoite"),
             _c("current_value", "مقدار فعلی", "number", False, "Current value.", "مقدار فعلی.", "4.3", "nåverdi", "nuvarande"),
             _c("unit", "واحد", "text", False, "Unit.", "واحد.", "score", "enhet"),
@@ -142,9 +142,39 @@ def required_columns(module: str) -> list[str]:
     return [c.name for c in MODULES[module].columns if c.required]
 
 
+# Basic Mode = the fewest fields that give a first analysis (a subset of the real requirements plus the few that unlock the main result).
+# A field is "required" only when a calculation cannot run without it; everything else is optional and only switches on what needs it.
+BASIC: dict[str, tuple] = {
+    "kpi": ("period", "revenue", "costs"),
+    "risk": ("period", "current_assets", "current_liabilities", "retained_earnings", "operating_income", "total_assets", "total_liabilities", "total_equity"),
+    "pricing": ("product", "price", "quantity", "unit_cost"),
+    "unit_economics": ("period", "revenue", "active_customers", "marketing_spend", "new_customers"),
+    "campaign": ("channel", "spend", "revenue"),
+    "governance": ("kpi_name", "current_value", "target"),
+    "journey": ("stage", "users"),
+    "voc": ("theme", "score"),
+    "behavior": ("cohort", "period_offset", "active_users"),
+}
+# What an optional field adds (shown in "Improve analysis" when no row has it).
+UNLOCKS: dict[tuple, str] = {
+    ("kpi", "costs"): "profit and margin", ("kpi", "customers"): "revenue per customer", ("kpi", "target_revenue"): "target attainment",
+    ("risk", "revenue"): "asset turnover and margins", ("risk", "gross_profit"): "gross margin", ("risk", "net_income"): "net margin and return on assets",
+    ("risk", "interest_expense"): "interest coverage", ("risk", "cash"): "cash ratio", ("risk", "inventory"): "quick ratio", ("risk", "debt_service"): "debt service coverage",
+    ("pricing", "unit_cost"): "unit margin, margin % and contribution", ("pricing", "competitor_price"): "price versus competitor",
+    ("unit_economics", "marketing_spend"): "CAC (needs new customers too)", ("unit_economics", "new_customers"): "CAC (needs marketing spend too)",
+    ("unit_economics", "churned_customers"): "churn, LTV, LTV:CAC and payback", ("unit_economics", "variable_cost"): "contribution margin, LTV, LTV:CAC and payback",
+    ("campaign", "period"): "trend over time", ("campaign", "impressions"): "CTR and CPM (CTR also needs clicks)", ("campaign", "clicks"): "CPC, CTR and conversion rate",
+    ("campaign", "conversions"): "CPA and conversion rate (rate also needs clicks)", ("campaign", "revenue"): "ROAS",
+    ("governance", "current_value"): "status against target", ("governance", "owner"): "who is responsible", ("governance", "unit"): "unit shown next to values",
+    ("governance", "cadence"): "review rhythm", ("governance", "direction"): "lower-is-better targets (otherwise higher is assumed better)",
+    ("journey", "stage_order"): "an explicit stage order (otherwise the row order is used)",
+    ("voc", "responses"): "weighting of scores by number of responses", ("voc", "scale_max"): "percent of scale (otherwise a 1-5 scale is assumed)",
+}
+
+
 def spec(module: str) -> dict:
     m = MODULES[module]
     return {"id": m.id, "title": {"en": m.en, "fa": m.fa}, "purpose": {"en": m.purpose_en, "fa": m.purpose_fa}, "minRows": m.min_rows,
             "anyOf": [list(g) for g in m.any_of],
-            "columns": [{"name": c.name, "fa": c.fa, "kind": c.kind, "required": c.required, "description": {"en": c.en, "fa": c.fa_desc}, "example": c.example}
+            "columns": [{"name": c.name, "fa": c.fa, "kind": c.kind, "required": c.required, "basic": c.name in BASIC[m.id], "unlocks": UNLOCKS.get((m.id, c.name)), "description": {"en": c.en, "fa": c.fa_desc}, "example": c.example}
                         for c in m.columns]}

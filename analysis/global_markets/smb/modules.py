@@ -90,11 +90,12 @@ def _r(x: Optional[float]) -> Optional[float]:
 
 def unit_economics(rows: list[dict]) -> dict:
     ordered = sorted(rows, key=lambda r: r["period"])
-    spend = sum(r["marketing_spend"] for r in ordered)
-    new = sum(r["new_customers"] for r in ordered)
+    # CAC needs spend AND new customers in the same row; a missing value is never read as zero.
+    cac_rows = [r for r in ordered if r.get("marketing_spend") is not None and r.get("new_customers") is not None]
+    spend, new = sum(r["marketing_spend"] for r in cac_rows), sum(r["new_customers"] for r in cac_rows)
     revenue = sum(r["revenue"] for r in ordered)
     cust_months = sum(r["active_customers"] for r in ordered)
-    cac = _div(spend, new)
+    cac = _div(spend, new) if cac_rows else None
     arpu = _div(revenue, cust_months)                                    # revenue per active customer per period
     with_churn = [r for r in ordered if r.get("churned_customers") is not None]
     churn = _div(sum(r["churned_customers"] for r in with_churn), sum(r["active_customers"] for r in with_churn))
@@ -102,6 +103,8 @@ def unit_economics(rows: list[dict]) -> dict:
     margin = _div(sum(r["revenue"] - r["variable_cost"] for r in with_var), sum(r["revenue"] for r in with_var)) if with_var else None
     ltv = _div(None if arpu is None or margin is None else arpu * margin, churn)
     notes = []
+    if cac is None:
+        notes.append("CAC needs marketing_spend and new_customers.")
     if churn is None:
         notes.append("LTV needs churned_customers.")
     elif churn == 0:
@@ -129,6 +132,8 @@ def campaign(rows: list[dict]) -> dict:
         h = have[ch]
         channels.append({"channel": ch, "spend": t["spend"], "ctrPct": _pct(_div(t["clicks"], t["impressions"])) if {"clicks", "impressions"} <= h else None,
                          "cpc": _r(_div(t["spend"], t["clicks"])) if "clicks" in h else None,
+                         "cpm": _r(None if not t["impressions"] else t["spend"] / t["impressions"] * 1000) if "impressions" in h else None,
+                         "conversionRatePct": _pct(_div(t["conversions"], t["clicks"])) if {"conversions", "clicks"} <= h else None,
                          "cpa": _r(_div(t["spend"], t["conversions"])) if "conversions" in h else None,
                          "roas": _r(_div(t["revenue"], t["spend"])) if "revenue" in h else None})
     return {"module": "campaign", "available": True, "channels": channels}
@@ -139,9 +144,7 @@ def governance(rows: list[dict]) -> dict:
     for r in rows:
         lower = str(r.get("direction") or "higher_better").lower() == "lower_better"
         cur, tgt = r.get("current_value"), r["target"]
-        if not r.get("owner"):
-            status = "no_owner"
-        elif cur is None:
+        if cur is None:
             status = "no_value"
         else:
             ok = cur <= tgt if lower else cur >= tgt

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -9,7 +9,7 @@ import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
 import { SmbChart } from '@/components/smb-charts';
 import { smbCompute, smbExportXlsx, smbGetDataset, smbList, smbSpec, type DatasetSummary } from '@/lib/smb-api';
-import { formatMetric, readableList, toSections, zoneColor, zoneKey, type SmbModuleSpec } from '@/lib/smb-format';
+import { formatMetric, improveLines, readableList, toSections, zoneColor, zoneKey, type SmbModuleSpec } from '@/lib/smb-format';
 import { chartsFor, type ChartSpec } from '@/lib/smb-charts-data';
 import { reportHtml } from '@/lib/smb-export';
 import { smbText } from '@/lib/smb-i18n';
@@ -29,6 +29,7 @@ export default function SmbResultsScreen() {
   const [view, setView] = useState<View3 | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [improveOpen, setImproveOpen] = useState(false);
   const params = useLocalSearchParams<{ view?: string; module?: string }>();   // deep links: /smb-results?module=kpi&view=both
 
   const calc = useCallback(async (id: string, has: boolean) => {
@@ -117,7 +118,16 @@ export default function SmbResultsScreen() {
       </View>
     </SmbCard> : null}
 
+    {ready && result?.sample ? <SmbCard tone="#7c3aed"><SmbText bold color="#7c3aed">SAMPLE DATA</SmbText><SmbText small>These results come from fictional example figures, not from your company.</SmbText></SmbCard> : null}
     {ready && (view === 'table' || view === 'both') ? tableBody() : null}
+    {ready && Array.isArray(result?.improve) && result.improve.length ? <SmbCard>
+      <Pressable accessibilityRole="button" onPress={() => setImproveOpen(!improveOpen)}><SmbText bold>{improveOpen ? '▾' : '▸'} Improve analysis ({result.improve.length})</SmbText></Pressable>
+      {improveOpen ? <>
+        <SmbText small secondary>Optional details that would add more results. Nothing is estimated: a result that lacks its inputs stays empty.</SmbText>
+        {improveLines(result.improve).map((l, i) => <SmbText key={i} small>• {l}</SmbText>)}
+        <SmbButton label={t('goEnterData')} onPress={() => router.push('/smb-data' as never)} />
+      </> : null}
+    </SmbCard> : null}
     {ready && (view === 'charts' || view === 'both') ? (charts.length ? <SmbGrid>{charts.map((c) => <SmbChart key={c.id} spec={c} />)}</SmbGrid> : <SmbCard><SmbText>{t('noChartData')}</SmbText></SmbCard>) : null}
   </SmbScreen>;
 }

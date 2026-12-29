@@ -164,6 +164,20 @@ class CustomerStore:
         finally:
             lock.close()
 
+    def get_profile(self, user_id: str) -> dict:
+        return dict(self.load(user_id).get("profile") or {})
+
+    def put_profile(self, user_id: str, profile: dict) -> dict:
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            data["profile"] = dict(profile)
+            self._write(user_id, data)
+            return dict(profile)
+        finally:
+            lock.close()
+
     def get_dataset(self, user_id: str, module: str) -> Optional[dict]:
         return self.load(user_id).get("datasets", {}).get(module)
 

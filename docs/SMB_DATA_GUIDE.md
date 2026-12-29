@@ -19,7 +19,7 @@ Growth, margin and target attainment per period.
 
 رشد، حاشیهٔ سود و تحقق هدف در هر دوره.
 
-Minimum rows / حداقل ردیف: 2
+Minimum rows / حداقل ردیف: 1
 
 | Column | فارسی | Type | Required | Description | توضیح | Example |
 |---|---|---|---|---|---|---|
@@ -83,8 +83,8 @@ Minimum rows / حداقل ردیف: 1
 | Column | فارسی | Type | Required | Description | توضیح | Example |
 |---|---|---|---|---|---|---|
 | `period` | دوره | period | yes | Month (YYYY-MM). | ماه (YYYY-MM). | 2026-01 |
-| `marketing_spend` | هزینهٔ بازاریابی | number | yes | Sales and marketing spend. | هزینهٔ فروش و بازاریابی. | 24000 |
-| `new_customers` | مشتریان جدید | int | yes | New customers won. | مشتریان جدید. | 60 |
+| `marketing_spend` | هزینهٔ بازاریابی | number | no | Sales and marketing spend. | هزینهٔ فروش و بازاریابی. | 24000 |
+| `new_customers` | مشتریان جدید | int | no | New customers won. | مشتریان جدید. | 60 |
 | `revenue` | درآمد | number | yes | Revenue from all customers. | درآمد از همهٔ مشتریان. | 180000 |
 | `active_customers` | مشتریان فعال | int | yes | Active customers at period start. | مشتریان فعال در ابتدای دوره. | 420 |
 | `churned_customers` | مشتریان ازدست‌رفته | int | no | Customers lost in the period. | مشتریان ازدست‌رفته در دوره. | 18 |
@@ -121,7 +121,7 @@ Minimum rows / حداقل ردیف: 1
 | Column | فارسی | Type | Required | Description | توضیح | Example |
 |---|---|---|---|---|---|---|
 | `kpi_name` | نام KPI | text | yes | KPI name. | نام شاخص. | Customer satisfaction |
-| `owner` | مسئول | text | yes | Person responsible. | مسئول شاخص. | Anna |
+| `owner` | مسئول | text | no | Person responsible. | مسئول شاخص. | Anna |
 | `target` | هدف | number | yes | Target value. | مقدار هدف. | 4.5 |
 | `current_value` | مقدار فعلی | number | no | Current value. | مقدار فعلی. | 4.3 |
 | `unit` | واحد | text | no | Unit. | واحد. | score |

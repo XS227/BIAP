@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field
 from auth import require_user_id
 from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
-from global_markets.smb import NOTICE_EN, NOTICE_FA, demo, enabled, export, importer, modules, templates
-from global_markets.smb.fields import MODULES, ORDER, spec
+from global_markets.smb import NOTICE_EN, NOTICE_FA, demo, enabled, export, importer, modules, shared, templates
+from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
 from global_markets.smb.store import CustomerStore, StoreCorrupt, StoreUnavailable
 from global_markets.source_cache import data_root
 
@@ -63,7 +63,7 @@ class DatasetRequest(BaseModel):
     rows: Optional[list[dict[str, Any]]] = Field(default=None, max_length=importer.MAX_ROWS)
     filename: Optional[str] = Field(default=None, max_length=200)
     contentBase64: Optional[str] = Field(default=None, max_length=MAX_B64)
-    source: str = Field(default="manual", pattern="^(manual|csv|xlsx|pdf|accounting)$")
+    source: str = Field(default="manual", pattern="^(manual|csv|xlsx|pdf|accounting|demo)$")
     confirmed: bool = False
     dryRun: bool = False
 
@@ -76,6 +76,35 @@ class PdfRequest(BaseModel):
 def get_spec(_: str = Depends(require_user_id)) -> dict:
     _gate()
     return {"modules": [spec(m) for m in ORDER], "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}, "markets": ["NO", "SE", "DK", "FI"]}
+
+
+class ProfileRequest(BaseModel):
+    companyName: Optional[str] = Field(default=None, max_length=120)
+    currency: str = Field(pattern="^(NOK|SEK|DKK|EUR)$")
+    market: Optional[str] = Field(default=None, pattern="^(NO|SE|DK|FI)$")
+
+
+@router.get("/profile")
+def get_profile(user: str = Depends(require_user_id)) -> dict:
+    """The company profile (currency, market, name). Currency is asked once here and filled into every module that needs it."""
+    _gate()
+    return {"profile": _guard(lambda: _store().get_profile(user)), "currencies": list(CURRENCIES), "markets": list(MARKETS)}
+
+
+@router.put("/profile")
+def put_profile(req: ProfileRequest, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return {"profile": _guard(lambda: _store().put_profile(user, {k: v for k, v in req.model_dump().items() if v not in (None, "")}))}
+
+
+@router.get("/suggestions/{module}")
+def get_suggestions(module: str, period: str = "", user: str = Depends(require_user_id)) -> dict:
+    """Values already saved for this company that this module may reuse for ``period`` (same definition, same period, same currency). Suggestions only."""
+    _gate()
+    _module(module)
+    data = _guard(lambda: _store().load(user))
+    cur = (data.get("profile") or {}).get("currency")
+    return {"module": module, "period": period, "suggestions": shared.suggestions(data.get("datasets", {}), module, period, cur)}
 
 
 @router.get("/templates/{module}.csv")
@@ -121,18 +150,24 @@ def pdf_extract(req: PdfRequest, _: str = Depends(require_user_id)) -> dict:
 def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_user_id)) -> dict:
     _gate()
     _module(module)
+    profile = _guard(lambda: _store().get_profile(user))
+    defaults = {"currency": profile.get("currency")} if module == "risk" else {}      # the currency comes from the company profile unless the data states one
+    if req.source == "demo" and not req.dryRun:
+        existing = _guard(lambda: _store().get_dataset(user, module))
+        if existing and existing.get("source") != "demo":
+            raise HTTPException(status_code=409, detail="real data is saved for this module: sample data is never mixed with it. Delete the real data first if you want the sample.")
     try:
         if req.contentBase64:
             content = _decode(req.contentBase64)
             name = (req.filename or "").lower()
             if name.endswith(".csv"):
-                result, source = importer.from_csv(module, content), "csv"
+                result, source = importer.from_csv(module, content, defaults), "csv"
             elif name.endswith(".xlsx"):
-                result, source = importer.from_excel(module, content), "xlsx"
+                result, source = importer.from_excel(module, content, defaults), "xlsx"
             else:
                 raise HTTPException(status_code=422, detail="file must be .csv or .xlsx (for PDF use /pdf/extract, review, then send the confirmed rows)")
         elif req.rows is not None:
-            result, source = importer.from_records(module, req.rows), req.source
+            result, source = importer.from_records(module, req.rows, defaults), req.source
         else:
             raise HTTPException(status_code=422, detail="send rows or a file")
     except importer.ImportRejected as exc:
@@ -176,7 +211,7 @@ def compute(module: str, user: str = Depends(require_user_id)) -> dict:
         return {"module": module, "available": False, "reason": "needs_private_data", "missingColumns": [c.name for c in MODULES[module].columns if c.required],
                 "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
     result = modules.compute(module, data["rows"])
-    return {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
+    return {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "sample": data.get("source") == "demo", "improve": shared.improve(module, data["rows"]), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
 
 
 # ---------------------------------------------------------------------- accounting connections (read only)

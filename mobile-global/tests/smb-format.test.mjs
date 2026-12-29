@@ -114,3 +114,29 @@ test('duplicate rows are reported with their row number; percent/multiple/money 
   assert.equal(m['Ctr (%)'], '2.5 %'); assert.equal(m['Roas'], '4.50×'); assert.match(m['Spend'], /8.*000.* NOK|8000 NOK/);
   assert.equal(F.readableList(['current_assets', 'total_equity']), 'Current assets, Total equity');
 });
+
+test('Basic Mode shows only basic fields; Advanced adds the optional ones; currency is hidden when the profile has it', async () => {
+  const f = await import('../src/lib/smb-format.ts');
+  const col = (name, required, basic) => ({ name, fa: name, kind: 'number', required, basic, description: { en: '', fa: '' }, example: null });
+  const spec = { id: 'risk', title: { en: 'r', fa: 'r' }, purpose: { en: '', fa: '' }, minRows: 1, anyOf: [], columns: [col('period', true, true), col('currency', true, false), col('total_assets', true, true), col('cash', false, false)] };
+  assert.deepEqual(f.visibleColumns(spec, false, 'NOK').map((c) => c.name), ['period', 'total_assets']);
+  assert.deepEqual(f.visibleColumns(spec, false, null).map((c) => c.name), ['period', 'currency', 'total_assets']);
+  assert.deepEqual(f.visibleColumns(spec, true, 'NOK').map((c) => c.name), ['period', 'total_assets', 'cash']);
+  assert.deepEqual(f.advancedColumns(spec, 'NOK').map((c) => c.name), ['cash']);
+  assert.deepEqual(f.localProblems(spec, [{ period: '2025', total_assets: '5' }], ['currency']), []);
+  assert.ok(f.localProblems(spec, [{ period: '2025', total_assets: '5' }]).some((p) => /Currency/.test(p)));
+});
+
+test('thousands separators while typing; stored text stays plain; improve lines and suggestions are readable', async () => {
+  const f = await import('../src/lib/smb-format.ts');
+  assert.equal(f.groupInput('1234567'), '1\u00a0234\u00a0567');
+  assert.equal(f.groupInput('-1234.5'), '-1\u00a0234.5');
+  assert.equal(f.groupInput('abc'), 'abc');
+  assert.equal(f.stripInput('1\u00a0234\u00a0567,5'), '1234567.5');
+  assert.deepEqual(f.improveLines([{ field: 'clicks', unlocks: 'CPC, CTR and conversion rate' }]), ['Clicks → adds CPC, CTR and conversion rate']);
+  assert.deepEqual(f.improveLines(undefined), []);
+  const t = f.suggestionText({ field: 'revenue', value: 180000, from: 'kpi', fromPeriod: '2026-01', how: 'same period', currency: 'NOK' }, () => 'KPI');
+  assert.match(t, /Revenue: 180\u00a0000 NOK · from KPI, period 2026-01 \(same period\)/);
+  assert.deepEqual(f.groupColumns('risk', [col0('period'), col0('total_assets'), col0('cash')]).map((g) => g.title), ['Period', 'Balance sheet: short term', 'Balance sheet: totals']);
+});
+function col0(name) { return { name, fa: name, kind: 'number', required: false, description: { en: '', fa: '' }, example: null }; }
