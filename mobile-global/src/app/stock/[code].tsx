@@ -14,7 +14,7 @@ import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
 import { DisplayModeToggle, MarketsCharts, PriceChart, useDisplayMode } from '@/components/markets-charts';
 import { chartSpecs, priceChartModel, showCharts, showTable } from '@/lib/markets-charts-data';
-import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
+import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, governanceLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -352,6 +352,7 @@ export default function GlobalStockDetailScreen() {
                 ? <Text style={[styles.warning, { color: Brand.warning }]}>Governance: {governanceReasonLines(analysis.decisionReasons).join(' • ')}</Text>
                 : null)
             : (governance?.review_reasons?.length ? <Text style={[styles.warning, { color: Brand.warning }]}>Review: {governance.review_reasons.join(' • ')}</Text> : null)}
+          {governanceLines(analysis.marketViews, Boolean(analysis.investment)).map((line) => <Text key={line} style={[styles.agentReason, { color: colors.textSecondary, fontSize: 11, marginTop: 4 }]}>{line}</Text>)}
           {dataLimitationLines(analysis.decisionReasons).length ? <Text style={[styles.agentReason, { color: colors.textSecondary }]}>Data limitations (separate from governance): {dataLimitationLines(analysis.decisionReasons).join(' • ')}</Text> : null}
         </View>
 

@@ -40,6 +40,10 @@ export type MarketViews = {
     lastAgeDays?: number; stale?: boolean; currency?: string | null; source?: string | null; sourceNote?: string; adjustment?: string; gapsOver10Days?: number;
     lastCloseVsQuotePct?: number | null; note?: string;
   };
+  governanceView?: {
+    role?: string; relationToInvestmentRanking?: string; withoutInvestmentRanking?: string; hardBlocks?: string[]; reviewTriggers?: string[];
+    thresholds?: { acceptAtOrAbove: number; humanReviewFrom: number; abstainBelow: number; confidenceUsed: string };
+  };
   peerTable?: {
     status?: string; metric?: string; scope?: string | null; sector?: string | null; sampleSize?: number; median?: number | null; mean?: number | null;
     companyValue?: number | null; cohort?: string; omittedPeers?: number; note?: string; scanCacheState?: string | null;
@@ -231,4 +235,16 @@ export function ttmLines(interim: Interim): string[] {
   for (const [k, why] of Object.entries(interim.ttm?.withheld || {})) out.push(`TTM ${names[k] || k}: withheld (${why})`);
   if (interim.ttmWithheldReason) out.push(`TTM withheld: ${interim.ttmWithheldReason}`);
   return out;
+}
+
+/** What Agent 8 does, its thresholds, and how it relates to the investment ranking (static rules; the stock's own result is shown above them). */
+export function governanceLines(views: MarketViews | undefined, hasInvestmentRanking: boolean): string[] {
+  const g = views?.governanceView;
+  if (!g) return [];
+  const t = g.thresholds;
+  const out = [g.role || '', hasInvestmentRanking ? g.relationToInvestmentRanking || '' : g.withoutInvestmentRanking || ''];
+  if (t) out.push(`Thresholds on ${t.confidenceUsed}: accept at ${t.acceptAtOrAbove} or above, human review from ${t.humanReviewFrom} up to ${t.acceptAtOrAbove}, abstain below ${t.abstainBelow}.`);
+  if (g.hardBlocks?.length) out.push(`Hard blocks: ${g.hardBlocks.join('; ')}.`);
+  if (g.reviewTriggers?.length) out.push(`Sent to review when: ${g.reviewTriggers.join('; ')}.`);
+  return out.filter(Boolean);
 }

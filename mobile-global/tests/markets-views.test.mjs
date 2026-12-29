@@ -134,3 +134,13 @@ test('peer table, ratio audit and TTM lines are labelled and never invent a valu
   assert.match(ttm, /10-Q Q3 ending 2026-10-02\. Unaudited/); assert.match(ttm, /TTM Net income: 14\.63 B = latest annual \+ current year-to-date - prior-year year-to-date/); assert.match(ttm, /TTM Revenue: withheld \(annual value unavailable\)/);
   assert.match(ttmLines(null)[0], /no quarterly filing newer/);
 });
+
+test('governance lines state the role, thresholds and the relation to the investment ranking', async () => {
+  const { governanceLines } = await import('../src/lib/markets-views.ts');
+  const views = { governanceView: { role: 'Agent 8 is the final control.', relationToInvestmentRanking: 'A separate engine.', withoutInvestmentRanking: 'No ranking shown.',
+    hardBlocks: ['Evidence BLOCK'], reviewTriggers: ['Evidence WARN'], thresholds: { acceptAtOrAbove: 0.55, humanReviewFrom: 0.35, abstainBelow: 0.35, confidenceUsed: 'overall calibrated confidence' } } };
+  const on = governanceLines(views, true).join('\n'), off = governanceLines(views, false).join('\n');
+  assert.match(on, /A separate engine\./); assert.doesNotMatch(on, /No ranking shown/); assert.match(off, /No ranking shown/);
+  assert.match(on, /accept at 0\.55 or above, human review from 0\.35 up to 0\.55, abstain below 0\.35/); assert.match(on, /Hard blocks: Evidence BLOCK\./); assert.match(on, /Sent to review when: Evidence WARN\./);
+  assert.deepEqual(governanceLines(undefined, true), []);
+});

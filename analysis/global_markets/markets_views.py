@@ -386,3 +386,26 @@ def price_history_view(company, now: Optional[datetime] = None, *, max_points: i
             "gapsOver10Days": gaps, "lastCloseVsQuotePct": vs_quote, "storedAt": data.get("updatedAt"),
             "note": (f"Stored history ends {shown[-1]['date']}, {round(age)} days ago; the chart is not extended to today." if age > 7.0 else "Stored daily closes, shown as saved.")
                     + (f" {gaps} gap(s) longer than 10 days are left as gaps." if gaps else "")}
+
+
+def governance_view(governance) -> dict:
+    """What Agent 8 decides, with which thresholds, how it relates to the investment ranking, and what it did for this stock.
+
+    The thresholds and rules mirror ``governance.decision_governance_agent`` (checked against its constants in the tests); this only
+    explains them and quotes the stock's own result, it changes nothing.
+    """
+    from . import governance as g
+    g_dict = governance if isinstance(governance, dict) else {}
+    result = {k: g_dict.get(k) for k in ("action", "final_call", "accepted", "escalated", "abstained", "hard_blocks", "review_reasons", "reasoning")}
+    return {
+        "role": "Agent 8 is the final control of the conservative rule: it accepts, sends to human review, or abstains on the call that Agents 1-7, the Evidence gate and Agent 9 proposed. It never creates or reverses a direction.",
+        "relationToInvestmentRanking": (
+            "The investment ranking (BUY / ACCUMULATE / HOLD / REDUCE / SELL) is a separate engine: it ranks stocks inside one exchange. "
+            "Agent 8's accept / review / abstain applies to the conservative call only. Both engines respect the same Evidence BLOCK and the Agent 9 safety gate on positive calls."),
+        "withoutInvestmentRanking": "Investment ranking is not shown for this exchange, so Agent 8's result is the final call.",
+        "thresholds": {"acceptAtOrAbove": 0.55, "humanReviewFrom": 0.35, "abstainBelow": 0.35, "confidenceUsed": "overall calibrated confidence"},
+        "hardBlocks": ["Evidence gate BLOCK (missing or stale price or statements)", "Agent 9 distress safety gate on a new BUY candidate"],
+        "reviewTriggers": ["Evidence gate WARN", "high-confidence disagreement between agents of the same dimension", "elevated independent distress risk (with a disagreement or WARN)",
+                           f"BUY candidates only: distress not LOW_RISK, sector peer group smaller than {g.MIN_BUY_PEER_GROUP}, or no positive agent besides Comparison"],
+        "result": result,
+    }

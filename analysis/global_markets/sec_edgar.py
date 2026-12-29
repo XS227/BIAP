@@ -578,6 +578,19 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         ebitda = None
         if operating_income_value is not None and dna_value is not None and dna_value >= 0:
             ebitda = operating_income_value + dna_value
+        # FFO for the report-only Agent 10, by the same definition the ESEF adapter uses: EBITDA - cash interest paid - cash income taxes
+        # paid, all of the SAME fiscal period. Never estimated: a missing cash-paid fact, an EBITDA built from partial D&A (a lower
+        # bound) or a different period leaves FFO unavailable.
+        ffo_value = None
+        ffo_inputs = None
+        if ebitda is not None and dna_tag not in DNA_TAGS_PARTIAL:
+            interest_paid = current_period_row(self._latest(gaap, ("InterestPaidNet", "InterestPaid")))
+            taxes_paid = current_period_row(self._latest(gaap, ("IncomeTaxesPaidNet", "IncomeTaxesPaid")))
+            if interest_paid is not None and taxes_paid is not None:
+                paid_i, paid_t = self._value(interest_paid), self._value(taxes_paid)
+                if paid_i is not None and paid_t is not None:
+                    ffo_value = ebitda - abs(paid_i) - paid_t
+                    ffo_inputs = {"ebitda": ebitda, "interest_paid": abs(paid_i), "income_taxes_paid": paid_t, "period_end": period_end}
         eps = current_period_row(eps)
         dividend_per_share = current_period_row(dividend_per_share)
 
@@ -694,6 +707,8 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                 **({"eps_derived": eps_derivation} if eps_derivation is not None else {}),
                 **({"sec_predecessor_cik": predecessor_cik} if predecessor_cik else {}),
                 **({"sec_interim": interim} if interim else {}),
+                **({"agent10_ffo": ffo_value, "agent10_ffo_method": "ebitda_minus_interest_paid_minus_income_taxes_paid",
+                    "agent10_ffo_inputs": ffo_inputs} if ffo_value is not None else {}),
             },
         )
         if not enriched.sector:

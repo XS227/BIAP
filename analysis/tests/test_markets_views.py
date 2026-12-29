@@ -255,3 +255,16 @@ def test_price_history_caps_points_flags_gaps_and_compares_with_a_same_day_quote
     assert full["gapsOver10Days"] == 1 and "gap(s) longer than 10 days" in full["note"]
     c2 = GlobalCompany(country="GB", exchange="LSE", currency="GBP", ticker="SHEL", name="S", price=36.0, price_observed_at=f"{pts[-1]['date']}T16:30:00+00:00")
     assert mv.price_history_view(c2, datetime(2026, 2, 5, tzinfo=timezone.utc))["lastCloseVsQuotePct"] is not None
+
+
+def test_governance_view_thresholds_match_the_agent_and_the_result_is_quoted_not_changed():
+    import inspect
+    from global_markets import governance as g
+    sig = inspect.signature(g.decision_governance_agent).parameters
+    v = mv.governance_view({"action": "REVIEW", "final_call": "HOLD_OR_WATCH", "escalated": True, "review_reasons": ["evidence gate returned WARN"], "reasoning": "Escalated"})
+    assert v["thresholds"]["acceptAtOrAbove"] == sig["accept_threshold"].default and v["thresholds"]["humanReviewFrom"] == sig["escalate_threshold"].default
+    assert v["thresholds"]["abstainBelow"] == sig["escalate_threshold"].default
+    assert any(str(g.MIN_BUY_PEER_GROUP) in t for t in v["reviewTriggers"])
+    assert v["result"]["action"] == "REVIEW" and v["result"]["review_reasons"] == ["evidence gate returned WARN"] and "never creates or reverses a direction" in v["role"]
+    assert "separate engine" in v["relationToInvestmentRanking"] and "final call" in v["withoutInvestmentRanking"]
+    assert mv.governance_view(None)["result"]["action"] is None
