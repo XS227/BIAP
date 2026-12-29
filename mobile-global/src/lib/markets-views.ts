@@ -35,6 +35,15 @@ export type MarketViews = {
     abstainingAgents?: string[]; confidenceScaledForFewAgents?: boolean; tierNote?: string; constants?: Record<string, number>;
     agents?: Array<{ agent: string; vote: number; confidence: number; counted: boolean; weightShare: number; contribution: number; excludedBecause?: string | null }>;
   };
+  peerTable?: {
+    status?: string; metric?: string; scope?: string | null; sector?: string | null; sampleSize?: number; median?: number | null; mean?: number | null;
+    companyValue?: number | null; cohort?: string; omittedPeers?: number; note?: string; scanCacheState?: string | null;
+    peers?: Array<{ ticker: string; name?: string | null; pe: number }>;
+  };
+  metricsAudit?: {
+    currency?: string | null; periodEnd?: string | null; note?: string;
+    metrics?: Array<{ key: string; label: string; value: number | null; formula: string; inputs: Record<string, number | string | null>; basis: string; status: string; reason?: string | null; caveat?: string | null }>;
+  };
   dividend?: { status?: 'UNAVAILABLE' | 'ZERO_REPORTED' | 'PAYS' | string; yieldPct?: number | null; note?: string };
   beta?: { status?: 'UNAVAILABLE' | 'AVAILABLE' | string; value?: number | null; note?: string };
 };
@@ -168,5 +177,53 @@ export function breakdownLines(views?: MarketViews): string[] {
   const c = b.constants || {};
   if (c.dataMinConfidence != null) out.push(`Floors: agent data confidence ${c.dataMinConfidence}, BUY pool confidence ${c.buyPoolMinConfidence}, BUY score ${c.buyMinScore}, ACCUMULATE score ${c.accumulateMinScore}.`);
   if (b.tierNote) out.push(b.tierNote);
+  return out;
+}
+
+const money = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? compactAmount(v) : String(v ?? 'not available'));
+
+/** Peer table: sample size, median, mean and the named peers. Unavailable states say why and show nothing estimated. */
+export function peerTableLines(views?: MarketViews): string[] {
+  const t = views?.peerTable;
+  if (!t) return [];
+  if (t.status !== 'AVAILABLE') return [t.note || 'Peer table not available.'];
+  const out = [
+    `${t.metric || 'P/E'} peers: ${t.sampleSize} ${t.scope === 'same_sector_scan_median' ? `in the same sector${t.sector ? ` (${t.sector})` : ''}` : 'on the same exchange, all sectors (context only)'}`,
+    `Median ${num(t.median, 1)} (used by the decision) • Mean ${num(t.mean, 1)} • This company ${num(t.companyValue, 1)}`,
+  ];
+  for (const p of t.peers || []) out.push(`${p.name || p.ticker} (${p.ticker}): ${num(p.pe, 1)}`);
+  if (t.omittedPeers) out.push(`${t.omittedPeers} more peers are in the sample but not listed.`);
+  if (t.cohort) out.push(`Sample: ${t.cohort}.`);
+  if (t.note) out.push(t.note);
+  return out;
+}
+
+/** Formula, inputs and period of every valuation and return ratio; a missing one says why. */
+export function metricsAuditLines(views?: MarketViews): string[] {
+  const a = views?.metricsAudit;
+  if (!a?.metrics?.length) return [];
+  const out: string[] = [];
+  for (const m of a.metrics) {
+    const inputs = Object.entries(m.inputs || {}).filter(([, v]) => v != null).map(([k, v]) => `${k.replace(/_/g, ' ')} ${typeof v === 'number' ? (Math.abs(v) >= 1e4 ? money(v) : num(v, 2)) : v}`).join(', ');
+    out.push(m.status === 'AVAILABLE'
+      ? `${m.label}: ${m.key === 'fcf' ? money(m.value) : num(m.value, 2)} (${m.basis}) = ${m.formula}${inputs ? ` [${inputs}]` : ''}${m.caveat ? `. ${m.caveat}` : ''}`
+      : `${m.label}: not available. ${m.reason || ''} Formula: ${m.formula}`.trim());
+  }
+  if (a.periodEnd) out.push(`Statement period end ${a.periodEnd}${a.currency ? `, ${a.currency}` : ''}.`);
+  if (a.note) out.push(a.note);
+  return out;
+}
+
+type Interim = { label?: string; periodEnd?: string; fiscalPeriod?: string | null; form?: string | null; ttm?: { label?: string; values?: Record<string, number>; withheld?: Record<string, string> } | null; ttmWithheldReason?: string | null } | null | undefined;
+
+/** Latest 10-Q and trailing-twelve-month figures, always labelled unaudited and kept apart from the annual figures. */
+export function ttmLines(interim: Interim): string[] {
+  if (!interim) return ['Trailing twelve months: no quarterly filing newer than the annual report is stored.'];
+  const out = [`Latest quarterly filing: ${interim.form || '10-Q'} ${interim.fiscalPeriod || ''} ending ${interim.periodEnd || 'unknown date'}. Unaudited; the annual figures above are unchanged.`.replace('  ', ' ')];
+  const values = interim.ttm?.values || {};
+  const names: Record<string, string> = { revenue: 'Revenue', netIncome: 'Net income', operatingCashFlow: 'Operating cash flow' };
+  for (const [k, v] of Object.entries(values)) out.push(`TTM ${names[k] || k}: ${money(v)} = latest annual + current year-to-date - prior-year year-to-date`);
+  for (const [k, why] of Object.entries(interim.ttm?.withheld || {})) out.push(`TTM ${names[k] || k}: withheld (${why})`);
+  if (interim.ttmWithheldReason) out.push(`TTM withheld: ${interim.ttmWithheldReason}`);
   return out;
 }

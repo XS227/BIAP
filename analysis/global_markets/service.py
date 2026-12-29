@@ -212,10 +212,9 @@ def _benchmark_sector(company: GlobalCompany) -> tuple[str, Optional[str]]:
     return (sector, SECTOR_SUPPLEMENT_LABEL) if sector else ("", None)
 
 
-def _peer_metric_values(company: GlobalCompany, rows: list, field: str, upper: float) -> tuple[list[float], list[float]]:
-    """(same-sector, same-market) positive values of ``field`` for other issuers."""
-    same_sector: list[float] = []
-    same_market: list[float] = []
+def _peer_metric_entries(company: GlobalCompany, rows: list, field: str, upper: float) -> list[dict]:
+    """Valid peers of ``field`` (other issuers, 0 < value < upper) with their names; ``sameSector`` marks the benchmark sector."""
+    entries: list[dict] = []
     target_sector = _benchmark_sector(company)[0].casefold()
     for row in rows:
         if not isinstance(row, dict):
@@ -234,11 +233,30 @@ def _peer_metric_values(company: GlobalCompany, rows: list, field: str, upper: f
             continue
         if not (0 < value < upper):
             continue
-        same_market.append(value)
         peer_sector = str(peer.get("sector") or "").strip().casefold()
-        if target_sector and peer_sector and peer_sector == target_sector:
-            same_sector.append(value)
-    return same_sector, same_market
+        entries.append({"ticker": str(peer.get("ticker") or ""), "name": str(peer.get("name") or "") or None, "value": value,
+                        "sameSector": bool(target_sector and peer_sector and peer_sector == target_sector)})
+    return entries
+
+
+def _peer_metric_values(company: GlobalCompany, rows: list, field: str, upper: float) -> tuple[list[float], list[float]]:
+    """(same-sector, same-market) positive values of ``field`` for other issuers."""
+    entries = _peer_metric_entries(company, rows, field, upper)
+    return [e["value"] for e in entries if e["sameSector"]], [e["value"] for e in entries]
+
+
+def _peer_table(company: GlobalCompany) -> Optional[dict]:
+    """The P/E peers behind the benchmark: names, values, sample size, median and mean, with the same scope rule as ``_peer_pe_benchmark``."""
+    rows, state = _scan_peer_state(company)
+    if rows is None:
+        return {"state": state, "peers": [], "sampleSize": 0}
+    entries = _peer_metric_entries(company, rows, "pe", 500)
+    sector = [e for e in entries if e["sameSector"]]
+    if len(sector) >= 3:
+        return {"state": state, "scope": "same_sector_scan_median", "entries": sector, "sectorLabel": _benchmark_sector(company)[0]}
+    if len(entries) >= 5:
+        return {"state": state, "scope": "same_exchange_scan_median", "entries": entries, "sectorLabel": None}
+    return {"state": state, "peers": [], "sampleSize": 0, "scope": None}
 
 
 def _peer_pe_benchmark(company: GlobalCompany) -> tuple[Optional[float], Optional[str], int]:
@@ -888,6 +906,7 @@ def _analysis_payload(
         and call == "NO_RECOMMENDATION"
         and distress.positive_block
     )
+    peer_table = markets_views.peer_table_view(enriched, _peer_table(enriched))
     return {
         "identity": enriched.identity(),
         "country": enriched.country,
@@ -912,11 +931,13 @@ def _analysis_payload(
         "fundamentalEvidence": fundamental_evidence,
         "marketViews": {
             "freshness": markets_views.live_freshness_view(enriched, evidence, fundamental_evidence),
-            "comparison": markets_views.comparison_view(enriched, signals),
+            "comparison": markets_views.attach_peer_table(markets_views.comparison_view(enriched, signals), peer_table),
             "dividend": markets_views.dividend_view(enriched),
             "beta": markets_views.beta_view(enriched),
             "sources": markets_views.evidence_sources_view(enriched),
             "decisionBreakdown": markets_views.decision_breakdown(signals),
+            "peerTable": peer_table,
+            "metricsAudit": markets_views.metrics_audit_view(enriched),
         },
         "distress": asdict(distress),
         "creditScoring": credit_scoring,

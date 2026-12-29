@@ -116,3 +116,21 @@ test('breakdown lines show weights, contributions, abstainers and floors without
   assert.deepEqual(breakdownLines(undefined), []);
   assert.deepEqual(breakdownLines({ decisionBreakdown: {} }), []);
 });
+
+test('peer table, ratio audit and TTM lines are labelled and never invent a value', async () => {
+  const { peerTableLines, metricsAuditLines, ttmLines } = await import('../src/lib/markets-views.ts');
+  const peers = peerTableLines({ peerTable: { status: 'AVAILABLE', metric: 'P/E', scope: 'same_sector_scan_median', sector: 'Tech', sampleSize: 3, median: 20, mean: 22.5, companyValue: 35,
+    peers: [{ ticker: 'A', name: 'Alpha', pe: 10 }, { ticker: 'B', name: null, pe: 20 }], omittedPeers: 1, cohort: 'deep-analysed sample', note: 'The decision uses the median.' } }).join('\n');
+  assert.match(peers, /3 in the same sector \(Tech\)/); assert.match(peers, /Median 20\.0 \(used by the decision\) • Mean 22\.5 • This company 35\.0/);
+  assert.match(peers, /Alpha \(A\): 10\.0/); assert.match(peers, /B \(B\): 20\.0/); assert.match(peers, /1 more peers are in the sample but not listed/);
+  assert.deepEqual(peerTableLines({ peerTable: { status: 'UNAVAILABLE', note: 'Peer table not shown: no stored scan. Nothing is estimated.' } }), ['Peer table not shown: no stored scan. Nothing is estimated.']);
+  const audit = metricsAuditLines({ metricsAudit: { periodEnd: '2025-12-31', currency: 'USD', metrics: [
+    { key: 'roe', label: 'ROE %', value: 10, formula: 'net income / total equity x 100', inputs: { net_income: 50, total_equity: 500 }, basis: 'derived', status: 'AVAILABLE', caveat: 'period-end equity' },
+    { key: 'fcf', label: 'Free cash flow', value: 7_695_000_000, formula: 'OCF - capex', inputs: {}, basis: 'derived from filing', status: 'AVAILABLE' },
+    { key: 'ev_ebitda', label: 'EV/EBITDA', value: null, formula: '(cap + debt - cash) / EBITDA', inputs: {}, basis: 'provider', status: 'UNAVAILABLE', reason: 'withheld: debt missing' }] } }).join('\n');
+  assert.match(audit, /ROE %: 10\.00 \(derived\) = net income \/ total equity x 100 \[net income 50\.00, total equity 500\.00\]\. period-end equity/);
+  assert.match(audit, /Free cash flow: 7\.70 B/); assert.match(audit, /EV\/EBITDA: not available\. withheld: debt missing Formula:/); assert.match(audit, /Statement period end 2025-12-31, USD/);
+  const ttm = ttmLines({ form: '10-Q', fiscalPeriod: 'Q3', periodEnd: '2026-10-02', ttm: { values: { netIncome: 14_629_000_000 }, withheld: { revenue: 'annual value unavailable' } } }).join('\n');
+  assert.match(ttm, /10-Q Q3 ending 2026-10-02\. Unaudited/); assert.match(ttm, /TTM Net income: 14\.63 B = latest annual \+ current year-to-date - prior-year year-to-date/); assert.match(ttm, /TTM Revenue: withheld \(annual value unavailable\)/);
+  assert.match(ttmLines(null)[0], /no quarterly filing newer/);
+});

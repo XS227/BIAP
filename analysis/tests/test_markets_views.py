@@ -1,4 +1,5 @@
 """Markets display views across the supported market codes: abstain vs neutral, sector vs market-wide scope, dividend and beta honesty."""
+from types import SimpleNamespace
 from dataclasses import replace
 from datetime import datetime, timezone
 
@@ -159,3 +160,62 @@ def test_breakdown_v1_counts_every_agent_like_the_old_formula(monkeypatch):
     b = mv.decision_breakdown(sigs)
     expect = (0.5 * 0.8 + -0.5 * 0.2) / (0.8 + 0.2)
     assert b["logic"] == "v1" and b["score"] == pytest.approx(expect) and b["abstainingAgents"] == [] and b["constants"] == {}
+
+
+def _peers(values, sector="Tech"):
+    return [{"ticker": f"P{i}", "name": f"Peer {i}", "value": v, "sameSector": True} for i, v in enumerate(values)]
+
+
+def test_peer_table_has_names_sample_size_median_and_mean_from_the_same_entries():
+    table = {"state": "ok", "scope": "same_sector_scan_median", "sectorLabel": "Tech", "entries": _peers([10, 20, 30, 100])}
+    v = mv.peer_table_view(SimpleNamespace(pe=35.0), table)
+    assert v["status"] == "AVAILABLE" and v["sampleSize"] == 4 and v["median"] == 25.0 and v["mean"] == 40.0
+    assert [p["name"] for p in v["peers"]] == ["Peer 0", "Peer 1", "Peer 2", "Peer 3"] and v["companyValue"] == 35.0
+    assert "mean follows outliers" in v["note"] and "Same-sector" in v["note"]
+    comp = mv.attach_peer_table({"averagePe": None}, v)
+    assert comp["averagePe"] == 40.0 and comp["peerNames"][0] == "Peer 0" and comp["peerNamesNote"].startswith("All 4")
+
+
+def test_peer_table_unavailable_states_estimate_nothing():
+    for state, word in (("scan_cache_missing", "no stored scan"), ("scan_cache_stale", "older than 24 hours"), ("ok", "fewer than 3")):
+        v = mv.peer_table_view(SimpleNamespace(pe=None), {"state": state, "entries": []})
+        assert v["status"] == "UNAVAILABLE" and v["median"] is None and v["mean"] is None and v["peers"] == [] and word in v["note"]
+    comp = {"averagePe": None, "peerNames": None}
+    assert mv.attach_peer_table(comp, mv.peer_table_view(SimpleNamespace(pe=None), None)) is comp
+
+
+def test_peer_table_caps_the_list_and_says_how_many_were_left_out_exchange_scope_is_context_only():
+    table = {"state": "ok", "scope": "same_exchange_scan_median", "entries": _peers(list(range(1, 31)))}
+    v = mv.peer_table_view(SimpleNamespace(pe=12), table)
+    assert len(v["peers"]) == 25 and v["omittedPeers"] == 5 and v["sampleSize"] == 30 and v["median"] == 15.5
+    assert "context only" in v["note"]
+    assert mv.attach_peer_table({}, v)["peerNamesNote"] == "25 of 30 peers shown."
+
+
+def test_service_peer_table_uses_the_same_filters_as_the_benchmark(monkeypatch):
+    from global_markets import service
+    company = SimpleNamespace(ticker="OWN", country="SE", exchange="NASDAQ_STOCKHOLM", sector="Tech", isin=None, lei=None, name="Own", cik=None)
+    rows = [{"company": {"ticker": t, "name": f"N{t}", "pe": pe, "sector": sec, "lei": f"LEI{t:0<17}"[:20]}} for t, pe, sec in
+            [("A", 10, "Tech"), ("B", 20, "Tech"), ("C", 30, "tech"), ("D", -5, "Tech"), ("E", 900, "Tech"), ("OWN", 12, "Tech"), ("F", 15, "Bank")]]
+    monkeypatch.setattr(service, "_scan_peer_state", lambda c: (rows, "ok"))
+    monkeypatch.setattr(service, "_benchmark_sector", lambda c: ("Tech", None))
+    table = service._peer_table(company)
+    assert table["scope"] == "same_sector_scan_median" and [e["ticker"] for e in table["entries"]] == ["A", "B", "C"]
+    values = service._peer_metric_values(company, rows, "pe", 500)
+    assert values == ([10.0, 20.0, 30.0], [10.0, 20.0, 30.0, 15.0])      # unchanged contract: D (<=0), E (>=500) and the issuer itself are excluded
+
+
+def test_metrics_audit_states_formula_inputs_and_gaps_without_estimating():
+    c = GlobalCompany(country="US", exchange="NASDAQ", currency="USD", ticker="X", name="X", price=100.0, eps=5.0, pe=20.0, net_income=50.0,
+                      total_equity=500.0, total_assets=1000.0, operating_cash_flow=80.0, free_cash_flow=30.0, filing_period_end="2025-12-31",
+                      raw_provider_fields={"derived_metrics": ["pe=price/eps", "ev_ebitda_withheld:enterprise_value_input_missing(total_debt)"]})
+    a = mv.metrics_audit_view(c)
+    by = {m["key"]: m for m in a["metrics"]}
+    assert by["pe"]["value"] == 20.0 and by["pe"]["basis"] == "derived" and by["pe"]["inputs"]["eps"] == 5.0
+    assert by["roe"]["value"] == 10.0 and by["roa"]["value"] == 5.0 and "period-end" in by["roe"]["formula"]
+    assert by["fcf"]["value"] == 30.0 and by["fcf"]["periodEnd"] == "2025-12-31"
+    assert by["ev_ebitda"]["status"] == "UNAVAILABLE" and "enterprise_value_input_missing" in by["ev_ebitda"]["reason"]
+    assert by["pb"]["status"] == "UNAVAILABLE" and by["pb"]["value"] is None
+    empty = {m["key"]: m for m in mv.metrics_audit_view(GlobalCompany(country="US", exchange="NASDAQ", currency="USD", ticker="Y", name="Y"))["metrics"]}
+    assert all(m["status"] == "UNAVAILABLE" and m["value"] is None and m["reason"] for m in empty.values())
+    assert "operating cash flow" in empty["fcf"]["reason"]

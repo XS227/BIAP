@@ -406,8 +406,12 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         # when it is the current one; FCF still needs a verified OCF and CapEx for the same fiscal period.
         capex = self._latest(gaap, ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsForAdditionsToPropertyPlantAndEquipment",
                                     "PaymentsToAcquireProductiveAssets"))
-        debt_current = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent"))
-        debt_noncurrent = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent"))
+        # DebtCurrent / ...CapitalLeaseObligationsCurrent and LongTermDebtAndCapitalLeaseObligations are the concepts XOM and KO use for FY2025
+        # (their older LongTermDebt* tags stop in 2017 / 2023); ``_annual_series`` still takes the newest period, so older filers are unchanged.
+        debt_current = self._latest(gaap, ("DebtCurrent", "LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent",
+                                           "LongTermDebtAndCapitalLeaseObligationsCurrent"))     # DebtCurrent also holds short-term notes: first on ties
+        debt_noncurrent = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent",
+                                              "LongTermDebtAndCapitalLeaseObligations"))
         debt_total = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligations", "LongTermDebt"))
         dna_candidates = {tag: self._latest(gaap, (tag,)) for tag in DNA_TAGS_COMPLETE + DNA_TAGS_PARTIAL}
         interest = self._latest(gaap, ("InterestExpenseNonOperating", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestExpense"))
@@ -586,12 +590,16 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         fcf = None if ocf_value is None or capex_value is None else ocf_value - abs(capex_value)
         total_debt = self._value(debt_total)
         if total_debt is None:
-            parts = [
-                value
-                for value in (self._value(debt_current), self._value(debt_noncurrent))
-                if value is not None
-            ]
-            total_debt = sum(parts) if parts else None
+            # A current portion alone is never total debt (XOM FY2025 showed 6.2 B instead of about 43 B): without the non-current
+            # part of the same period the value stays unavailable and EV/EBITDA is withheld rather than understated.
+            same_period = (debt_current is not None and debt_noncurrent is not None
+                           and str(debt_current.get("end")) == str(debt_noncurrent.get("end")))
+            if same_period:
+                total_debt = (self._value(debt_current) or 0.0) + (self._value(debt_noncurrent) or 0.0)
+            elif debt_noncurrent is not None and debt_current is None:
+                total_debt = self._value(debt_noncurrent)          # no current portion reported at all
+            else:
+                total_debt = None
 
         # SEC companyfacts often omits the standalone Liabilities tag.
         # Derive it only from same-period assets and consolidated equity.

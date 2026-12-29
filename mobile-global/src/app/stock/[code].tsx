@@ -14,7 +14,7 @@ import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
 import { DisplayModeToggle, MarketsCharts, useDisplayMode } from '@/components/markets-charts';
 import { chartSpecs, showCharts, showTable } from '@/lib/markets-charts-data';
-import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, sourceLines } from '@/lib/markets-views';
+import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -323,6 +323,18 @@ export default function GlobalStockDetailScreen() {
         {comparisonLines(analysis.marketViews).length ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>Peer comparison</Text>
           {comparisonLines(analysis.marketViews).map((line) => <Text key={line} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
+        </View> : null}
+        {peerTableLines(analysis.marketViews).length ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Peer P/E table</Text>
+          {peerTableLines(analysis.marketViews).map((line, i) => <Text key={`${i}-${line}`} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
+        </View> : null}
+        {metricsAuditLines(analysis.marketViews).length ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>How each ratio is calculated</Text>
+          {metricsAuditLines(analysis.marketViews).map((line, i) => <Text key={`${i}-${line}`} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
+        </View> : null}
+        {analysis.fundamentalEvidence ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Latest quarter and trailing twelve months</Text>
+          {ttmLines(analysis.fundamentalEvidence.interimEvidence).map((line, i) => <Text key={`${i}-${line}`} style={[styles.body, { color: colors.textSecondary, marginTop: 4 }]}>{line}</Text>)}
         </View> : null}
         {breakdownLines(analysis.marketViews).length ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>How the score is built</Text>

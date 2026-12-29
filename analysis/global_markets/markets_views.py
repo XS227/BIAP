@@ -234,3 +234,100 @@ def decision_breakdown(signals) -> dict:
                        "accumulateMinScore": dl.ACCUMULATE_MIN_SCORE_V2} if v2 else {}),
         "tierNote": "BUY / ACCUMULATE are rank-based inside the pool of Evidence-PASS stocks (see the investment block for rank and gates); these constants are the floors, not a price target.",
     }
+
+
+def peer_table_view(company, table: Optional[dict], *, max_shown: int = 25) -> dict:
+    """P/E peers with names, sample size, median and arithmetic mean, from the stored same-exchange scan sample; nothing is invented.
+
+    ``table`` is ``service._peer_table``: the entries that the benchmark itself used, so the median here equals the benchmark median.
+    The cohort is the deep-analysed sample of the daily scan, not every listed company, and the mean is shown next to the median only
+    because a mean follows outliers (the median is the figure the decision uses).
+    """
+    table = table or {}
+    entries = table.get("entries") or []
+    base = {"metric": "P/E", "cohort": "deep-analysed sample of the stored scan of this exchange (not every listed company)",
+            "scanCacheState": table.get("state")}
+    own = getattr(company, "pe", None)
+    if not entries:
+        reason = {"scan_cache_missing": "no stored scan of this exchange", "scan_cache_stale": "the stored scan is older than 24 hours",
+                  "scan_cache_invalid": "the stored scan failed its validity check"}.get(table.get("state") or "", "fewer than 3 same-sector or 5 same-exchange peers with a valid P/E")
+        return {**base, "status": "UNAVAILABLE", "sampleSize": 0, "peers": [], "median": None, "mean": None, "companyValue": own,
+                "note": f"Peer table not shown: {reason}. Nothing is estimated."}
+    values = sorted(e["value"] for e in entries)
+    n = len(values)
+    median = values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
+    mean = sum(values) / n
+    ordered = sorted(entries, key=lambda e: (e["name"] or e["ticker"]).casefold())
+    scope = table.get("scope")
+    return {**base, "status": "AVAILABLE", "scope": scope, "sector": table.get("sectorLabel"), "sampleSize": n,
+            "median": round(median, 4), "mean": round(mean, 4), "companyValue": own,
+            "peers": [{"ticker": e["ticker"], "name": e["name"], "pe": round(e["value"], 4)} for e in ordered[:max_shown]],
+            "omittedPeers": max(0, n - max_shown),
+            "note": ("Same-sector peers." if scope == "same_sector_scan_median" else
+                     "Same-exchange peers of all sectors: context only, not a sector P/E.")
+                    + " The decision uses the median; the mean follows outliers. P/E values above 500 or at or below 0 are excluded."}
+
+
+def attach_peer_table(comparison: dict, peer: dict) -> dict:
+    """Fill the comparison's average and peer names from the peer table when it is available; otherwise leave the labelled gaps."""
+    if not isinstance(comparison, dict) or not isinstance(peer, dict) or peer.get("status") != "AVAILABLE":
+        return comparison
+    names = [p["name"] or p["ticker"] for p in peer["peers"]]
+    return {**comparison, "averagePe": peer["mean"],
+            "averagePeNote": "Arithmetic mean of the peer P/E values in the peer table; the decision uses the median.",
+            "peerNames": names, "peerNamesNote": (f"{len(names)} of {peer['sampleSize']} peers shown." if peer["omittedPeers"] else f"All {peer['sampleSize']} peers shown.")}
+
+
+def metrics_audit_view(company) -> dict:
+    """Each valuation / return ratio with its formula, the inputs actually used, the period, and why it is missing when it is.
+
+    Values are the ones the analysis already holds (``company``); nothing is recomputed from other sources here. ROA and ROE use
+    period-end balances (not averages) and the filer's net income, which can exclude minority interests; that is stated, not hidden.
+    """
+    raw = company.raw_provider_fields or {}
+    derived = [str(d) for d in (raw.get("derived_metrics") or [])]
+    ccy, reporting = company.currency, getattr(company, "reporting_currency", None) or company.currency
+    period = company.filing_period_end
+
+    def has(prefix):
+        return any(d.startswith(prefix) for d in derived)
+
+    def withheld(prefix):
+        return next((d.split(":", 1)[1] for d in derived if d.startswith(prefix + ":")), None)
+
+    def row(key, label, value, formula, inputs, *, basis, missing, caveat=None):
+        shown = value if value is not None else None
+        return {"key": key, "label": label, "value": None if shown is None else round(float(shown), 4), "formula": formula,
+                "inputs": {k: v for k, v in inputs.items()}, "basis": basis, "periodEnd": period,
+                "status": "AVAILABLE" if shown is not None else "UNAVAILABLE",
+                "reason": None if shown is not None else missing, "caveat": caveat}
+
+    def ratio_pct(n, d):
+        return None if n is None or d in (None, 0) else float(n) / float(d) * 100.0
+
+    fcf_missing = ("operating cash flow" if company.operating_cash_flow is None else "capital expenditure of the same period")
+    rows = [
+        row("eps", "EPS", company.eps, "reported diluted/basic EPS, or net income / weighted-average shares of the same period",
+            {"net_income": company.net_income, "shares_outstanding": company.shares_outstanding}, basis="reported or derived", missing="no reported EPS and no same-period net income and share count"),
+        row("pe", "P/E", company.pe, "price / EPS (EPS must be positive and in the listing currency)",
+            {"price": company.price, "eps": company.eps, "price_currency": ccy, "reporting_currency": reporting},
+            basis="derived" if has("pe=") else "provider", missing="EPS missing, zero or negative, or the reporting currency differs from the listing currency"),
+        row("pb", "P/B", company.pb, "price / book value per share, or market cap / total equity",
+            {"price": company.price, "book_value_per_share": company.book_value_per_share, "total_equity": company.total_equity},
+            basis="derived" if has("pb=") else "provider", missing="book value per share and total equity not both usable"),
+        row("ev_ebitda", "EV/EBITDA", company.ev_ebitda, "(market cap + total debt - cash) / EBITDA; EBITDA = operating income + D&A of the same period, positive only",
+            {"market_cap": company.market_cap, "total_debt": company.total_debt, "cash": company.cash_and_equivalents, "ebitda": company.ebitda},
+            basis="derived" if has("ev_ebitda=") else "provider",
+            missing=withheld("ev_ebitda_withheld") and f"withheld: {withheld('ev_ebitda_withheld')}" or "EBITDA missing or not positive, or an enterprise-value input is missing",
+            caveat="When EBITDA cannot be built from reported operating income and D&A it is not estimated."),
+        row("roe", "ROE %", ratio_pct(company.net_income, company.total_equity), "net income / total equity x 100 (period-end equity, not an average)",
+            {"net_income": company.net_income, "total_equity": company.total_equity}, basis="derived", missing="net income or total equity missing, or equity is zero",
+            caveat="Net income as filed (may exclude minority interests) over total equity at the period end."),
+        row("roa", "ROA %", ratio_pct(company.net_income, company.total_assets), "net income / total assets x 100 (period-end assets, not an average)",
+            {"net_income": company.net_income, "total_assets": company.total_assets}, basis="derived", missing="net income or total assets missing"),
+        row("fcf", "Free cash flow", company.free_cash_flow, "operating cash flow - capital expenditure, same fiscal period only",
+            {"operating_cash_flow": company.operating_cash_flow}, basis="derived from filing", missing=f"{fcf_missing} not verified",
+            caveat="Never estimated from other periods."),
+    ]
+    return {"currency": reporting, "periodEnd": period, "metrics": rows,
+            "note": "Every value comes from the stored filing facts and the listed price; a missing input leaves the ratio unavailable."}
