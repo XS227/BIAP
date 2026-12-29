@@ -1,0 +1,157 @@
+import { useCallback, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { Brand } from '@/constants/theme';
+import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
+import { SmbChart } from '@/components/smb-charts';
+import { smbAdvisor, smbAdvisorXlsx, smbCompute, smbGetDataset, smbSpec } from '@/lib/smb-api';
+import { advisorSections, BASIS_LABEL, metricText, SEVERITY_LABEL, severityColor } from '@/lib/smb-advisor-format';
+import { chartsFor, forecastChart, type ChartSpec } from '@/lib/smb-charts-data';
+import { reportHtml } from '@/lib/smb-export';
+import { readableField } from '@/lib/smb-format';
+import { smbText } from '@/lib/smb-i18n';
+
+/** My Company > Business Advisor: one integrated reading of all saved modules. Rule based; the server calculates, this screen only shows. */
+export default function SmbAdvisorScreen() {
+  const lang = useSmbLang();
+  const [a, setA] = useState<Record<string, any> | null>(null);
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const [charts, setCharts] = useState<{ spec: ChartSpec; why: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const titleOf = (id: string) => titles[id] || id;
+
+  const load = useCallback(async () => {
+    setBusy(true); setMsg('');
+    try {
+      const [adv, sp] = await Promise.all([smbAdvisor(lang), smbSpec(lang)]);
+      setA(adv); setTitles(Object.fromEntries(sp.modules.map((m) => [m.id, m.title.en])));
+      const built: { spec: ChartSpec; why: string }[] = [];
+      for (const v of adv.visuals || []) {
+        if (v.chartId === 'advisor-forecast') { const c = forecastChart(adv.forecast, adv.currency || undefined); if (c) built.push({ spec: c, why: v.why }); continue; }
+        const [res, ds] = await Promise.all([smbCompute(v.module, lang), smbGetDataset(v.module, lang)]);
+        const spec = chartsFor(v.module, res, ds.rows || []).find((c) => c.id === v.chartId);
+        if (spec) built.push({ spec, why: v.why });
+      }
+      setCharts(built);
+    } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
+  }, [lang]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const exportPdf = async () => {
+    if (!a) return;
+    setBusy(true); setMsg(smbText(lang, 'exporting'));
+    try {
+      const html = reportHtml({ title: 'BIAP Business Advisor report', company: a.currency ? `Currency ${a.currency}` : '', sections: advisorSections(a, titleOf), charts: charts.map((c) => c.spec), notice: String(a.notice), generated: new Date().toISOString().slice(0, 10) });
+      if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
+      const f = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: smbText(lang, 'exportPdf') });
+      setMsg(smbText(lang, 'exportDone'));
+    } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
+  };
+  const exportXlsx = async () => {
+    setBusy(true); setMsg(smbText(lang, 'exporting'));
+    try {
+      const x = await smbAdvisorXlsx(lang);
+      if (Platform.OS === 'web') { setMsg('Excel export is available in the Android app.'); return; }
+      const uri = `${FileSystem.cacheDirectory}${x.filename}`;
+      await FileSystem.writeAsStringAsync(uri, x.contentBase64, { encoding: FileSystem.EncodingType.Base64 });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', dialogTitle: smbText(lang, 'exportXlsx') });
+      setMsg(smbText(lang, 'exportDone'));
+    } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
+  };
+
+  const ready = Boolean(a?.available);
+  const metrics: Record<string, any>[] = a?.metrics || [];
+  return <SmbScreen title="Business Advisor" lang={lang} busy={busy}>
+    {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
+    {a && !ready ? <SmbCard tone={Brand.warning}><SmbText>The advisor needs saved data. Enter or import data for at least one module first (two or more modules let it compare results).</SmbText><SmbButton label={smbText(lang, 'goEnterData')} onPress={() => router.push('/smb-data' as never)} /></SmbCard> : null}
+    {ready ? <>
+      <SmbCard>
+        <SmbText bold>Overview</SmbText>
+        <SmbText small secondary>{String(a!.notice)}</SmbText>
+        {a!.sample ? <SmbText small bold color="#7c3aed">SAMPLE DATA (fictional): not your company.</SmbText> : null}
+        <SmbRow label="Modules with data" value={`${a!.overall.modules} of 9 (${a!.overall.level})`} />
+        <SmbRow label="Findings" value={['high', 'medium', 'low'].map((k) => `${SEVERITY_LABEL[k]} ${a!.counts[k]}`).join(' · ')} />
+        {(a!.modulesExcluded || []).map((x: any) => <SmbText key={x.module} small secondary>{titleOf(x.module)} left out: {x.reason}.</SmbText>)}
+        <View style={smbStyles.rowWrap}>
+          <SmbButton label={smbText(lang, 'exportPdf')} onPress={() => void exportPdf()} disabled={busy} tone="#7c3aed" />
+          <SmbButton label={smbText(lang, 'exportXlsx')} onPress={() => void exportXlsx()} disabled={busy} tone="#16a34a" />
+        </View>
+      </SmbCard>
+
+      <SmbText bold>Priorities and conflicts between modules</SmbText>
+      {(a!.findings || []).length === 0 ? <SmbCard><SmbText small>No conflicts or risks were found by the rules in the data you saved. This is not a guarantee: the rules only see what you entered.</SmbText></SmbCard> : null}
+      <SmbGrid>{(a!.findings || []).map((f: any, i: number) => <SmbCard key={f.id} tone={severityColor(f.severity)}>
+        <SmbText bold color={severityColor(f.severity)}>{i + 1}. {SEVERITY_LABEL[f.severity]} · {f.kind === 'conflict' ? 'Conflict' : f.kind === 'opportunity' ? 'Opportunity' : f.kind === 'data' ? 'Data' : 'Risk'} · {BASIS_LABEL[f.basis] || f.basis}</SmbText>
+        <SmbText bold>{f.title}</SmbText>
+        <SmbText small>{f.detail}</SmbText>
+        <Pressable accessibilityRole="button" onPress={() => toggle(f.id)}><SmbText small color={Brand.primary}>{open[f.id] ? '▾' : '▸'} Evidence and rule</SmbText></Pressable>
+        {open[f.id] ? <>
+          {(f.evidence || []).map((e: any, k: number) => <SmbText key={k} small secondary>• {titleOf(e.module)}: {e.metric} = {e.value === null || e.value === undefined ? '—' : String(e.value)}</SmbText>)}
+          {f.rule ? <SmbText small secondary>Rule used: {f.rule}</SmbText> : null}
+        </> : null}
+      </SmbCard>)}</SmbGrid>
+
+      <SmbText bold>Action plan</SmbText>
+      <SmbGrid>
+        {(['short', 'long'] as const).map((h) => <SmbCard key={h}>
+          <SmbText bold>{h === 'short' ? 'Short term (next 1–3 months)' : 'Longer term'}</SmbText>
+          {(a!.plan[h === 'short' ? 'shortTerm' : 'longTerm'] || []).length === 0 ? <SmbText small secondary>Nothing flagged for this horizon.</SmbText> : null}
+          {(a!.plan[h === 'short' ? 'shortTerm' : 'longTerm'] || []).map((r: any) => <View key={r.basedOn} style={smbStyles.field}>
+            <SmbText small bold>{r.priority}. {r.action}</SmbText>
+            <SmbText small secondary>Because: {r.because}</SmbText>
+          </View>)}
+        </SmbCard>)}
+      </SmbGrid>
+      <SmbText small secondary>These are options to weigh, ordered by how much the rules flag them. They are not instructions.</SmbText>
+
+      <SmbText bold>Key figures</SmbText>
+      <SmbGrid>
+        {(['calculated', 'estimated'] as const).map((b) => { const list = metrics.filter((m) => m.basis === b); return list.length ? <SmbCard key={b}>
+          <SmbText bold>{b === 'calculated' ? 'Calculated: direct formulas on your figures' : 'Estimates: rest on assumptions'}</SmbText>
+          {list.map((m) => <View key={m.id}>
+            <SmbRow label={m.name} value={metricText(m, a!.currency || undefined)} />
+            {m.adequacy ? <SmbText small secondary>Data adequacy: {m.adequacy.level} ({m.adequacy.periods} periods){m.assumptions?.length ? `. Assumes: ${m.assumptions.join(' ')}` : ''}</SmbText> : null}
+          </View>)}
+        </SmbCard> : null; })}
+      </SmbGrid>
+
+      <SmbCard>
+        <SmbText bold>Forecast</SmbText>
+        {a!.forecast?.available
+          ? <>
+            <SmbText small>Revenue, straight-line trend over {a!.forecast.months} months (estimate; data adequacy: {a!.forecast.adequacy.level}).</SmbText>
+            {a!.forecast.revenue.points.map((p: any) => <SmbRow key={p.period} label={p.period} value={`${metricText({ value: p.value, unit: 'money' }, a!.currency || undefined)} (${metricText({ value: p.low, unit: 'money' }, undefined)} to ${metricText({ value: p.high, unit: 'money' }, undefined)})`} />)}
+            {(a!.forecast.limits || []).map((l: string, i: number) => <SmbText key={i} small secondary>• {l}</SmbText>)}
+          </>
+          : <SmbText small color="#d97706">Forecast withheld. {a!.forecast?.reason}</SmbText>}
+        <SmbText small secondary>Cash flow: {a!.cashFlow?.reason}</SmbText>
+      </SmbCard>
+
+      <SmbText bold>Charts chosen for these results</SmbText>
+      {charts.length === 0 ? <SmbCard><SmbText small>No chart data yet.</SmbText></SmbCard> : null}
+      <SmbGrid>{charts.map((c) => <View key={c.spec.id} style={{ gap: 4 }}><SmbChart spec={c.spec} /><SmbText small secondary>Why this chart: {c.why}</SmbText></View>)}</SmbGrid>
+
+      <SmbCard>
+        <Pressable accessibilityRole="button" onPress={() => toggle('quality')}><SmbText bold>{open.quality ? '▾' : '▸'} Data quality and limits ({(a!.dataQuality || []).length} modules)</SmbText></Pressable>
+        {open.quality ? <>
+          {(a!.dataQuality || []).map((q: any) => <View key={q.module} style={smbStyles.field}>
+            <SmbText small bold>{titleOf(q.module)} · {q.rows} rows · {q.completenessPct ?? '—'} % of fields filled · source {String(q.source || '—')}</SmbText>
+            {(q.limitations || []).map((l: string, i: number) => <SmbText key={i} small secondary>• {l.startsWith('no values for: ') ? `no values for: ${l.slice(15).split(', ').map(readableField).join(', ')}` : l}</SmbText>)}
+          </View>)}
+        </> : null}
+      </SmbCard>
+      {(a!.modulesMissing || []).length ? <SmbCard>
+        <Pressable accessibilityRole="button" onPress={() => toggle('gaps')}><SmbText bold>{open.gaps ? '▾' : '▸'} Data gaps ({a!.modulesMissing.length}): what more data would add</SmbText></Pressable>
+        {open.gaps ? <>{a!.modulesMissing.map((m: any) => <SmbText key={m.module} small>• {titleOf(m.module)} adds {m.adds}</SmbText>)}<SmbButton label={smbText(lang, 'goEnterData')} onPress={() => router.push('/smb-data' as never)} /></> : null}
+      </SmbCard> : null}
+    </> : null}
+    {a ? <View style={smbStyles.rowWrap}><SmbChip label="Refresh" on={false} onPress={() => void load()} /></View> : null}
+  </SmbScreen>;
+}

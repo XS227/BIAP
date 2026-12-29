@@ -52,6 +52,7 @@ export default function MoreScreen(){
     ...(smbOn?[
       {icon:'🏪',title:smbText('en','moreDataTitle'),sub:smbText('en','moreDataSub'),onPress:()=>router.push('/smb-data' as never),accent:Brand.positive} as Item,
       {icon:'📊',title:smbText('en','moreResultsTitle'),sub:smbText('en','moreResultsSub'),onPress:()=>router.push('/smb-results' as never),accent:Brand.primary} as Item,
+      {icon:'🧭',title:smbText('en','moreAdvisorTitle'),sub:smbText('en','moreAdvisorSub'),onPress:()=>router.push('/smb-advisor' as never),accent:Brand.warning} as Item,
       {icon:'🔗',title:smbText('en','moreAccountingTitle'),sub:smbText('en','moreAccountingSub'),onPress:()=>router.push('/smb-accounting' as never),accent:Brand.dataViolet} as Item,
     ]:[]),
     {icon:'🏦',title:'Trade at a Broker',sub:'Open a licensed broker’s official platform. BIAP never receives orders, passwords or funds.',onPress:()=>router.push('/broker' as never),accent:Brand.positive},

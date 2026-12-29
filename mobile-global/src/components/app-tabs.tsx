@@ -36,6 +36,7 @@ export default function AppTabs({ onLogout }: Props) {
         <Tabs.Screen name="accounting" options={{ href: null }} />
         <Tabs.Screen name="smb-data" options={{ href: null }} />
         <Tabs.Screen name="smb-results" options={{ href: null }} />
+        <Tabs.Screen name="smb-advisor" options={{ href: null }} />
         <Tabs.Screen name="smb-accounting" options={{ href: null }} />
         <Tabs.Screen name="smb-test-server" options={{ href: null }} />
         <Tabs.Screen name="favorites" options={{ href: null }} />

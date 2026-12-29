@@ -56,6 +56,9 @@ export default function AppTabs() {
           <TabTrigger name="smb-results" href={'/smb-results' as never} asChild>
             <HiddenTab />
           </TabTrigger>
+          <TabTrigger name="smb-advisor" href={'/smb-advisor' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
           <TabTrigger name="smb-accounting" href={'/smb-accounting' as never} asChild>
             <HiddenTab />
           </TabTrigger>

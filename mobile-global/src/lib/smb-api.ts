@@ -88,3 +88,6 @@ export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLan
 /** Values already saved for this company that the module may reuse for a period (same definition, period and currency). Suggestions only: the user applies them. */
 export const smbSuggestions = (module: string, period: string, lang: SmbLang = 'en') =>
   call<{ suggestions: import('@/lib/smb-format').Suggestion[] }>(`/suggestions/${encodeURIComponent(module)}?period=${encodeURIComponent(period)}`, {}, lang);
+/** BIAP Business Advisor: integrated, rule-based reading of the saved modules. Nothing is stored; no AI service is called. */
+export const smbAdvisor = (lang: SmbLang = 'en') => call<Record<string, any>>('/advisor', {}, lang);
+export const smbAdvisorXlsx = (lang: SmbLang = 'en') => call<{ filename: string; contentBase64: string }>('/advisor/export/xlsx', { method: 'POST', body: '{}' }, lang);

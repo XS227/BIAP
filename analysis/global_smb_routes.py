@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from auth import require_user_id
 from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
-from global_markets.smb import NOTICE_EN, NOTICE_FA, demo, enabled, export, importer, modules, shared, templates
+from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, demo, enabled, export, importer, modules, shared, templates
 from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
 from global_markets.smb.store import CustomerStore, StoreCorrupt, StoreUnavailable
 from global_markets.source_cache import data_root
@@ -135,6 +135,28 @@ def export_xlsx(user: str = Depends(require_user_id)) -> dict:
         raise HTTPException(status_code=422, detail="nothing to export: save and confirm data for at least one module first")
     content = export.build_workbook(datasets)
     return {"filename": f"BIAP-My-Company-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
+
+
+@router.get("/advisor")
+def get_advisor(user: str = Depends(require_user_id)) -> dict:
+    """BIAP Business Advisor: one integrated, rule-based reading of the saved modules (no AI service). Read only: nothing is stored."""
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    return advisor.analyze(data.get("datasets", {}), data.get("profile"))
+
+
+@router.post("/advisor/export/xlsx")
+def advisor_export_xlsx(user: str = Depends(require_user_id)) -> dict:
+    """Comprehensive Excel report: advisor sheets first, then the module data, results and native charts."""
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    datasets = data.get("datasets", {})
+    adv = advisor.analyze(datasets, data.get("profile"))
+    if not adv.get("available"):
+        raise HTTPException(status_code=422, detail="nothing to report: save and confirm data for at least one module first")
+    keep = {m: datasets[m] for m in export.included_modules(datasets) if (datasets[m].get("source") == "demo") == bool(adv["sample"])}
+    content = export.build_workbook(keep, adv)
+    return {"filename": f"BIAP-Business-Advisor-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
 
 
 @router.post("/pdf/extract")

@@ -7,6 +7,8 @@ const EN = {
   // entry points
   moreDataTitle: 'My Company: Enter data',
   moreDataSub: 'Type, upload CSV/Excel or read a PDF statement for your own small company. Stored encrypted, only for you.',
+  moreAdvisorTitle: 'My Company: Business Advisor',
+  moreAdvisorSub: 'All nine modules read together: priorities, conflicts between results, an action plan and, when the data allows, a forecast.',
   moreResultsTitle: 'My Company: Results',
   moreResultsSub: 'Altman Z″, liquidity, margins and KPIs calculated from the figures you entered.',
   moreAccountingTitle: 'My Company: Accounting link',

@@ -148,3 +148,15 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
   }
   return out.filter((c) => (c.kind === 'bars' || c.kind === 'line' ? c.series.some((s) => ok(s.values)) : c.kind === 'hbars' ? ok(c.values) : true));
 }
+
+/** The advisor's forecast as a line chart: history, the straight-line projection and the range of past variation. Values come only from the advisor result. */
+export function forecastChart(fc: Record<string, any> | null | undefined, currency?: string): ChartSpec | null {
+  if (!fc || !fc.available || !fc.revenue?.points) return null;
+  const hist: { period: string; revenue: number }[] = fc.history || [];
+  const pts: { period: string; value: number; low: number; high: number }[] = fc.revenue.points;
+  const labels = [...hist.map((h) => h.period), ...pts.map((p) => p.period)];
+  const pad = (xs: number[], front: boolean): (number | null)[] => front ? [...xs, ...pts.map(() => null)] : [...hist.map(() => null), ...xs];
+  return { kind: 'line', id: 'advisor-forecast', title: 'Monthly revenue: history and straight-line forecast', unit: 'money', currency, labels, note: 'Estimate. The range is the typical deviation of past months around the line, not a confidence level.',
+    series: [{ name: 'Revenue (calculated)', color: PALETTE[0], values: pad(hist.map((h) => h.revenue), true) }, { name: 'Forecast (estimate)', color: PALETTE[1], values: pad(pts.map((p) => p.value), false) },
+      { name: 'Low', color: PALETTE[5], values: pad(pts.map((p) => p.low), false) }, { name: 'High', color: PALETTE[5], values: pad(pts.map((p) => p.high), false) }] };
+}

@@ -208,7 +208,54 @@ def included_modules(datasets: dict) -> list:
     return [m for m in ORDER if m in datasets and datasets[m].get("confirmed") and datasets[m].get("rows")]
 
 
-def build_workbook(datasets: dict) -> bytes:
+def _advisor_sheets(wb, adv: dict) -> None:
+    """Advisor sheets placed first: summary, findings, plan, metrics (calculated vs estimated), data quality and forecast (with a native chart)."""
+    ws = wb.create_sheet("Advisor summary", 0)
+    _put(ws, ["BIAP Business Advisor"]); ws["A1"].font = Font(bold=True, size=14)
+    _put(ws, [adv["notice"]])
+    if adv.get("sample"):
+        _put(ws, ["SAMPLE DATA: fictional example figures, not this company's data."])
+    _put(ws, ["Modules used", ", ".join(MODULES[m].en for m in adv["modulesUsed"])])
+    _put(ws, ["Overall data coverage", f"{adv['overall']['modules']} of 9 modules ({adv['overall']['level']})"])
+    _put(ws, ["Findings", ", ".join(f"{k}: {v}" for k, v in adv["counts"].items())])
+    for w in adv.get("withheld", []):
+        _put(ws, ["Withheld: " + w["what"], w["why"]])
+    for m in adv.get("modulesMissing", []):
+        _put(ws, ["Data gap: " + MODULES[m["module"]].en, "adds " + m["adds"]])
+    _widths(ws); ws.column_dimensions["A"].width = 44; ws.column_dimensions["B"].width = 90
+    fs = wb.create_sheet("Advisor findings", 1)
+    _table(fs, ["Priority", "Severity", "Kind", "Finding", "Detail", "Basis", "Modules", "Rule used"],
+           [[i + 1, f["severity"], f["kind"], f["title"], f["detail"], f["basis"], ", ".join(f["modules"]), f.get("rule", "")] for i, f in enumerate(adv["findings"])])
+    _widths(fs)
+    ps = wb.create_sheet("Advisor plan", 2)
+    _table(ps, ["Horizon", "Priority", "Action", "Because", "Basis"], [["short term" if r["horizon"] == "short" else "long term", r["priority"], r["action"], r["because"], r["basis"]] for r in adv["recommendations"]])
+    _widths(ps)
+    ms = wb.create_sheet("Advisor metrics", 3)
+    _table(ms, ["Module", "Metric", "Value", "Unit", "Calculated or estimated", "Data adequacy (periods)", "Assumptions"],
+           [[MODULES[m["module"]].en, m["name"], m["value"], m["unit"], m["basis"], (f"{m['adequacy']['level']} ({m['adequacy']['periods']})" if m.get("adequacy") else ""), "; ".join(m.get("assumptions", []))] for m in adv["metrics"]])
+    _widths(ms)
+    qs = wb.create_sheet("Advisor data quality", 4)
+    _table(qs, ["Module", "Rows", "Periods", "Completeness (%)", "Source", "Limitations"], [[MODULES[q["module"]].en, q["rows"], ", ".join(q["periods"]), q["completenessPct"], q["source"], "; ".join(q["limitations"])] for q in adv["dataQuality"]])
+    _widths(qs)
+    fc = adv.get("forecast") or {}
+    fs2 = wb.create_sheet("Advisor forecast", 5)
+    if not fc.get("available"):
+        _put(fs2, ["Forecast withheld: " + str(fc.get("reason"))])
+    else:
+        hist = [[h["period"], h["revenue"], None, None, None] for h in fc["history"]]
+        proj = [[x["period"], None, x["value"], x["low"], x["high"]] for x in fc["revenue"]["points"]]
+        top = _table(fs2, ["Period", "Revenue (calculated)", "Forecast (estimate)", "Low (past variation)", "High (past variation)"], hist + proj, {2: "#,##0", 3: "#,##0", 4: "#,##0", 5: "#,##0"})
+        _chart("line", "Monthly revenue: history and straight-line forecast", fs2, top, len(hist) + len(proj), [2, 3, 4, 5], _below(fs2))
+        for lim in fc["limits"]:
+            _put(fs2, [lim])
+        _put(fs2, [f"Data adequacy: {fc['adequacy']['level']} ({fc['months']} months). Range = typical deviation of past months around the line, not a confidence level."])
+    _widths(fs2)
+    fs3 = wb.create_sheet("Advisor findings chart", 6)
+    top = _table(fs3, ["Severity", "Number of findings"], [[k, v] for k, v in adv["counts"].items()])
+    _chart("bar", "Findings by severity", fs3, top, 4, [2], _below(fs3))
+
+
+def build_workbook(datasets: dict, advisor: Optional[dict] = None) -> bytes:
     """``datasets``: {module: {rows, source, savedAt, confirmed}}. Only confirmed datasets are included."""
     wb = Workbook()
     summary = wb.active
@@ -245,6 +292,8 @@ def build_workbook(datasets: dict) -> bytes:
         _put(rs, [NOTICE_EN])
         _widths(rs)
         rs.column_dimensions["A"].width = 34
+    if advisor and advisor.get("available"):
+        _advisor_sheets(wb, advisor)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
