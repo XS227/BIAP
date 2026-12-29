@@ -23,3 +23,7 @@ Branch `feat/smb-nordic-20261228`. No formula or threshold of the module calcula
 
 ## Not tested
 Physical phone and Fold hardware; real PDF page numbers and page breaks in expo-print (only HTML string checks); Excel opened in Excel; accounting systems; the beta update dialog on a device and the beta APK download URL (the beta manifest reports no APK until the file is published on the server by an administrator); other languages (English text only); Research workspace for an authorised user (only the refusal for an unauthorised one was exercised live).
+
+## APK
+
+EAS build `4ef376b9-b4b0-43af-8050-91ea0e8f0ef7`, version 0.3.33 (versionCode 36), commit 3d0639d1, signer certificate SHA-256 f64f6891af71337adbf3e64da82c40044f1baf53897c48a8a946c1a0df7425be (same as 0.3.29 to 0.3.32, so it updates them in place). Link: https://expo.dev/artifacts/eas/pvHknGUWRSJFRnocQ7cZSty6tt4fZcavPCt_RkG1kyo.apk
