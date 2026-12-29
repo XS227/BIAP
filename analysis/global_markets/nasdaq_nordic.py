@@ -16,6 +16,7 @@ import requests
 
 from .country_packs import ExchangeSpec, get_exchange
 from .models import GlobalCompany, SourceEvidence
+from .http_retry import get_with_retry
 from .providers import GlobalProviderError, InstrumentUniverseProvider
 from .session_calendar import has_calendar, last_completed_session
 
@@ -124,7 +125,7 @@ class NasdaqNordicOfficialClient:
             "Accept-Language": "en-US,en;q=0.9",
         }
         try:
-            response = requests.get(_URL, params=params, headers=headers, timeout=self.timeout)
+            response = get_with_retry(_URL, params=params, headers=headers, timeout=self.timeout)
             response.raise_for_status()
             payload = response.json()
         except (requests.RequestException, ValueError) as exc:

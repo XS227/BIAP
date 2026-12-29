@@ -21,6 +21,10 @@ import json
 import os
 from typing import Callable, Optional
 
+import random
+import time as _time
+import urllib.error
+
 from market_data import _read_json, _resolve_tsetmc_instrument_code, tsetmc_api_base
 from performance_store import PerformanceStore
 
@@ -88,15 +92,33 @@ def parse_daily_history(payload: dict) -> list[DailyClose]:
     return sorted(by_date.values(), key=lambda item: item.session_date)
 
 
+RETRY_DELAYS = (2.0, 6.0)      # seconds before the 2nd and 3rd attempt; transient upstream errors only
+BREAKER_AFTER = 3              # consecutive instruments whose fetch failed: the upstream is treated as down for the rest of the run
+TRANSIENT = (urllib.error.URLError, TimeoutError, OSError)
+
+
+def _with_backoff(fn: Callable[[], object], *, delays: tuple = RETRY_DELAYS, sleeper: Callable[[float], None] = _time.sleep):
+    """Run ``fn``; on a transient network error wait and retry (bounded). The last error is re-raised, never swallowed."""
+    for attempt in range(len(delays) + 1):
+        try:
+            return fn()
+        except TRANSIENT:
+            if attempt >= len(delays):
+                raise
+            sleeper(delays[attempt] * (0.8 + 0.4 * random.random()))
+
+
 def fetch_daily_history(code: str, *, limit: int = 400, timeout: float = 12.0) -> list[DailyClose]:
-    instrument_code = _resolve_tsetmc_instrument_code(code, timeout=timeout)
-    if instrument_code is None:
-        return []
-    payload = _read_json(
-        f"{tsetmc_api_base()}/ClosingPrice/GetClosingPriceDailyList/{instrument_code}/{limit}",
-        timeout=timeout,
-    )
-    return parse_daily_history(payload)
+    def once() -> list[DailyClose]:
+        instrument_code = _resolve_tsetmc_instrument_code(code, timeout=timeout)
+        if instrument_code is None:
+            return []
+        payload = _read_json(
+            f"{tsetmc_api_base()}/ClosingPrice/GetClosingPriceDailyList/{instrument_code}/{limit}",
+            timeout=timeout,
+        )
+        return parse_daily_history(payload)
+    return _with_backoff(once)
 
 
 def _generated_date(generated_at: str) -> date:
@@ -190,6 +212,7 @@ def evaluate_pending(
     history_fetcher: Callable[[str], list[DailyClose]] = fetch_daily_history,
     limit: int = 500,
     max_single_session_ratio: float = DEFAULT_MAX_SINGLE_SESSION_RATIO,
+    breaker_after: int = BREAKER_AFTER,
 ) -> dict:
     pending = store.pending_observations(limit=limit)
     summary = {
@@ -198,15 +221,32 @@ def evaluate_pending(
         "waiting": 0,
         "discontinuities": 0,
         "errors": 0,
+        "failedCodes": 0,
+        "upstreamUnavailable": False,
         "items": [],
     }
     history_cache: dict[str, list[DailyClose]] = {}
+    failed: dict[str, str] = {}          # code -> error text: a failed instrument is not requested again in the same run (one failed request, not one per row)
+    consecutive_failures = 0
 
     for observation in pending:
         code = str(observation["code"])
         try:
+            if code in failed:
+                raise RuntimeError(failed[code])
+            if summary["upstreamUnavailable"] and code not in history_cache:
+                raise RuntimeError("upstream unavailable: not requested again in this run")
             if code not in history_cache:
-                history_cache[code] = history_fetcher(code)
+                try:
+                    history_cache[code] = history_fetcher(code)
+                    consecutive_failures = 0
+                except Exception as exc:
+                    failed[code] = f"{type(exc).__name__}: {exc}"
+                    summary["failedCodes"] += 1
+                    consecutive_failures += 1
+                    if consecutive_failures >= breaker_after:
+                        summary["upstreamUnavailable"] = True
+                    raise
             horizon = int(observation["horizon_trading_days"])
             selection = select_evaluable_horizon_close(
                 history_cache[code],
@@ -275,6 +315,8 @@ def main() -> int:
         max_single_session_ratio=args.max_single_session_ratio,
     )
     print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
+    if summary["upstreamUnavailable"]:
+        return 3          # the market-data upstream is down: observations stay pending and are retried by the next run
     return 0 if summary["errors"] == 0 else 2
 
 

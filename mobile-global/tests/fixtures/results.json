@@ -1,0 +1,826 @@
+{
+ "risk": {
+  "file": "docs/smb/samples/risk.csv",
+  "rows": [
+   {
+    "period": "2025",
+    "currency": "NOK",
+    "current_assets": 950000.0,
+    "current_liabilities": 620000.0,
+    "retained_earnings": 410000.0,
+    "operating_income": 260000.0,
+    "total_assets": 2100000.0,
+    "total_liabilities": 1250000.0,
+    "total_equity": 850000.0,
+    "revenue": 3400000.0,
+    "gross_profit": 1500000.0,
+    "net_income": 190000.0,
+    "interest_expense": 38000.0,
+    "cash": 260000.0,
+    "inventory": 180000.0,
+    "debt_service": 140000.0
+   },
+   {
+    "period": "2024",
+    "currency": "NOK",
+    "current_assets": 880000.0,
+    "current_liabilities": 600000.0,
+    "retained_earnings": 330000.0,
+    "operating_income": 210000.0,
+    "total_assets": 1980000.0,
+    "total_liabilities": 1210000.0,
+    "total_equity": 770000.0,
+    "revenue": 3050000.0,
+    "gross_profit": 1350000.0,
+    "net_income": 150000.0,
+    "interest_expense": 41000.0,
+    "cash": 220000.0,
+    "inventory": 170000.0,
+    "debt_service": 140000.0
+   }
+  ],
+  "result": {
+   "module": "risk",
+   "years": [
+    {
+     "period": "2025",
+     "currency": "NOK",
+     "altman": {
+      "id": "altman_z2",
+      "name": {
+       "en": "Altman Z'' (private company)",
+       "fa": "\u0622\u0644\u062a\u0645\u0646 Z\u2033 (\u0634\u0631\u06a9\u062a \u062e\u0635\u0648\u0635\u06cc)"
+      },
+      "available": true,
+      "missing": [],
+      "value": 3.2133,
+      "zone": "safe",
+      "components": {
+       "working_capital_to_assets": 0.1571,
+       "retained_earnings_to_assets": 0.1952,
+       "ebit_to_assets": 0.1238,
+       "equity_to_liabilities": 0.68
+      },
+      "thresholds": {
+       "safeAbove": 2.6,
+       "distressBelow": 1.1
+      },
+      "note": "Book equity is used instead of market value. Not calibrated on small Nordic companies: a screening signal about the entered figures only."
+     },
+     "ratios": [
+      {
+       "id": "current_ratio",
+       "name": {
+        "en": "Current ratio",
+        "fa": "\u0646\u0633\u0628\u062a \u062c\u0627\u0631\u06cc"
+       },
+       "value": 1.5323,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "quick_ratio",
+       "name": {
+        "en": "Quick ratio (current assets minus inventory)",
+        "fa": "\u0646\u0633\u0628\u062a \u0622\u0646\u06cc"
+       },
+       "value": 1.2419,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "cash_ratio",
+       "name": {
+        "en": "Cash ratio",
+        "fa": "\u0646\u0633\u0628\u062a \u0646\u0642\u062f\u06cc"
+       },
+       "value": 0.4194,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "gross_margin",
+       "name": {
+        "en": "Gross margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u0646\u0627\u062e\u0627\u0644\u0635"
+       },
+       "value": 0.4412,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "operating_margin",
+       "name": {
+        "en": "Operating margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u0639\u0645\u0644\u06cc\u0627\u062a\u06cc"
+       },
+       "value": 0.0765,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "net_margin",
+       "name": {
+        "en": "Net margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u062e\u0627\u0644\u0635"
+       },
+       "value": 0.0559,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "equity_ratio",
+       "name": {
+        "en": "Equity ratio (equity / total assets)",
+        "fa": "\u0646\u0633\u0628\u062a \u062d\u0642\u0648\u0642 \u0635\u0627\u062d\u0628\u0627\u0646 \u0633\u0647\u0627\u0645"
+       },
+       "value": 0.4048,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "liabilities_to_assets",
+       "name": {
+        "en": "Liabilities / total assets",
+        "fa": "\u0628\u062f\u0647\u06cc \u0628\u0647 \u062f\u0627\u0631\u0627\u06cc\u06cc"
+       },
+       "value": 0.5952,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "debt_to_equity",
+       "name": {
+        "en": "Liabilities / equity",
+        "fa": "\u0628\u062f\u0647\u06cc \u0628\u0647 \u062d\u0642\u0648\u0642 \u0635\u0627\u062d\u0628\u0627\u0646 \u0633\u0647\u0627\u0645"
+       },
+       "value": 1.4706,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "interest_coverage",
+       "name": {
+        "en": "Interest coverage (EBIT / interest expense)",
+        "fa": "\u067e\u0648\u0634\u0634 \u0628\u0647\u0631\u0647"
+       },
+       "value": 6.8421,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "ebit_to_debt_service",
+       "name": {
+        "en": "EBIT / yearly debt service",
+        "fa": "\u0633\u0648\u062f \u0639\u0645\u0644\u06cc\u0627\u062a\u06cc \u0628\u0647 \u0627\u0642\u0633\u0627\u0637"
+       },
+       "value": 1.8571,
+       "unit": "x",
+       "available": true,
+       "missing": [],
+       "note": "EBIT is used as a proxy for cash available for debt service."
+      }
+     ]
+    },
+    {
+     "period": "2024",
+     "currency": "NOK",
+     "altman": {
+      "id": "altman_z2",
+      "name": {
+       "en": "Altman Z'' (private company)",
+       "fa": "\u0622\u0644\u062a\u0645\u0646 Z\u2033 (\u0634\u0631\u06a9\u062a \u062e\u0635\u0648\u0635\u06cc)"
+      },
+      "available": true,
+      "missing": [],
+      "value": 2.8519,
+      "zone": "safe",
+      "components": {
+       "working_capital_to_assets": 0.1414,
+       "retained_earnings_to_assets": 0.1667,
+       "ebit_to_assets": 0.1061,
+       "equity_to_liabilities": 0.6364
+      },
+      "thresholds": {
+       "safeAbove": 2.6,
+       "distressBelow": 1.1
+      },
+      "note": "Book equity is used instead of market value. Not calibrated on small Nordic companies: a screening signal about the entered figures only."
+     },
+     "ratios": [
+      {
+       "id": "current_ratio",
+       "name": {
+        "en": "Current ratio",
+        "fa": "\u0646\u0633\u0628\u062a \u062c\u0627\u0631\u06cc"
+       },
+       "value": 1.4667,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "quick_ratio",
+       "name": {
+        "en": "Quick ratio (current assets minus inventory)",
+        "fa": "\u0646\u0633\u0628\u062a \u0622\u0646\u06cc"
+       },
+       "value": 1.1833,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "cash_ratio",
+       "name": {
+        "en": "Cash ratio",
+        "fa": "\u0646\u0633\u0628\u062a \u0646\u0642\u062f\u06cc"
+       },
+       "value": 0.3667,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "gross_margin",
+       "name": {
+        "en": "Gross margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u0646\u0627\u062e\u0627\u0644\u0635"
+       },
+       "value": 0.4426,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "operating_margin",
+       "name": {
+        "en": "Operating margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u0639\u0645\u0644\u06cc\u0627\u062a\u06cc"
+       },
+       "value": 0.0689,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "net_margin",
+       "name": {
+        "en": "Net margin",
+        "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0633\u0648\u062f \u062e\u0627\u0644\u0635"
+       },
+       "value": 0.0492,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "equity_ratio",
+       "name": {
+        "en": "Equity ratio (equity / total assets)",
+        "fa": "\u0646\u0633\u0628\u062a \u062d\u0642\u0648\u0642 \u0635\u0627\u062d\u0628\u0627\u0646 \u0633\u0647\u0627\u0645"
+       },
+       "value": 0.3889,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "liabilities_to_assets",
+       "name": {
+        "en": "Liabilities / total assets",
+        "fa": "\u0628\u062f\u0647\u06cc \u0628\u0647 \u062f\u0627\u0631\u0627\u06cc\u06cc"
+       },
+       "value": 0.6111,
+       "unit": "ratio",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "debt_to_equity",
+       "name": {
+        "en": "Liabilities / equity",
+        "fa": "\u0628\u062f\u0647\u06cc \u0628\u0647 \u062d\u0642\u0648\u0642 \u0635\u0627\u062d\u0628\u0627\u0646 \u0633\u0647\u0627\u0645"
+       },
+       "value": 1.5714,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "interest_coverage",
+       "name": {
+        "en": "Interest coverage (EBIT / interest expense)",
+        "fa": "\u067e\u0648\u0634\u0634 \u0628\u0647\u0631\u0647"
+       },
+       "value": 5.122,
+       "unit": "x",
+       "available": true,
+       "missing": []
+      },
+      {
+       "id": "ebit_to_debt_service",
+       "name": {
+        "en": "EBIT / yearly debt service",
+        "fa": "\u0633\u0648\u062f \u0639\u0645\u0644\u06cc\u0627\u062a\u06cc \u0628\u0647 \u0627\u0642\u0633\u0627\u0637"
+       },
+       "value": 1.5,
+       "unit": "x",
+       "available": true,
+       "missing": [],
+       "note": "EBIT is used as a proxy for cash available for debt service."
+      }
+     ]
+    }
+   ],
+   "trend": {
+    "from": "2024",
+    "to": "2025",
+    "zChange": 0.3614
+   }
+  }
+ },
+ "kpi": {
+  "file": "docs/smb/samples/kpi.csv",
+  "rows": [
+   {
+    "period": "2026-01",
+    "revenue": 180000.0,
+    "costs": 132000.0,
+    "customers": 420,
+    "target_revenue": 175000.0
+   },
+   {
+    "period": "2026-02",
+    "revenue": 186500.0,
+    "costs": 136000.0,
+    "customers": 431,
+    "target_revenue": 175000.0
+   },
+   {
+    "period": "2026-03",
+    "revenue": 197200.0,
+    "costs": 140500.0,
+    "customers": 455,
+    "target_revenue": 180000.0
+   }
+  ],
+  "result": {
+   "module": "kpi",
+   "available": true,
+   "periods": [
+    {
+     "period": "2026-01",
+     "revenue": 180000.0,
+     "growthPct": null,
+     "marginPct": 26.67,
+     "revenuePerCustomer": 428.57142857142856,
+     "targetAttainmentPct": 102.86
+    },
+    {
+     "period": "2026-02",
+     "revenue": 186500.0,
+     "growthPct": 3.61,
+     "marginPct": 27.08,
+     "revenuePerCustomer": 432.7146171693735,
+     "targetAttainmentPct": 106.57
+    },
+    {
+     "period": "2026-03",
+     "revenue": 197200.0,
+     "growthPct": 5.74,
+     "marginPct": 28.75,
+     "revenuePerCustomer": 433.4065934065934,
+     "targetAttainmentPct": 109.56
+    }
+   ]
+  }
+ },
+ "campaign": {
+  "file": "docs/smb/templates/campaign.csv",
+  "rows": [
+   {
+    "period": "2026-01",
+    "channel": "Google Ads",
+    "spend": 8000.0,
+    "impressions": 52000,
+    "clicks": 1300,
+    "conversions": 40,
+    "revenue": 36000.0
+   },
+   {
+    "period": "2026-01",
+    "channel": "Instagram",
+    "spend": 4000.0,
+    "impressions": 90000,
+    "clicks": 900,
+    "conversions": 22,
+    "revenue": 15400.0
+   }
+  ],
+  "result": {
+   "module": "campaign",
+   "available": true,
+   "channels": [
+    {
+     "channel": "Google Ads",
+     "spend": 8000.0,
+     "ctrPct": 2.5,
+     "cpc": 6.1538,
+     "cpa": 200.0,
+     "roas": 4.5
+    },
+    {
+     "channel": "Instagram",
+     "spend": 4000.0,
+     "ctrPct": 1.0,
+     "cpc": 4.4444,
+     "cpa": 181.8182,
+     "roas": 3.85
+    }
+   ]
+  }
+ },
+ "pricing": {
+  "file": "docs/smb/templates/pricing.csv",
+  "rows": [
+   {
+    "product": "Haircut",
+    "price": 650.0,
+    "quantity": 120.0,
+    "unit_cost": 210.0,
+    "competitor_price": 690.0
+   },
+   {
+    "product": "Haircut",
+    "price": 600.0,
+    "quantity": 140.0,
+    "unit_cost": 210.0,
+    "competitor_price": 690.0
+   },
+   {
+    "product": "Colour",
+    "price": 1450.0,
+    "quantity": 40.0,
+    "unit_cost": 520.0,
+    "competitor_price": 1500.0
+   }
+  ],
+  "result": {
+   "module": "pricing",
+   "available": true,
+   "products": [
+    {
+     "product": "Haircut",
+     "observations": 2,
+     "unitsSold": 260.0,
+     "revenue": 162000.0,
+     "averagePrice": 623.0769,
+     "averageUnitCost": 210.0,
+     "unitMargin": 413.0769,
+     "marginPct": 66.3,
+     "contribution": 107400.0,
+     "priceVsCompetitorPct": -9.7,
+     "elasticity": null,
+     "elasticityNote": "Needs at least 6 observations with at least 4 different prices for this product."
+    },
+    {
+     "product": "Colour",
+     "observations": 1,
+     "unitsSold": 40.0,
+     "revenue": 58000.0,
+     "averagePrice": 1450.0,
+     "averageUnitCost": 520.0,
+     "unitMargin": 930.0,
+     "marginPct": 64.14,
+     "contribution": 37200.0,
+     "priceVsCompetitorPct": -3.33,
+     "elasticity": null,
+     "elasticityNote": "Needs at least 6 observations with at least 4 different prices for this product."
+    }
+   ]
+  }
+ },
+ "unit_economics": {
+  "file": "docs/smb/templates/unit_economics.csv",
+  "rows": [
+   {
+    "period": "2026-01",
+    "marketing_spend": 24000.0,
+    "new_customers": 60,
+    "revenue": 180000.0,
+    "active_customers": 420,
+    "churned_customers": 18,
+    "variable_cost": 72000.0
+   },
+   {
+    "period": "2026-02",
+    "marketing_spend": 26000.0,
+    "new_customers": 58,
+    "revenue": 186500.0,
+    "active_customers": 462,
+    "churned_customers": 20,
+    "variable_cost": 74000.0
+   }
+  ],
+  "result": {
+   "module": "unit_economics",
+   "available": true,
+   "periodsUsed": 2,
+   "metrics": [
+    {
+     "id": "cac",
+     "name": {
+      "en": "Customer acquisition cost",
+      "fa": "\u0647\u0632\u06cc\u0646\u0647\u0654 \u062c\u0630\u0628 \u0645\u0634\u062a\u0631\u06cc"
+     },
+     "value": 423.7288,
+     "unit": ""
+    },
+    {
+     "id": "arpu",
+     "name": {
+      "en": "Revenue per active customer per period",
+      "fa": "\u062f\u0631\u0622\u0645\u062f \u0647\u0631 \u0645\u0634\u062a\u0631\u06cc \u0641\u0639\u0627\u0644 \u062f\u0631 \u062f\u0648\u0631\u0647"
+     },
+     "value": 415.5329,
+     "unit": ""
+    },
+    {
+     "id": "churn_rate",
+     "name": {
+      "en": "Churn rate per period",
+      "fa": "\u0646\u0631\u062e \u0631\u06cc\u0632\u0634 \u062f\u0631 \u062f\u0648\u0631\u0647"
+     },
+     "value": 0.0431,
+     "unit": ""
+    },
+    {
+     "id": "contribution_margin",
+     "name": {
+      "en": "Contribution margin",
+      "fa": "\u062d\u0627\u0634\u06cc\u0647\u0654 \u0645\u0634\u0627\u0631\u06a9\u062a"
+     },
+     "value": 0.6016,
+     "unit": ""
+    },
+    {
+     "id": "ltv",
+     "name": {
+      "en": "Lifetime value (margin based)",
+      "fa": "\u0627\u0631\u0632\u0634 \u0637\u0648\u0644 \u0639\u0645\u0631 \u0645\u0634\u062a\u0631\u06cc"
+     },
+     "value": 5802.6316,
+     "unit": ""
+    },
+    {
+     "id": "ltv_to_cac",
+     "name": {
+      "en": "LTV : CAC",
+      "fa": "\u0646\u0633\u0628\u062a LTV \u0628\u0647 CAC"
+     },
+     "value": 13.6942,
+     "unit": "x"
+    },
+    {
+     "id": "payback_periods",
+     "name": {
+      "en": "CAC payback (periods)",
+      "fa": "\u062f\u0648\u0631\u0647\u0654 \u0628\u0627\u0632\u06af\u0634\u062a CAC"
+     },
+     "value": 1.6949,
+     "unit": ""
+    }
+   ],
+   "notes": []
+  }
+ },
+ "journey": {
+  "file": "docs/smb/templates/journey.csv",
+  "rows": [
+   {
+    "stage_order": 1,
+    "stage": "Website visit",
+    "users": 1000
+   },
+   {
+    "stage_order": 2,
+    "stage": "Booking started",
+    "users": 320
+   },
+   {
+    "stage_order": 3,
+    "stage": "Booking paid",
+    "users": 190
+   },
+   {
+    "stage_order": 4,
+    "stage": "Repeat booking",
+    "users": 70
+   }
+  ],
+  "result": {
+   "module": "journey",
+   "available": true,
+   "stages": [
+    {
+     "stage": "Website visit",
+     "users": 1000,
+     "stepConversionPct": null,
+     "dropOffPct": null,
+     "fromFirstPct": 100.0
+    },
+    {
+     "stage": "Booking started",
+     "users": 320,
+     "stepConversionPct": 32.0,
+     "dropOffPct": 68.0,
+     "fromFirstPct": 32.0
+    },
+    {
+     "stage": "Booking paid",
+     "users": 190,
+     "stepConversionPct": 59.38,
+     "dropOffPct": 40.62,
+     "fromFirstPct": 19.0
+    },
+    {
+     "stage": "Repeat booking",
+     "users": 70,
+     "stepConversionPct": 36.84,
+     "dropOffPct": 63.16,
+     "fromFirstPct": 7.0
+    }
+   ],
+   "largestDropOff": "Booking started"
+  }
+ },
+ "behavior": {
+  "file": "docs/smb/templates/behavior.csv",
+  "rows": [
+   {
+    "cohort": "2026-01",
+    "period_offset": 0,
+    "active_users": 100
+   },
+   {
+    "cohort": "2026-01",
+    "period_offset": 1,
+    "active_users": 62
+   },
+   {
+    "cohort": "2026-01",
+    "period_offset": 2,
+    "active_users": 48
+   },
+   {
+    "cohort": "2026-02",
+    "period_offset": 0,
+    "active_users": 90
+   },
+   {
+    "cohort": "2026-02",
+    "period_offset": 1,
+    "active_users": 58
+   }
+  ],
+  "result": {
+   "module": "behavior",
+   "available": true,
+   "cohorts": [
+    {
+     "cohort": "2026-01",
+     "size": 100,
+     "retentionPct": {
+      "0": 100.0,
+      "1": 62.0,
+      "2": 48.0
+     },
+     "note": null
+    },
+    {
+     "cohort": "2026-02",
+     "size": 90,
+     "retentionPct": {
+      "0": 100.0,
+      "1": 64.44
+     },
+     "note": null
+    }
+   ]
+  }
+ },
+ "voc": {
+  "file": "docs/smb/templates/voc.csv",
+  "rows": [
+   {
+    "theme": "Waiting time",
+    "score": 3.8,
+    "responses": 85,
+    "scale_max": 5.0
+   },
+   {
+    "theme": "Staff",
+    "score": 4.7,
+    "responses": 92,
+    "scale_max": 5.0
+   },
+   {
+    "theme": "Price",
+    "score": 3.9,
+    "responses": 88,
+    "scale_max": 5.0
+   }
+  ],
+  "result": {
+   "module": "voc",
+   "available": true,
+   "themes": [
+    {
+     "theme": "Waiting time",
+     "averageScore": 3.8,
+     "scaleMax": 5.0,
+     "scorePct": 76.0,
+     "responses": 85
+    },
+    {
+     "theme": "Price",
+     "averageScore": 3.9,
+     "scaleMax": 5.0,
+     "scorePct": 78.0,
+     "responses": 88
+    },
+    {
+     "theme": "Staff",
+     "averageScore": 4.7,
+     "scaleMax": 5.0,
+     "scorePct": 94.0,
+     "responses": 92
+    }
+   ],
+   "lowestTheme": "Waiting time",
+   "note": "Scores are aggregated only; no text is analysed."
+  }
+ },
+ "governance": {
+  "file": "docs/smb/templates/governance.csv",
+  "rows": [
+   {
+    "kpi_name": "Customer satisfaction",
+    "owner": "Anna",
+    "target": 4.5,
+    "current_value": 4.3,
+    "unit": "score",
+    "cadence": "monthly",
+    "direction": "higher_better"
+   },
+   {
+    "kpi_name": "No-show rate",
+    "owner": "Jon",
+    "target": 5.0,
+    "current_value": 7.5,
+    "unit": "%",
+    "cadence": "monthly",
+    "direction": "lower_better"
+   }
+  ],
+  "result": {
+   "module": "governance",
+   "available": true,
+   "items": [
+    {
+     "kpi": "Customer satisfaction",
+     "owner": "Anna",
+     "target": 4.5,
+     "current": 4.3,
+     "unit": "score",
+     "cadence": "monthly",
+     "status": "at_risk"
+    },
+    {
+     "kpi": "No-show rate",
+     "owner": "Jon",
+     "target": 5.0,
+     "current": 7.5,
+     "unit": "%",
+     "cadence": "monthly",
+     "status": "off_track"
+    }
+   ],
+   "counts": {
+    "at_risk": 1,
+    "off_track": 1
+   }
+  }
+ }
+}

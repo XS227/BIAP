@@ -1,0 +1,134 @@
+[
+{
+"country": "DE",
+"exchange": "XETRA",
+"ticker": "ELB",
+"name": "ELUMEO SE",
+"currency": "EUR",
+"isin": "DE000A11Q059",
+"lei": null,
+"sector": null,
+"industry": null
+},
+{
+"country": "DE",
+"exchange": "XETRA",
+"ticker": "EXL",
+"name": "EXASOL AG  NA O.N.",
+"currency": "EUR",
+"isin": "DE000A0LR9G9",
+"lei": null,
+"sector": null,
+"industry": null
+},
+{
+"country": "FR",
+"exchange": "EURONEXT_PARIS",
+"ticker": "LAT",
+"name": "LATECOERE",
+"currency": "EUR",
+"isin": "FR001400JY13",
+"lei": "969500F9H7I22AX1D138",
+"sector": null,
+"industry": null
+},
+{
+"country": "FR",
+"exchange": "EURONEXT_PARIS",
+"ticker": "SPEL",
+"name": "FONCIERE VOLTA",
+"currency": "EUR",
+"isin": "FR0000053944",
+"lei": "969500HYKS59O76EGA11",
+"sector": null,
+"industry": null
+},
+{
+"country": "GB",
+"exchange": "LSE",
+"ticker": "WOSG",
+"name": "WATCHES OF SWITZERLAND GROUP PLC",
+"currency": "GBP",
+"isin": "GB00BJDQQ870",
+"lei": null,
+"sector": "Consumer Discretionary",
+"industry": "Personal Goods"
+},
+{
+"country": "GB",
+"exchange": "LSE",
+"ticker": "CHSS",
+"name": "WORLD CHESS PLC",
+"currency": "GBP",
+"isin": "GB00BN70RC41",
+"lei": null,
+"sector": "Consumer Discretionary",
+"industry": "Travel and Leisure"
+},
+{
+"country": "IT",
+"exchange": "EURONEXT_MILAN",
+"ticker": "GPI",
+"name": "GPI",
+"currency": "EUR",
+"isin": "IT0005221517",
+"lei": "815600320CCB55749A30",
+"sector": null,
+"industry": null
+},
+{
+"country": "IT",
+"exchange": "EURONEXT_MILAN",
+"ticker": "OVS",
+"name": "OVS",
+"currency": "EUR",
+"isin": "IT0005043507",
+"lei": "8156001A772766DCAA71",
+"sector": null,
+"industry": null
+},
+{
+"country": "NL",
+"exchange": "EURONEXT_AMSTERDAM",
+"ticker": "CTAC",
+"name": "CTAC",
+"currency": "EUR",
+"isin": "NL0000345577",
+"lei": "724500BGF3XIKX9EST18",
+"sector": null,
+"industry": null
+},
+{
+"country": "NL",
+"exchange": "EURONEXT_AMSTERDAM",
+"ticker": "EAS2P",
+"name": "EASE2PAY NV",
+"currency": "EUR",
+"isin": "NL0000345627",
+"lei": "724500G36285VC273D97",
+"sector": null,
+"industry": null
+},
+{
+"country": "ES",
+"exchange": "BME_MADRID",
+"ticker": "NXT",
+"name": "NUEVA EXPRESI\u00d3N TEXTIL, S.A.",
+"currency": "EUR",
+"isin": "ES0126962069",
+"lei": "9598000XPMA4HRVG3Z89",
+"sector": null,
+"industry": null
+},
+{
+"country": "ES",
+"exchange": "BME_MADRID",
+"ticker": "MAP",
+"name": "MAPFRE, S.A.",
+"currency": "EUR",
+"isin": "ES0124244E34",
+"lei": "95980020140005693107",
+"sector": null,
+"industry": null
+}
+]

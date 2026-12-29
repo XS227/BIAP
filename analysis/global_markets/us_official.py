@@ -21,6 +21,7 @@ import requests
 
 from .country_packs import ExchangeSpec
 from .models import GlobalCompany, SourceEvidence
+from .http_retry import get_with_retry
 from .providers import GlobalProviderError, InstrumentUniverseProvider
 from .session_calendar import flag_enabled, has_calendar, last_completed_session
 
@@ -232,7 +233,7 @@ class NasdaqUSFullScreenerClient:
             "Accept-Language": "en-US,en;q=0.9",
         }
         try:
-            response = requests.get(_SCREENER, headers=headers, timeout=self.timeout)
+            response = get_with_retry(_SCREENER, headers=headers, timeout=self.timeout)
             response.raise_for_status()
             payload = response.json()
         except (requests.RequestException, ValueError) as exc:

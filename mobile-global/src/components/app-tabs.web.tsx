@@ -47,6 +47,21 @@ export default function AppTabs() {
           <TabTrigger name="ai-analysis" href={'/ai-analysis' as never} asChild>
             <HiddenTab />
           </TabTrigger>
+          <TabTrigger name="accounting" href={'/accounting' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="smb-data" href={'/smb-data' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="smb-results" href={'/smb-results' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="smb-accounting" href={'/smb-accounting' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
+          <TabTrigger name="smb-test-server" href={'/smb-test-server' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
           <TabTrigger name="global" href="/global" asChild>
             <HiddenTab />
           </TabTrigger>

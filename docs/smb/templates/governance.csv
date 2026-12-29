@@ -1,0 +1,3 @@
+kpi_name,owner,target,current_value,unit,cadence,direction
+Customer satisfaction,Anna,4.5,4.3,score,monthly,higher_better
+No-show rate,Jon,5,7.5,%,monthly,lower_better
