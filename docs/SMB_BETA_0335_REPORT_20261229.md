@@ -34,3 +34,6 @@ The 19th skip is new: `test_smb_excel_report.py` "opens in a spreadsheet applica
 - Import of real-world workbooks from accounting systems, very large workbooks near the caps, scanned PDFs (no OCR), other languages (English only), Research workspace for an authorised user.
 - The web preview tab bar (used only for browser testing) overflows at phone width; the Android build uses native tabs.
 - Beta update download link still needs an admin to place the APK and `BIAP-Global-beta-latest.name` on the server (root).
+
+## APK
+EAS build d16cf78f-c7fd-4aa0-910f-a2605c720f51, version 0.3.35, versionCode 38, commit 837a22bd. Link: https://expo.dev/artifacts/eas/EtaxAKOfoqTKylUKkkCPqwuJNRxnKFrlvM9jPCxYgTg.apk (zip integrity checked; signature maths not verified, no apksigner on the server).
