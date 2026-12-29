@@ -91,3 +91,14 @@ test('large financial numbers get readable units and an explicit currency', asyn
   assert.equal(compactAmount(Number.NaN), 'not available');
   assert.equal(compactAmount(1e9, 'usd'), '1.00 B');
 });
+
+test('language is chosen in Profile & Settings; agent cards and the track-record screen have no inline toggle', async () => {
+  const fs = await import('node:fs');
+  const profile = fs.readFileSync(new URL('../src/app/profile.tsx', import.meta.url), 'utf8');
+  assert.match(profile, /useAgentLang/); assert.match(profile, /Persian labels/);
+  assert.doesNotMatch(profile.replace(/Persian labels/g, ''), PERSIAN);
+  const ui = fs.readFileSync(new URL('../src/components/agent-ui.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /showLangToggle = false/);
+  const track = fs.readFileSync(new URL('../src/app/track-record.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(track, /setLang\(lang === 'fa' \? 'en' : 'fa'\)/);
+});

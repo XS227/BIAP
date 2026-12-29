@@ -64,7 +64,6 @@ export default function TrackRecordScreen() {
   const header = <View style={st.header}>
     <View style={{ flexDirection: lang === 'fa' ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
       <Text style={[st.title, { color: colors.text, flex: 1 }, rtl(lang)]}>{tr(lang, 'trackScreenTitle')}</Text>
-      <Pressable onPress={() => setLang(lang === 'fa' ? 'en' : 'fa')} style={[st.lang, { borderColor: colors.backgroundSelected }]}><Text style={[st.small, { color: colors.textSecondary }]}>{tr(lang, 'language')}</Text></Pressable>
     </View>
     <Text style={[st.small, { color: colors.textSecondary }, rtl(lang)]}>{tr(lang, 'trackScreenSub')}</Text>
     <Text style={[st.small, { color: colors.textSecondary }, rtl(lang)]}>{tr(lang, 'advisory')}</Text>
