@@ -18,7 +18,7 @@ async function send(path: string, init: RequestInit): Promise<Response> {
 /** Thrown for every failed call; ``message`` is already user-readable (English; other languages use smbText keys). */
 export class SmbError extends Error { constructor(message: string, public status: number, public body?: any) { super(message); } }
 
-async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90000);                      // PDF reading can run OCR; never spin for ever
   let r: Response;
