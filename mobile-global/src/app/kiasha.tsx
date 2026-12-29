@@ -9,7 +9,7 @@ import { getGlobalMarketSelection, GlobalMarketSelection } from '@/lib/global-ma
 import { EvidenceCounts, evidenceCounts } from '@/lib/scan-summary';
 import { setSelectedGlobalCompany } from '@/lib/global-company-selection';
 import type { GlobalInvestmentDecision } from '@/lib/decision-tier';
-import { SORT_KEY_NOTE, scoreScanSuffix } from '@/lib/scan-display';
+import { SORT_KEY_NOTE, scoreScanSuffix, staleScanNotice } from '@/lib/scan-display';
 import { DISCLAIMER, ENGINE_LABEL, investmentBadge, KIASHA_PICKS_ENGINE_NOTE, tierCounts, tierLabel, tierTone } from '@/lib/decision-tier';
 
 type DataMode = '' | 'live' | 'cached' | 'catalog';
@@ -143,6 +143,7 @@ export default function KiashaGlobalScreen() {
 
           {dataMode !== 'catalog' ? <View style={[styles.evidenceStrip, { backgroundColor: colors.backgroundElement }]}><Text style={[styles.stripTitle, { color: colors.text }]}>Evidence gate</Text><Text style={[styles.stripText, { color: Brand.positive }]}>PASS {passed}</Text><Text style={[styles.stripText, { color: Brand.warning }]}>WARN {warned}</Text><Text style={[styles.stripText, { color: Brand.negative }]}>BLOCK {blocked}</Text><Text style={[styles.stripText, { color: colors.textSecondary }]}>of {evidence.denominator}{evidence.basis === 'payload_sample' ? ' shown' : ' analyzed'}</Text></View> : null}
 
+          {(() => { const n = staleScanNotice((tiers?.rows || []).map((r) => r.investment?.analyzedAt)); return n ? <View style={[styles.modeCard, { backgroundColor: colors.backgroundElement, borderColor: Brand.warning }]}><Text style={[styles.modeTitle, { color: Brand.warning }]}>{n.level === 'stale' ? 'STALE DATA' : 'SCAN DATE UNKNOWN'}</Text><Text style={[styles.modeText, { color: colors.textSecondary }]}>{n.text}</Text></View> : null; })()}
           {tiers ? <View style={[styles.tierCard, { backgroundColor: colors.backgroundElement }]}>
             <Text style={[styles.stripTitle, { color: colors.text, flex: 0 }]}>{ENGINE_LABEL.investment}</Text>
             <Text style={[styles.pickMeta, { color: colors.textSecondary }]}>{tierCounts(tiers.counts)}</Text>
