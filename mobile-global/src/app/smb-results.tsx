@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCompanyVersion } from '@/lib/smb-company';
 import { Platform, Pressable, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -12,7 +13,7 @@ import { SmbInsights } from '@/components/smb-insights';
 import { loadFullReportModules, reportCompanyName, reportSections, smbInsight } from '@/lib/smb-api-insights';
 import { smbAdvisor, smbCompute, smbExportXlsx, smbGetDataset, smbGetProfile, smbList, smbSpec, type DatasetSummary } from '@/lib/smb-api';
 import { formatMetric, improveLines, readableList, toSections, zoneColor, zoneKey, type SmbModuleSpec } from '@/lib/smb-format';
-import { chartsFor, type ChartSpec, type Insight } from '@/lib/smb-charts-data';
+import { breakEvenRoasFromMargin, isClassicChart as isClassic, managementCharts, type Insight, type MgmtChart } from '@/lib/smb-charts-data';
 import { fullReportHtml, reportHtml } from '@/lib/smb-export';
 import { advisorSections } from '@/lib/smb-advisor-format';
 import { smbText } from '@/lib/smb-i18n';
@@ -34,15 +35,20 @@ export default function SmbResultsScreen() {
   const [msg, setMsg] = useState('');
   const [improveOpen, setImproveOpen] = useState(false);
   const [insight, setInsight] = useState<Insight | null>(null);
+  const [beRoas, setBeRoas] = useState<{ value: number; note: string } | null>(null);   // campaign only: from the saved unit-economics contribution margin, when that module has data
   const [profileCurrency, setProfileCurrency] = useState('');
+  const companyVersion = useCompanyVersion();
+  // another company became active: the previous company's results must not stay on screen
+  useEffect(() => { setResult(null); setRows([]); setInsight(null); setBeRoas(null); setDatasets({}); setMsg(''); }, [companyVersion]);
   useFocusEffect(useCallback(() => { smbGetProfile().then((r) => setProfileCurrency(r.profile?.currency || '')).catch(() => undefined); }, []));
   const params = useLocalSearchParams<{ view?: string; module?: string }>();   // deep links: /smb-results?module=kpi&view=both
 
   const calc = useCallback(async (id: string, has: boolean) => {
-    setResult(null); setRows([]); setMsg(''); setInsight(null);
+    setResult(null); setRows([]); setMsg(''); setInsight(null); setBeRoas(null);
     if (!has) return;
     setBusy(true);
-    try { const [r, d] = await Promise.all([smbCompute(id, lang), smbGetDataset(id, lang)]); setResult(r); setRows(d.rows || []); smbInsight(id, lang).then(setInsight).catch(() => setInsight(null)); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
+    try { const [r, d] = await Promise.all([smbCompute(id, lang), smbGetDataset(id, lang)]); setResult(r); setRows(d.rows || []); smbInsight(id, lang).then(setInsight).catch(() => setInsight(null));
+      if (id === 'campaign') smbCompute('unit_economics', lang).then((u) => { const cm = (u?.metrics || []).find((m: any) => m.id === 'contribution_margin')?.value; const v = breakEvenRoasFromMargin(cm); if (v !== null) setBeRoas({ value: v, note: `Break-even ROAS = 1 / contribution margin (${(cm * 100).toFixed(1)} %) from your Unit Economics data; it ignores fixed costs.` }); }).catch(() => undefined); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
   }, [lang]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => {
     (async () => {
@@ -55,11 +61,11 @@ export default function SmbResultsScreen() {
         setModuleId(first); await calc(first, Boolean(ds.datasets[first]));
       } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); }
     })();
-  }, [lang]));   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lang, companyVersion]));   // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (v: View3) => { setView(v); void AsyncStorage.setItem(VIEW_KEY, v); };
   const currency = String(rows.find((r) => r.currency)?.currency || profileCurrency || '');   // saved rows first, otherwise the company profile
-  const charts: ChartSpec[] = useMemo(() => (result && result.available !== false ? chartsFor(moduleId, result, rows, { insight }) : []), [moduleId, result, rows, insight]);
+  const charts: MgmtChart[] = useMemo(() => (result && result.available !== false ? managementCharts(moduleId, result, rows, { insight, breakEvenRoas: beRoas?.value ?? null, breakEvenNote: beRoas?.note ?? null }, currency || undefined) : []), [moduleId, result, rows, insight, beRoas, currency]);
   const sections = useMemo(() => (result && result.available !== false && result.module !== 'risk' ? toSections(result, currency) : []), [result, currency]);
   const title = specs.find((m) => m.id === moduleId)?.title.en || moduleId;
   const ready = Boolean(result && result.available !== false);
@@ -68,7 +74,7 @@ export default function SmbResultsScreen() {
     setBusy(true); setMsg(t('exporting'));
     try {
       const company = (await reportCompanyName(lang)) || 'My Company';
-      const html = reportHtml({ title: `BIAP My Company: ${title}`, company, sections: reportSections(result, currency), charts, notice: smbText(lang, 'notice'), generated: new Date().toISOString().slice(0, 10), currency: currency || undefined, sample: Boolean(result?.sample || insight?.sample), insight });
+      const html = reportHtml({ title: `BIAP My Company: ${title}`, company, sections: reportSections(result, currency), charts: charts.filter(isClassic), notice: smbText(lang, 'notice'), generated: new Date().toISOString().slice(0, 10), currency: currency || undefined, sample: Boolean(result?.sample || insight?.sample), insight });
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: t('exportPdf') });

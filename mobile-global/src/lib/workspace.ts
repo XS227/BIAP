@@ -67,8 +67,8 @@ export type TabSpec = { route: string; title: string; icon: string };
 /** Visible bottom tabs per workspace (route names are expo-router file names). */
 export function tabsFor(w: WorkspaceId): TabSpec[] {
   if (w === 'smb') return [
-    { route: 'smb-home', title: 'Dashboard', icon: '🏠' }, { route: 'smb-data', title: 'Data', icon: '🗂️' }, { route: 'smb-results', title: 'Results', icon: '📊' },
-    { route: 'smb-advisor', title: 'Advisor', icon: '🧭' }, { route: 'more', title: 'More', icon: '•••' }];
+    { route: 'smb-home', title: 'Home', icon: '🏠' }, { route: 'smb-modules', title: 'Modules', icon: '🧩' }, { route: 'smb-import', title: 'Import Data', icon: '📥' },
+    { route: 'smb-advisor', title: 'Business Advisor', icon: '🧭' }, { route: 'more', title: 'More', icon: '•••' }];
   if (w === 'research') return [{ route: 'research', title: 'Research', icon: '🔬' }, { route: 'more', title: 'More', icon: '•••' }];
   return [
     { route: 'index', title: 'Home', icon: '🏠' }, { route: 'market', title: 'Market', icon: '📈' }, { route: 'portfolio', title: 'Portfolio', icon: '💼' },

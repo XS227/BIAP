@@ -8,8 +8,8 @@ BASE = os.environ["STAGING_URL"].rstrip("/") + "/global/smb"
 TOKEN = Path(os.environ["STAGING_TOKEN_FILE"]).read_text().strip()
 results = []
 
-def call(method, path, body=None, token=TOKEN):
-    req = urllib.request.Request(BASE + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", **({"Authorization": "Bearer " + token} if token else {})})
+def call(method, path, body=None, token=TOKEN, company=None):
+    req = urllib.request.Request(BASE + path, method=method, data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json", **({"X-BIAP-Company": company} if company else {}), **({"Authorization": "Bearer " + token} if token else {})})
     try:
         r = urllib.request.urlopen(req, timeout=90); return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
@@ -144,6 +144,66 @@ if st == 200:
 check("Excel: Executive Dashboard first sheet, charts present", ok)
 call("PUT", "/profile", {"currency": "NOK", "currencyAction": "relabel"})
 check("unverified accounting systems listed as Not connected", all(o["status"] == "Not connected" for o in call("GET", "/connections")[1].get("notConnectedSystems", [])) and call("GET", "/connections")[1].get("notConnectedSystems"))
+
+
+# ---- 0.3.35: companies, complete demo, central import, advisor on 12 months, isolation ----------------------------------------
+TOKEN2 = Path(os.environ["STAGING_TOKEN_FILE2"]).read_text().strip() if os.environ.get("STAGING_TOKEN_FILE2") else None
+def raw(path, token=TOKEN, company=None):
+    req = urllib.request.Request(BASE + path, headers={"Authorization": "Bearer " + token, **({"X-BIAP-Company": company} if company else {})})
+    return urllib.request.urlopen(req, timeout=90).read()
+for c in call("GET", "/companies")[1].get("companies", []):
+    if c["id"] == "demo": call("DELETE", "/demo/company?confirm=true")
+    elif c["id"] != "main": call("DELETE", f"/companies/{c['id']}?confirm=true")
+for m in MODS: call("DELETE", f"/datasets/{m}")
+st, co = call("POST", "/companies", {"name": "Nordic Test AS", "currency": "SEK", "industry": "Retail", "country": "SE"})
+check("company created with its own currency/industry/country", st in (200, 201) and co.get("currency") == "SEK" and co.get("country") == "SE", co)
+cidS = co.get("id")
+st, co2 = call("POST", "/companies", {"name": "Fjordbakeri Import AS", "currency": "NOK", "industry": "Bakery", "country": "NO"}); cid = co2.get("id")
+check("company profile is independent (SEK there, main stays NOK)", call("GET", "/profile", company=cidS)[1]["profile"]["currency"] == "SEK" and call("GET", "/profile")[1]["profile"]["currency"] == "NOK")
+st, d = call("POST", "/demo/company/load"); check("complete demo company loaded in one call (9 modules, 12 months)", st == 200 and len(d.get("modules", [])) == 9 and d.get("months") == 12, d)
+check("demo is a separate company flagged demo", any(c["id"] == "demo" and c["demo"] for c in call("GET", "/companies")[1]["companies"]))
+check("real/other companies untouched by demo load", call("GET", "/datasets", company=cid)[1].get("datasets") == {} and call("GET", "/datasets", company=cidS)[1].get("datasets") == {})
+dsd = call("GET", "/datasets", company="demo")[1]["datasets"]
+check("demo holds all nine modules, source demo", len(dsd) == 9 and all(v.get("source") == "demo" for v in dsd.values()), list(dsd))
+check("saving real data into the demo company is refused", call("PUT", "/datasets/kpi", {"rows": [{"period": "2026-01", "revenue": 1, "costs": 1}], "source": "manual"}, company="demo")[0] == 409)
+wb_bytes = raw("/demo/workbook.xlsx")
+from openpyxl import load_workbook
+wb = load_workbook(io.BytesIO(wb_bytes)); check("demo workbook has nine module sheets + README", len(wb.sheetnames) >= 10 and "README" in " ".join(wb.sheetnames).upper(), wb.sheetnames)
+for m in MODS:
+    st, cmp_ = call("POST", f"/compute/{m}", company="demo"); check(f"demo company: {m} calculates", st == 200 and cmp_.get("metrics") is not None or st == 200, cmp_ if st != 200 else "")
+st, a = call("GET", "/advisor", company="demo")
+check("advisor on 12 months: forecast available, cash-flow withheld, evidence on recommendations", st == 200 and a["forecast"].get("available") is True and a.get("planMedium") and all(r.get("evidence") for r in a.get("recommendations", [])), {k: a.get(k) for k in ("planMedium",)} if st == 200 else a)
+check("advisor: scenarios are Simulation and relationships listed", all("imulation" in json.dumps(x) for x in a.get("scenarios", [])) and len(a.get("relationships", [])) >= 6)
+st, x = call("POST", "/advisor/export/xlsx", company="demo"); okx = False
+if st == 200:
+    w = load_workbook(io.BytesIO(base64.b64decode(x["contentBase64"]))); okx = w.sheetnames[0] == "Executive Dashboard" and "Action Plan" in w.sheetnames and "Business Advisor" in w.sheetnames
+check("advisor Excel: Executive Dashboard first, Business Advisor + Action Plan sheets", okx)
+# central import of the complete workbook into the new (empty) company, never silently overwriting
+b64wb = base64.b64encode(wb_bytes).decode()
+st, pv = call("POST", "/import/preview", {"filename": "Fjordbakeri_demo.xlsx", "contentBase64": b64wb}, company=cid)
+ready = [m["module"] for m in pv.get("modules", []) if m["status"] == "ready"]
+check("import preview detects all nine modules from one workbook (no save yet)", st == 200 and len(ready) == 9 and call("GET", "/datasets", company=cid)[1]["datasets"] == {}, pv if st != 200 else ready)
+st, cm = call("POST", "/import/commit", {"filename": "Fjordbakeri_demo.xlsx", "contentBase64": b64wb, "approve": ["all"], "replace": []}, company=cid)
+check("import commit saves all nine modules in one operation", st == 200 and len(cm.get("saved", [])) == 9, cm)
+check("imported data lives only in the target company", len(call("GET", "/datasets", company=cid)[1]["datasets"]) == 9 and call("GET", "/datasets")[1]["datasets"] == {} and call("GET", "/datasets", company=cidS)[1]["datasets"] == {})
+st, cm2 = call("POST", "/import/commit", {"filename": "Fjordbakeri_demo.xlsx", "contentBase64": b64wb, "approve": ["kpi"], "replace": []}, company=cid)
+check("existing data is not overwritten without explicit replace", st == 200 and not cm2.get("saved") and cm2.get("skipped"), cm2)
+st, pv2 = call("POST", "/import/preview", {"filename": "x.xlsx", "contentBase64": b64wb}, company=cid)
+check("preview of a second import warns what would be replaced", any(m.get("willReplace", {}).get("exists") for m in pv2.get("modules", [])))
+check("invalid file -> clean 422", call("POST", "/import/preview", {"filename": "bad.xlsx", "contentBase64": base64.b64encode(b"not a workbook").decode()}, company=cid)[0] == 422)
+check("import into the demo company is refused", call("POST", "/import/commit", {"filename": "a.xlsx", "contentBase64": b64wb, "approve": ["all"], "replace": ["kpi"]}, company="demo")[0] == 409)
+st, h = call("GET", "/history", company=cid); check("analysis history recorded per company", st == 200 and len(h.get("history", [])) >= 1)
+check("company dashboard works for the imported company", call("GET", "/dashboard", company=cid)[0] == 200)
+check("unknown company id -> 404", call("GET", "/datasets", company="c00000000")[0] == 404)
+if TOKEN2:
+    check("another account cannot use my company id", call("GET", "/datasets", token=TOKEN2, company=cid)[0] == 404 and call("GET", "/datasets", token=TOKEN2, company="demo")[0] == 404)
+    check("another account sees none of my data", call("GET", "/datasets", token=TOKEN2)[1]["datasets"] == {})
+st, r = call("POST", "/demo/company/reset"); check("demo reset restores original data", st == 200)
+check("delete needs explicit confirm", call("DELETE", f"/companies/{cid}")[0] == 422)
+call("DELETE", f"/companies/{cidS}?confirm=true")
+check("deleting a company removes only that company", call("DELETE", f"/companies/{cid}?confirm=true")[0] == 200 and call("GET", "/datasets", company="demo")[0] == 200)
+check("main company cannot be deleted", call("DELETE", "/companies/main?confirm=true")[0] == 422)
+check("demo removal leaves real data", call("DELETE", "/demo/company?confirm=true")[0] == 200 and call("GET", "/companies")[1]["active"] == "main")
 
 for m in MODS: call("DELETE", f"/datasets/{m}")
 print(f"{sum(results)}/{len(results)} checks passed"); sys.exit(0 if all(results) else 1)

@@ -18,9 +18,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from auth import require_user_id
+from global_smb_scope import scoped_user
 from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
-from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, demo, enabled, export, importer, modules, shared, templates
+from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, companies, demo, demo_company, enabled, export, importer, modules, shared, templates
+from global_markets.smb.history import get_history, record_history
 from global_markets.smb import dashboard as _dash, insights as _ins, scenario as _scn
 from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
 from global_markets.smb.store import CurrencyChangeError, CustomerStore, StoreCorrupt, StoreUnavailable
@@ -84,23 +86,28 @@ class ProfileRequest(BaseModel):
     companyName: Optional[str] = Field(default=None, max_length=120)
     currency: str = Field(pattern="^(" + "|".join(CURRENCIES) + ")$")
     market: Optional[str] = Field(default=None, pattern="^(NO|SE|DK|FI)$")
+    industry: Optional[str] = Field(default=None, max_length=60)
+    country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
     currencyAction: Optional[str] = Field(default=None, pattern="^(relabel|convert)$")
     rate: Optional[float] = Field(default=None, gt=0, le=1e9)       # only with currencyAction=convert: the rate the user typed
 
 
 @router.get("/profile")
-def get_profile(user: str = Depends(require_user_id)) -> dict:
+def get_profile(user: str = Depends(scoped_user)) -> dict:
     """The company profile (currency, market, name). Currency is asked once here and filled into every module that needs it."""
     _gate()
     return {"profile": _guard(lambda: _store().get_profile(user)), "currencies": list(CURRENCIES), "markets": list(MARKETS)}
 
 
 @router.put("/profile")
-def put_profile(req: ProfileRequest, user: str = Depends(require_user_id)) -> dict:
+def put_profile(req: ProfileRequest, user: str = Depends(scoped_user)) -> dict:
     _gate()
     profile = {k: v for k, v in req.model_dump().items() if k not in ("currencyAction", "rate") and v not in (None, "")}
     store = _store()
     data = _guard(lambda: store.load(user))
+    for keep in ("industry", "country"):                   # a profile save that does not mention them must not erase them
+        if keep not in profile and (data.get("profile") or {}).get(keep):
+            profile[keep] = data["profile"][keep]
     old = (data.get("profile") or {}).get("currency")
     datasets = data.get("datasets") or {}
     if old and old != req.currency and datasets:
@@ -109,10 +116,14 @@ def put_profile(req: ProfileRequest, user: str = Depends(require_user_id)) -> di
                 "detail": f"Saved data is labelled {old}. Changing the currency to {req.currency} needs your decision: relabel (labels change, figures stay) or convert (figures multiplied by a rate you type).",
                 "needsDecision": True, "from": old, "to": req.currency, "datasets": sorted(datasets), "actions": ["relabel", "convert"]})
         try:
-            return _guard(lambda: store.change_currency(user, profile, action=req.currencyAction, rate=req.rate))
+            out = _guard(lambda: store.change_currency(user, profile, action=req.currencyAction, rate=req.rate))
         except CurrencyChangeError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return {"profile": _guard(lambda: store.put_profile(user, profile))}
+        companies.sync_from_profile(store, user, profile)
+        return out
+    saved = _guard(lambda: store.put_profile(user, profile))
+    companies.sync_from_profile(store, user, profile)
+    return {"profile": saved}
 
 
 RESEARCH_ENV = "BIAP_RESEARCH_USER_IDS"
@@ -135,8 +146,121 @@ def get_workspaces(user: str = Depends(require_user_id)) -> dict:
     ], "default": "markets"}
 
 
+@router.get("/history")
+def get_history_route(user: str = Depends(scoped_user)) -> dict:
+    """The active company's own analysis history (what was computed, imported, exported ...). Newest first, at most 50, no figures."""
+    _gate()
+    return {"history": _guard(lambda: get_history(_store(), user))}
+
+
+# ---------------------------------------------------------------------- companies (real user id: the list belongs to the account, not to one company)
+COUNTRIES = ("NO", "SE", "DK", "FI", "IS", "DE", "NL", "BE", "GB", "IE", "FR", "ES", "IT", "PT", "PL", "EE", "LV", "LT", "CH", "AT", "CZ", "US", "CA")
+
+
+class CompanyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    currency: str = Field(pattern="^(" + "|".join(CURRENCIES) + ")$")
+    industry: Optional[str] = Field(default=None, max_length=60)
+    country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
+
+
+class CompanyUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    industry: Optional[str] = Field(default=None, max_length=60)
+    country: Optional[str] = Field(default=None, pattern="^[A-Z]{2}$")
+
+
+def _company_call(fn, *, missing_status: int = 404):
+    """CompanyError -> 404 for an unknown company, 422 for a refused request (limit, demo misuse, main company)."""
+    try:
+        return _guard(fn)
+    except companies.CompanyError as exc:
+        status = 404 if str(exc) == "unknown company" else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.get("/companies")
+def list_companies(user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    out = _company_call(lambda: companies.list_companies(_store(), user))
+    return {**out, "currencies": list(CURRENCIES), "countries": list(COUNTRIES)}
+
+
+@router.post("/companies", status_code=201)
+def create_company(req: CompanyCreate, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return _company_call(lambda: companies.create_company(_store(), user, name=req.name, currency=req.currency, industry=req.industry, country=req.country))
+
+
+@router.put("/companies/{company_id}")
+def update_company(company_id: str, req: CompanyUpdate, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    store = _store()
+    entry = _company_call(lambda: companies.update_company(store, user, company_id, **req.model_dump()))
+    key = companies.scope_key(user, company_id)           # the company's own profile carries the same name/industry/country
+    prof = _guard(lambda: store.get_profile(key))
+    changes = {k: v for k, v in (("companyName", req.name), ("industry", req.industry), ("country", req.country)) if v}
+    if changes:
+        _guard(lambda: store.put_profile(key, {**prof, **changes}))
+    return entry
+
+
+@router.post("/companies/{company_id}/activate")
+def activate_company(company_id: str, user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    return {"active": _company_call(lambda: companies.set_active(_store(), user, company_id))}
+
+
+@router.delete("/companies/{company_id}")
+def delete_company(company_id: str, confirm: bool = False, user: str = Depends(require_user_id)) -> dict:
+    """Deletes ONE company (its data, results, history and connections). Never the main company. Needs ``confirm=true``."""
+    _gate()
+    store = _store()
+    _company_call(lambda: companies.get_company(store, user, company_id))
+    if not confirm:
+        raise HTTPException(status_code=422, detail="deleting a company removes all of its data: send confirm=true")
+    return {"deleted": _company_call(lambda: companies.delete_company(store, user, company_id))}
+
+
+# ---------------------------------------------------------------------- complete demo company (real user id; the demo is its own company, id "demo")
+@router.post("/demo/company/load")
+def demo_company_load(user: str = Depends(require_user_id)) -> dict:
+    """Creates the fictional demo company and fills all nine modules (12 months). If it exists it is reset to the original data. Real companies are never touched."""
+    _gate()
+    return _company_call(lambda: demo_company.load(_store(), user))
+
+
+@router.post("/demo/company/reset")
+def demo_company_reset(user: str = Depends(require_user_id)) -> dict:
+    _gate()
+    store = _store()
+    if not _guard(lambda: demo_company.exists(store, user)):
+        raise HTTPException(status_code=404, detail="there is no demo company to reset")
+    return _company_call(lambda: demo_company.load(store, user))
+
+
+@router.delete("/demo/company")
+def demo_company_delete(confirm: bool = False, user: str = Depends(require_user_id)) -> dict:
+    """Removes the demo company only. Needs ``confirm=true``; real companies are not affected."""
+    _gate()
+    store = _store()
+    if not confirm:
+        raise HTTPException(status_code=422, detail="send confirm=true to delete the demo company")
+    if not _guard(lambda: demo_company.exists(store, user)):
+        return {"deleted": False}
+    return {"deleted": _company_call(lambda: companies.delete_company(store, user, companies.DEMO))}
+
+
+@router.get("/demo/workbook.xlsx")
+def demo_workbook(_: str = Depends(require_user_id)) -> Response:
+    """The complete demo dataset as one Excel workbook (one sheet per module, same layout the importer reads, plus a README)."""
+    _gate()
+    return Response(demo_company.build_workbook(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="Fjordbakeri-Demo-Company.xlsx"'})
+
+
 @router.get("/suggestions/{module}")
-def get_suggestions(module: str, period: str = "", user: str = Depends(require_user_id)) -> dict:
+def get_suggestions(module: str, period: str = "", user: str = Depends(scoped_user)) -> dict:
     """Values already saved for this company that this module may reuse for ``period`` (same definition, same period, same currency). Suggestions only."""
     _gate()
     _module(module)
@@ -146,26 +270,26 @@ def get_suggestions(module: str, period: str = "", user: str = Depends(require_u
 
 
 @router.get("/templates/{module}.csv")
-def get_template(module: str, _: str = Depends(require_user_id)) -> Response:
+def get_template(module: str, _: str = Depends(scoped_user)) -> Response:
     _gate()
     return Response(templates.csv_template(_module(module)), media_type="text/csv; charset=utf-8")
 
 
 @router.get("/templates.xlsx")
-def get_workbook(_: str = Depends(require_user_id)) -> Response:
+def get_workbook(_: str = Depends(scoped_user)) -> Response:
     _gate()
     return Response(templates.xlsx_template(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @router.get("/demo/{module}")
-def get_demo(module: str, _: str = Depends(require_user_id)) -> dict:
+def get_demo(module: str, _: str = Depends(scoped_user)) -> dict:
     """Fictional demo rows (from the fixture files). Not saved: the app puts them in the form and the user saves."""
     _gate()
     return demo.demo(_module(module))
 
 
 @router.post("/export/xlsx")
-def export_xlsx(user: str = Depends(require_user_id)) -> dict:
+def export_xlsx(user: str = Depends(scoped_user)) -> dict:
     """Excel workbook of the user's saved, confirmed datasets (data, results and native charts)."""
     _gate()
     data = _guard(lambda: _store().load(user))
@@ -173,19 +297,23 @@ def export_xlsx(user: str = Depends(require_user_id)) -> dict:
     if not export.included_modules(datasets):
         raise HTTPException(status_code=422, detail="nothing to export: save and confirm data for at least one module first")
     content = export.build_workbook(datasets, profile=data.get("profile"))
+    record_history(_store(), user, "export", None, "Excel workbook exported")
     return {"filename": f"BIAP-My-Company-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
 
 
 @router.get("/advisor")
-def get_advisor(user: str = Depends(require_user_id)) -> dict:
+def get_advisor(user: str = Depends(scoped_user)) -> dict:
     """BIAP Business Advisor: one integrated, rule-based reading of the saved modules (no AI service). Read only: nothing is stored."""
     _gate()
     data = _guard(lambda: _store().load(user))
-    return advisor.analyze(data.get("datasets", {}), data.get("profile"))
+    out = advisor.analyze(data.get("datasets", {}), data.get("profile"))
+    if out.get("available"):
+        record_history(_store(), user, "advisor", None, "Business Advisor analysis run")
+    return out
 
 
 @router.post("/advisor/export/xlsx")
-def advisor_export_xlsx(user: str = Depends(require_user_id)) -> dict:
+def advisor_export_xlsx(user: str = Depends(scoped_user)) -> dict:
     """Comprehensive Excel report: advisor sheets first, then the module data, results and native charts."""
     _gate()
     data = _guard(lambda: _store().load(user))
@@ -195,6 +323,7 @@ def advisor_export_xlsx(user: str = Depends(require_user_id)) -> dict:
         raise HTTPException(status_code=422, detail="nothing to report: save and confirm data for at least one module first")
     keep = {m: datasets[m] for m in export.included_modules(datasets) if (datasets[m].get("source") == "demo") == bool(adv["sample"])}
     content = export.build_workbook(keep, adv, profile=data.get("profile"))
+    record_history(_store(), user, "export", None, "Business Advisor Excel report exported")
     return {"filename": f"BIAP-Business-Advisor-{datetime.now(timezone.utc):%Y%m%d}.xlsx", "contentBase64": base64.b64encode(content).decode()}
 
 
@@ -214,7 +343,7 @@ class ScenarioRequest(BaseModel):
 
 
 @router.get("/insights/{module}")
-def get_insight(module: str, user: str = Depends(require_user_id)) -> dict:
+def get_insight(module: str, user: str = Depends(scoped_user)) -> dict:
     """Management reading of one module (executive summary, findings, positives, risks, comparison, actions, gaps). Rule based; nothing is stored."""
     _gate()
     _module(module)
@@ -224,14 +353,14 @@ def get_insight(module: str, user: str = Depends(require_user_id)) -> dict:
 
 
 @router.get("/insights")
-def get_insights(user: str = Depends(require_user_id)) -> dict:
+def get_insights(user: str = Depends(scoped_user)) -> dict:
     _gate()
     data = _guard(lambda: _store().load(user))
     return _ins.all_insights(data.get("datasets", {}), data.get("profile"))
 
 
 @router.get("/dashboard")
-def get_dashboard(user: str = Depends(require_user_id)) -> dict:
+def get_dashboard(user: str = Depends(scoped_user)) -> dict:
     """My Company dashboard: revenue, costs, profit, growth, liquidity, health tiles (null plus reason when the data is missing), alerts and module status."""
     _gate()
     data = _guard(lambda: _store().load(user))
@@ -239,7 +368,7 @@ def get_dashboard(user: str = Depends(require_user_id)) -> dict:
 
 
 @router.post("/scenario")
-def post_scenario(req: ScenarioRequest, user: str = Depends(require_user_id)) -> dict:
+def post_scenario(req: ScenarioRequest, user: str = Depends(scoped_user)) -> dict:
     """What-if Simulation on the saved figures. Computes on copies; saves nothing and changes nothing."""
     _gate()
     data = _guard(lambda: _store().load(user))
@@ -250,7 +379,7 @@ def post_scenario(req: ScenarioRequest, user: str = Depends(require_user_id)) ->
 
 
 @router.post("/pdf/extract")
-def pdf_extract(req: PdfRequest, _: str = Depends(require_user_id)) -> dict:
+def pdf_extract(req: PdfRequest, _: str = Depends(scoped_user)) -> dict:
     _gate()
     try:
         return importer.extract_pdf(_decode(req.contentBase64))
@@ -259,7 +388,7 @@ def pdf_extract(req: PdfRequest, _: str = Depends(require_user_id)) -> dict:
 
 
 @router.put("/datasets/{module}")
-def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_user_id)) -> dict:
+def put_dataset(module: str, req: DatasetRequest, user: str = Depends(scoped_user)) -> dict:
     _gate()
     _module(module)
     profile = _guard(lambda: _store().get_profile(user))
@@ -284,6 +413,8 @@ def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_us
             raise HTTPException(status_code=422, detail="send rows or a file")
     except importer.ImportRejected as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if companies.is_demo_scope(user) and source != "demo" and not req.dryRun:
+        raise HTTPException(status_code=409, detail="this is the demo company: real figures are never saved into it. Create or select your own company.")
     if source in ("pdf", "accounting") and not req.confirmed:
         raise HTTPException(status_code=422, detail="figures read from a PDF or an accounting system must be confirmed by the user before they are saved")
     out = {"module": module, "source": source, "ok": result["ok"], "rowCount": len(result["rows"]), "issues": result["issues"][:50],
@@ -293,17 +424,18 @@ def put_dataset(module: str, req: DatasetRequest, user: str = Depends(require_us
         ds_cur = next(iter(row_cur)) if len(row_cur) == 1 else profile.get("currency")
         out["dataset"] = _guard(lambda: _store().put_dataset(user, module, result["rows"], source=source, confirmed=True, extra={"currency": ds_cur}))
         out["saved"] = True
+        record_history(_store(), user, "import", module, f"Saved {len(result['rows'])} rows for {MODULES[module].en} ({source})")
     return out
 
 
 @router.get("/datasets")
-def list_datasets(user: str = Depends(require_user_id)) -> dict:
+def list_datasets(user: str = Depends(scoped_user)) -> dict:
     _gate()
     return {"datasets": _guard(lambda: _store().list_datasets(user))}
 
 
 @router.get("/datasets/{module}")
-def get_dataset(module: str, user: str = Depends(require_user_id)) -> dict:
+def get_dataset(module: str, user: str = Depends(scoped_user)) -> dict:
     _gate()
     data = _guard(lambda: _store().get_dataset(user, _module(module)))
     if not data:
@@ -312,19 +444,20 @@ def get_dataset(module: str, user: str = Depends(require_user_id)) -> dict:
 
 
 @router.delete("/datasets/{module}")
-def delete_dataset(module: str, user: str = Depends(require_user_id)) -> dict:
+def delete_dataset(module: str, user: str = Depends(scoped_user)) -> dict:
     _gate()
     return {"deleted": _guard(lambda: _store().delete_dataset(user, _module(module)))}
 
 
 @router.post("/compute/{module}")
-def compute(module: str, user: str = Depends(require_user_id)) -> dict:
+def compute(module: str, user: str = Depends(scoped_user)) -> dict:
     _gate()
     data = _guard(lambda: _store().get_dataset(user, _module(module)))
     if not data or not data.get("confirmed"):
         return {"module": module, "available": False, "reason": "needs_private_data", "missingColumns": [c.name for c in MODULES[module].columns if c.required],
                 "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
     result = modules.compute(module, data["rows"])
+    record_history(_store(), user, "compute", module, f"Calculated {MODULES[module].en}" + (" (sample data)" if data.get("source") == "demo" else ""))
     return {**result, "inputRows": len(data["rows"]), "source": data.get("source"), "sample": data.get("source") == "demo", "improve": shared.improve(module, data["rows"]), "notice": {"en": NOTICE_EN, "fa": NOTICE_FA}}
 
 
@@ -357,6 +490,11 @@ def _connector(fn, provider: Optional[str] = None):
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _no_demo_connection(scope: str) -> None:
+    if companies.is_demo_scope(scope):
+        raise HTTPException(status_code=409, detail="the demo company has no accounting connection: select your own company to connect an accounting system")
+
+
 class ConnectRequest(BaseModel):
     employeeToken: Optional[str] = Field(default=None, max_length=300)       # Tripletex only: the customer's own employee token
 
@@ -368,15 +506,16 @@ class ImportRequest(BaseModel):
 
 
 @router.get("/connections")
-def connections_status(user: str = Depends(require_user_id)) -> dict:
+def connections_status(user: str = Depends(scoped_user)) -> dict:
     _gate()
     return {"connections": _connector(lambda: _service().status(user)), "notConnectedSystems": conn.ConnectionService.unverified_status(), "readOnly": True,
             "note": "BIAP only reads figures. It never posts, pays or changes anything in your accounting system."}
 
 
 @router.post("/connections/{provider}/start")
-def connections_start(provider: str, req: ConnectRequest, user: str = Depends(require_user_id)) -> dict:
+def connections_start(provider: str, req: ConnectRequest, user: str = Depends(scoped_user)) -> dict:
     _gate()
+    _no_demo_connection(user)
     return _connector(lambda: _service().start(user, _provider(provider), employee_token=req.employeeToken), provider)
 
 
@@ -395,9 +534,10 @@ def connections_callback(provider: str, request: Request) -> HTMLResponse:
 
 
 @router.post("/connections/{provider}/import")
-def connections_import(provider: str, req: ImportRequest, user: str = Depends(require_user_id)) -> dict:
+def connections_import(provider: str, req: ImportRequest, user: str = Depends(scoped_user)) -> dict:
     """Reads figures (GET only) and returns a PROPOSAL. Nothing is saved: the app shows it, the user confirms, then PUT /datasets with source=accounting."""
     _gate()
+    _no_demo_connection(user)
     return _connector(lambda: _service().import_proposal(user, _provider(provider), req.module, period=req.period, company=req.company), provider)
 
 
@@ -406,7 +546,7 @@ class SelectRequest(BaseModel):
 
 
 @router.get("/connections/{provider}/companies")
-def connections_companies(provider: str, user: str = Depends(require_user_id)) -> dict:
+def connections_companies(provider: str, user: str = Depends(scoped_user)) -> dict:
     """Companies the connected login can read. 409 if not connected."""
     _gate()
     out = _connector(lambda: _service().companies(user, _provider(provider)), provider)
@@ -414,21 +554,22 @@ def connections_companies(provider: str, user: str = Depends(require_user_id)) -
 
 
 @router.post("/connections/{provider}/select")
-def connections_select(provider: str, req: SelectRequest, user: str = Depends(require_user_id)) -> dict:
+def connections_select(provider: str, req: SelectRequest, user: str = Depends(scoped_user)) -> dict:
     _gate()
     out = _connector(lambda: _service().select_company(user, _provider(provider), req.company), provider)
     return out if isinstance(out, JSONResponse) else {"company": out}
 
 
 @router.post("/connections/{provider}/sync")
-def connections_sync(provider: str, req: ImportRequest, user: str = Depends(require_user_id)) -> dict:
+def connections_sync(provider: str, req: ImportRequest, user: str = Depends(scoped_user)) -> dict:
     """Same read-only proposal as /import for the selected company; records lastSyncAt. Nothing is saved: the user must confirm."""
     _gate()
+    _no_demo_connection(user)
     return _connector(lambda: _service().sync(user, _provider(provider), req.module, period=req.period, company=req.company), provider)
 
 
 @router.delete("/connections/{provider}")
-def connections_delete(provider: str, user: str = Depends(require_user_id)) -> dict:
+def connections_delete(provider: str, user: str = Depends(scoped_user)) -> dict:
     _gate()
     return {"deleted": _connector(lambda: _service().disconnect(user, _provider(provider))),
             "note": "Stored access was deleted here. You can also remove the app's access in your accounting system's settings."}

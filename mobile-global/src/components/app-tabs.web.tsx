@@ -46,6 +46,21 @@ export default function AppTabs() {
           <TabTrigger name="kiasha" href="/kiasha" asChild>
             <Slot w={w} route="kiasha" label="Kiasha" accent={Brand.primary} />
           </TabTrigger>
+          <TabTrigger name="smb-home" href={'/smb-home' as never} asChild>
+            <Slot w={w} route="smb-home" label="Home" accent={Brand.primary} />
+          </TabTrigger>
+          <TabTrigger name="smb-modules" href={'/smb-modules' as never} asChild>
+            <Slot w={w} route="smb-modules" label="Modules" accent={Brand.positive} />
+          </TabTrigger>
+          <TabTrigger name="smb-import" href={'/smb-import' as never} asChild>
+            <Slot w={w} route="smb-import" label="Import Data" accent={Brand.positive} />
+          </TabTrigger>
+          <TabTrigger name="smb-advisor" href={'/smb-advisor' as never} asChild>
+            <Slot w={w} route="smb-advisor" label="Business Advisor" accent={Brand.positive} />
+          </TabTrigger>
+          <TabTrigger name="research" href={'/research' as never} asChild>
+            <Slot w={w} route="research" label="Research" accent={Brand.primary} />
+          </TabTrigger>
           <TabTrigger name="more" href="/more" asChild>
             <Slot w={w} route="more" label="More" />
           </TabTrigger>
@@ -71,23 +86,17 @@ export default function AppTabs() {
           <TabTrigger name="smb-results" href={'/smb-results' as never} asChild>
             <Slot w={w} route="smb-results" label="Results" accent={Brand.positive} />
           </TabTrigger>
-          <TabTrigger name="smb-advisor" href={'/smb-advisor' as never} asChild>
-            <Slot w={w} route="smb-advisor" label="Advisor" accent={Brand.positive} />
+          <TabTrigger name="smb-companies" href={'/smb-companies' as never} asChild>
+            <HiddenTab />
           </TabTrigger>
           <TabTrigger name="smb-accounting" href={'/smb-accounting' as never} asChild>
             <HiddenTab />
-          </TabTrigger>
-          <TabTrigger name="smb-home" href={'/smb-home' as never} asChild>
-            <Slot w={w} route="smb-home" label="Dashboard" accent={Brand.primary} />
           </TabTrigger>
           <TabTrigger name="smb-module" href={'/smb-module' as never} asChild>
             <HiddenTab />
           </TabTrigger>
           <TabTrigger name="smb-scenario" href={'/smb-scenario' as never} asChild>
             <HiddenTab />
-          </TabTrigger>
-          <TabTrigger name="research" href={'/research' as never} asChild>
-            <Slot w={w} route="research" label="Research" accent={Brand.primary} />
           </TabTrigger>
           <TabTrigger name="workspace" href={'/workspace' as never} asChild>
             <HiddenTab />

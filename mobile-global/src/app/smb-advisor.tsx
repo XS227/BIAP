@@ -1,3 +1,4 @@
+import { useCompanyVersion } from '@/lib/smb-company';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -5,10 +6,10 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Brand } from '@/constants/theme';
-import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
+import { SmbBadge, SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
 import { SmbChart } from '@/components/smb-charts';
 import { smbAdvisor, smbAdvisorXlsx, smbCompute, smbGetDataset, smbSpec } from '@/lib/smb-api';
-import { advisorSections, BASIS_LABEL, metricText, SEVERITY_LABEL, severityColor } from '@/lib/smb-advisor-format';
+import { advisorSections, advisorViewModel, BASIS_COLOR, BASIS_LABEL, metricText, RELIABILITY_COLOR, RELIABILITY_LABEL, SEVERITY_LABEL, severityColor } from '@/lib/smb-advisor-format';
 import { chartsFor, forecastChart, type ChartSpec } from '@/lib/smb-charts-data';
 import { fullReportHtml, reportHtml } from '@/lib/smb-export';
 import { loadFullReportModules, reportCompanyName } from '@/lib/smb-api-insights';
@@ -27,8 +28,9 @@ export default function SmbAdvisorScreen() {
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const titleOf = (id: string) => titles[id] || id;
 
+  const companyVersion = useCompanyVersion();
   const load = useCallback(async () => {
-    setBusy(true); setMsg('');
+    setBusy(true); setMsg(''); setA(null); setCharts([]);
     try {
       const [adv, sp] = await Promise.all([smbAdvisor(lang), smbSpec(lang)]);
       setA(adv); setTitles(Object.fromEntries(sp.modules.map((m) => [m.id, m.title.en])));
@@ -41,7 +43,7 @@ export default function SmbAdvisorScreen() {
       }
       setCharts(built);
     } catch (e) { setMsg(e instanceof Error ? e.message : smbText(lang, 'serverError')); } finally { setBusy(false); }
-  }, [lang]);
+  }, [lang, companyVersion]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const exportPdf = async () => {
@@ -49,7 +51,7 @@ export default function SmbAdvisorScreen() {
     setBusy(true); setMsg(smbText(lang, 'exporting'));
     try {
       const company = (await reportCompanyName(lang)) || 'My Company';
-      const html = reportHtml({ title: 'BIAP Business Advisor report', company, currency: a.currency || undefined, sample: Boolean(a.sample), sections: advisorSections(a, titleOf), charts: charts.map((c) => c.spec), notice: String(a.notice), generated: new Date().toISOString().slice(0, 10), summary: `Business Advisor reading of ${a.overall?.modules ?? 0} of 9 modules. Findings: ${['high', 'medium', 'low'].map((k) => `${SEVERITY_LABEL[k]} ${a.counts?.[k] ?? 0}`).join(', ')}.` });
+      const html = reportHtml({ title: 'BIAP Business Advisor report', company, currency: a.currency || undefined, sample: Boolean(a.sample), sections: advisorSections(a, titleOf), advisor: a, titleOf, charts: charts.map((c) => c.spec), notice: String(a.notice), generated: new Date().toISOString().slice(0, 10), summary: `Business Advisor reading of ${a.overall?.modules ?? 0} of 9 modules. Findings: ${['high', 'medium', 'low'].map((k) => `${SEVERITY_LABEL[k]} ${a.counts?.[k] ?? 0}`).join(', ')}.` });
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: smbText(lang, 'exportPdf') });
@@ -61,7 +63,7 @@ export default function SmbAdvisorScreen() {
     setBusy(true); setMsg(smbText(lang, 'exporting'));
     try {
       const [{ modules, sample, currency }, company] = await Promise.all([loadFullReportModules(lang), reportCompanyName(lang)]);
-      const html = fullReportHtml({ company: company || 'My Company', generated: new Date().toISOString().slice(0, 10), currency: currency || a.currency || undefined, sample: sample || Boolean(a.sample), notice: String(a.notice), modules, advisorSections: advisorSections(a, titleOf), advisorCharts: charts.map((c) => c.spec) });
+      const html = fullReportHtml({ company: company || 'My Company', generated: new Date().toISOString().slice(0, 10), currency: currency || a.currency || undefined, sample: sample || Boolean(a.sample), notice: String(a.notice), modules, advisorSections: advisorSections(a, titleOf), advisor: a, titleOf, advisorCharts: charts.map((c) => c.spec) });
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: 'Full management report' });
@@ -82,10 +84,11 @@ export default function SmbAdvisorScreen() {
 
   const ready = Boolean(a?.available);
   const metrics: Record<string, any>[] = a?.metrics || [];
+  const vm = a && ready ? advisorViewModel(a, titleOf) : null;
   return <SmbScreen title="Business Advisor" lang={lang} busy={busy}>
     {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
     {a && !ready ? <SmbCard tone={Brand.warning}><SmbText>The advisor needs saved data. Enter or import data for at least one module first (two or more modules let it compare results).</SmbText><SmbButton label={smbText(lang, 'goEnterData')} onPress={() => router.push('/smb-data' as never)} /></SmbCard> : null}
-    {ready ? <>
+    {ready && vm ? <>
       <SmbCard>
         <SmbText bold>Overview</SmbText>
         <SmbText small secondary>{String(a!.notice)}</SmbText>
@@ -101,36 +104,78 @@ export default function SmbAdvisorScreen() {
         </View>
       </SmbCard>
 
+      <SmbCard tone={vm.attention.length ? severityColor(vm.attention[0].severity) : undefined}>
+        <SmbText bold>Executive summary</SmbText>
+        <SmbText>{vm.headline}</SmbText>
+        {vm.attention.map((x: any, i: number) => <View key={i} style={smbStyles.field}><View style={smbStyles.rowWrap}><SmbBadge label={SEVERITY_LABEL[x.severity] || x.severity} color={severityColor(x.severity)} /><SmbBadge label={BASIS_LABEL[x.basis] || x.basis} color={BASIS_COLOR[x.basis] || '#64748b'} /></View><SmbText small>{x.text}</SmbText></View>)}
+        {vm.cannotAssess.length ? <SmbText small color="#d97706">Cannot assess (data missing, not low risk): {vm.cannotAssess.join('; ')}.</SmbText> : null}
+        {vm.scenarioNote ? <SmbText small secondary>{vm.scenarioNote}</SmbText> : null}
+      </SmbCard>
+
+      <SmbText bold>Relationships between areas</SmbText>
+      <SmbGrid>{vm.relationships.map((r: any) => <SmbCard key={r.id} tone={r.status === 'cannot_assess' ? '#94a3b8' : r.assessment === 'concern' ? '#d97706' : '#16a34a'}>
+        <View style={smbStyles.rowWrap}><SmbBadge label={r.status === 'cannot_assess' ? 'Cannot assess' : r.assessment === 'concern' ? 'Watch' : 'No flag'} color={r.status === 'cannot_assess' ? '#64748b' : r.assessment === 'concern' ? '#d97706' : '#16a34a'} /><SmbBadge label={BASIS_LABEL[r.basis] || r.basis} color={BASIS_COLOR[r.basis] || '#64748b'} /></View>
+        <SmbText bold>{r.title}</SmbText>
+        <SmbText small>{r.statement}</SmbText>
+        <Pressable accessibilityRole="button" onPress={() => toggle(`rel-${r.id}`)}><SmbText small color={Brand.primary}>{open[`rel-${r.id}`] ? '▾' : '▸'} Evidence ({r.evidence.length})</SmbText></Pressable>
+        {open[`rel-${r.id}`] ? r.evidence.map((e: string, k: number) => <SmbText key={k} small secondary>• {e}</SmbText>) : null}
+      </SmbCard>)}</SmbGrid>
+
+      <SmbText bold>Risk alerts</SmbText>
+      <SmbGrid>{(['financial', 'operational'] as const).map((k) => <SmbCard key={k}>
+        <SmbText bold>{k === 'financial' ? 'Financial risks' : 'Operational risks'} ({vm.riskAlerts[k].length})</SmbText>
+        {vm.riskAlerts[k].length === 0 ? <SmbText small secondary>Nothing flagged by the rules (not a guarantee).</SmbText> : null}
+        {vm.riskAlerts[k].map((f: any) => <SmbText key={f.id} small color={severityColor(f.severity)}>• {SEVERITY_LABEL[f.severity]}: {f.title}</SmbText>)}
+      </SmbCard>)}{vm.riskAlerts.cannotAssess.length ? <SmbCard tone="#94a3b8"><SmbText bold>Cannot assess (data missing)</SmbText>{vm.riskAlerts.cannotAssess.map((t: string, i: number) => <SmbText key={i} small secondary>• {t}</SmbText>)}</SmbCard> : null}</SmbGrid>
+
       <SmbText bold>Priorities and conflicts between modules</SmbText>
-      {(a!.findings || []).length === 0 ? <SmbCard><SmbText small>No conflicts or risks were found by the rules in the data you saved. This is not a guarantee: the rules only see what you entered.</SmbText></SmbCard> : null}
-      <SmbGrid>{(a!.findings || []).map((f: any, i: number) => <SmbCard key={f.id} tone={severityColor(f.severity)}>
-        <SmbText bold color={severityColor(f.severity)}>{i + 1}. {SEVERITY_LABEL[f.severity]} · {f.kind === 'conflict' ? 'Conflict' : f.kind === 'opportunity' ? 'Opportunity' : f.kind === 'data' ? 'Data' : 'Risk'} · {BASIS_LABEL[f.basis] || f.basis}</SmbText>
+      {vm.findings.length === 0 ? <SmbCard><SmbText small>No conflicts or risks were found by the rules in the data you saved. This is not a guarantee: the rules only see what you entered.</SmbText></SmbCard> : null}
+      <SmbGrid>{vm.findings.map((f: any, i: number) => <SmbCard key={f.id} tone={severityColor(f.severity)}>
+        <View style={smbStyles.rowWrap}><SmbBadge label={`${i + 1}. ${SEVERITY_LABEL[f.severity]}`} color={severityColor(f.severity)} /><SmbBadge label={BASIS_LABEL[f.basis] || f.basis} color={BASIS_COLOR[f.basis] || '#64748b'} /><SmbBadge label={`${f.kind === 'conflict' ? 'Conflict' : f.kind === 'opportunity' ? 'Opportunity' : f.kind === 'data' ? 'Data' : 'Risk'} · ${f.domain}`} color="#64748b" /></View>
         <SmbText bold>{f.title}</SmbText>
         <SmbText small>{f.detail}</SmbText>
-        <Pressable accessibilityRole="button" onPress={() => toggle(f.id)}><SmbText small color={Brand.primary}>{open[f.id] ? '▾' : '▸'} Evidence and rule</SmbText></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => toggle(f.id)}><SmbText small color={Brand.primary}>{open[f.id] ? '▾' : '▸'} Evidence and rule ({f.evidence.length})</SmbText></Pressable>
         {open[f.id] ? <>
-          {(f.evidence || []).map((e: any, k: number) => <SmbText key={k} small secondary>• {titleOf(e.module)}: {e.metric} = {e.value === null || e.value === undefined ? '—' : String(e.value)}</SmbText>)}
+          {f.evidence.map((e: string, k: number) => <SmbText key={k} small secondary>• {e}</SmbText>)}
           {f.rule ? <SmbText small secondary>Rule used: {f.rule}</SmbText> : null}
         </> : null}
       </SmbCard>)}</SmbGrid>
 
       <SmbText bold>Action plan</SmbText>
       <SmbGrid>
-        {(['short', 'long'] as const).map((h) => <SmbCard key={h}>
-          <SmbText bold>{h === 'short' ? 'Short term (next 1–3 months)' : 'Longer term'}</SmbText>
-          {(a!.plan[h === 'short' ? 'shortTerm' : 'longTerm'] || []).length === 0 ? <SmbText small secondary>Nothing flagged for this horizon.</SmbText> : null}
-          {(a!.plan[h === 'short' ? 'shortTerm' : 'longTerm'] || []).map((r: any) => <View key={r.basedOn} style={smbStyles.field}>
+        {vm.plans.map((p: any) => <SmbCard key={p.horizon}>
+          <SmbText bold>{p.title}</SmbText>
+          {p.items.length === 0 ? <SmbText small secondary>Nothing flagged for this horizon.</SmbText> : null}
+          {p.items.map((r: any) => <View key={`${p.horizon}-${r.priority}`} style={smbStyles.field}>
             <SmbText small bold>{r.priority}. {r.action}</SmbText>
+            <View style={smbStyles.rowWrap}><SmbBadge label={BASIS_LABEL[r.basis] || r.basis} color={BASIS_COLOR[r.basis] || '#64748b'} /></View>
             <SmbText small secondary>Because: {r.because}</SmbText>
+            <Pressable accessibilityRole="button" onPress={() => toggle(`plan-${p.horizon}-${r.priority}`)}><SmbText small color={Brand.primary}>{open[`plan-${p.horizon}-${r.priority}`] ? '▾' : '▸'} Evidence ({r.evidence.length})</SmbText></Pressable>
+            {open[`plan-${p.horizon}-${r.priority}`] ? r.evidence.map((e: string, k: number) => <SmbText key={k} small secondary>• {e}</SmbText>) : null}
           </View>)}
         </SmbCard>)}
       </SmbGrid>
       <SmbText small secondary>These are options to weigh, ordered by how much the rules flag them. They are not instructions.</SmbText>
 
+      <SmbText bold>Scenarios (simulation)</SmbText>
+      {vm.scenarios.length === 0 ? <SmbCard><SmbText small>No scenario can be simulated with the saved inputs (price, cost or ad budget need KPI, Pricing or Campaign data).</SmbText></SmbCard> : null}
+      <SmbGrid>{vm.scenarios.map((sc: any) => <SmbCard key={sc.id} tone="#7c3aed">
+        <View style={smbStyles.rowWrap}><SmbBadge label="Simulation" color="#7c3aed" /><SmbBadge label={BASIS_LABEL.assumption} color={BASIS_COLOR.assumption} /></View>
+        <SmbText bold>{sc.title}</SmbText>
+        <SmbText small color={sc.direction === 'better' ? '#15803d' : sc.direction === 'worse' ? '#b91c1c' : undefined}>{sc.headline}</SmbText>
+        <SmbText small secondary>{sc.label}. Nothing is saved.</SmbText>
+        <Pressable accessibilityRole="button" onPress={() => toggle(`sc-${sc.id}`)}><SmbText small color={Brand.primary}>{open[`sc-${sc.id}`] ? '▾' : '▸'} Assumptions and evidence</SmbText></Pressable>
+        {open[`sc-${sc.id}`] ? <>
+          {sc.assumptions.map((x: string, k: number) => <SmbText key={`a${k}`} small secondary>• {x}</SmbText>)}
+          {sc.unavailable.map((x: string, k: number) => <SmbText key={`u${k}`} small color="#d97706">Not simulated: {x}</SmbText>)}
+          {sc.evidence.map((e: string, k: number) => <SmbText key={`e${k}`} small secondary>• {e}</SmbText>)}
+        </> : null}
+      </SmbCard>)}</SmbGrid>
+
       <SmbText bold>Key figures</SmbText>
       <SmbGrid>
         {(['calculated', 'estimated'] as const).map((b) => { const list = metrics.filter((m) => m.basis === b); return list.length ? <SmbCard key={b}>
-          <SmbText bold>{b === 'calculated' ? 'Calculated: direct formulas on your figures' : 'Estimates: rest on assumptions'}</SmbText>
+          <View style={smbStyles.rowWrap}><SmbBadge label={BASIS_LABEL[b]} color={BASIS_COLOR[b]} /></View><SmbText bold>{b === 'calculated' ? 'Calculated: direct formulas on your figures' : 'Estimates: rest on assumptions'}</SmbText>
           {list.map((m) => <View key={m.id}>
             <SmbRow label={m.name} value={metricText(m, a!.currency || undefined)} />
             {m.adequacy ? <SmbText small secondary>Data adequacy: {m.adequacy.level} ({m.adequacy.periods} periods){m.assumptions?.length ? `. Assumes: ${m.assumptions.join(' ')}` : ''}</SmbText> : null}
@@ -144,7 +189,8 @@ export default function SmbAdvisorScreen() {
           ? <>
             <SmbText small>Revenue, straight-line trend over {a!.forecast.months} months (estimate; data adequacy: {a!.forecast.adequacy.level}).</SmbText>
             {a!.forecast.revenue.points.map((p: any) => <SmbRow key={p.period} label={p.period} value={`${metricText({ value: p.value, unit: 'money' }, a!.currency || undefined)} (${metricText({ value: p.low, unit: 'money' }, undefined)} to ${metricText({ value: p.high, unit: 'money' }, undefined)})`} />)}
-            {(a!.forecast.limits || []).map((l: string, i: number) => <SmbText key={i} small secondary>• {l}</SmbText>)}
+            {vm.forecast.assumptions.map((l: string, i: number) => <SmbText key={`as${i}`} small secondary>Assumption: {l}</SmbText>)}
+            {(a!.forecast.limits || []).map((l: string, i: number) => <SmbText key={i} small secondary>Limitation: {l}</SmbText>)}
           </>
           : <SmbText small color="#d97706">Forecast withheld. {a!.forecast?.reason}</SmbText>}
         <SmbText small secondary>Cash flow: {a!.cashFlow?.reason}</SmbText>
@@ -157,10 +203,14 @@ export default function SmbAdvisorScreen() {
       <SmbCard>
         <Pressable accessibilityRole="button" onPress={() => toggle('quality')}><SmbText bold>{open.quality ? '▾' : '▸'} Data quality and limits ({(a!.dataQuality || []).length} modules)</SmbText></Pressable>
         {open.quality ? <>
-          {(a!.dataQuality || []).map((q: any) => <View key={q.module} style={smbStyles.field}>
-            <SmbText small bold>{titleOf(q.module)} · {q.rows} rows · {q.completenessPct ?? '—'} % of fields filled · source {String(q.source || '—')}</SmbText>
-            {(q.limitations || []).map((l: string, i: number) => <SmbText key={i} small secondary>• {l.startsWith('no values for: ') ? `no values for: ${l.slice(15).split(', ').map(readableField).join(', ')}` : l}</SmbText>)}
+          {vm.quality.map((q: any) => <View key={q.module} style={smbStyles.field}>
+            <View style={smbStyles.rowWrap}><SmbText small bold>{q.title}</SmbText><SmbBadge label={`Reliability: ${RELIABILITY_LABEL[q.reliability] || q.reliability}`} color={RELIABILITY_COLOR[q.reliability] || '#64748b'} /></View>
+            <SmbText small secondary>{q.line}</SmbText>
+            <SmbText small secondary>Statements: {q.shares}</SmbText>
+            {q.limitations.map((l: string, i: number) => <SmbText key={i} small secondary>• {l.startsWith('no values for: ') ? `no values for: ${l.slice(15).split(', ').map(readableField).join(', ')}` : l}</SmbText>)}
           </View>)}
+          <SmbText small secondary>Reliability rests on rows, periods, completeness and the share of estimates and assumptions. It is not a statistical confidence.</SmbText>
+          {vm.missing.length ? <><SmbText small bold>Missing information</SmbText>{vm.missing.map((m: string, i: number) => <SmbText key={i} small secondary>• {m}</SmbText>)}</> : null}
         </> : null}
       </SmbCard>
       {(a!.modulesMissing || []).length ? <SmbCard>

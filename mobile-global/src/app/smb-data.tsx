@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
@@ -9,6 +9,8 @@ import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, smbStyles, us
 import { SmbError, smbDelete, smbDemo, smbExtractPdf, smbGetDataset, smbGetProfile, smbList, type DatasetSummary, smbPutFile, smbPutProfile, smbPutRows, smbSpec, smbSuggestions, type PutResult, type SavedDataset, type SmbProfile } from '@/lib/smb-api';
 import { advancedColumns, buildRows, confirmedPdfRow, currencyConflict, currencyPutBody, describeCurrencyDecision, keyboardFor, manageRows, periodGranularity, rowTitle, sanitizeNumber, SMB_CURRENCIES, toggleSign, FIELD_HELP, groupColumns, groupInput, isNumericKind, localProblems, pdfCanSave, pdfToDraft, readableField, stripInput, suggestionText, visibleColumns, type PdfProposal, type SmbModuleSpec, type Suggestion } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
+import { useCompanyVersion } from '@/lib/smb-company';
+import { SmbCompanyBar } from '@/components/smb-company-bar';
 
 type Mode = 'form' | 'file' | 'pdf';
 
@@ -79,9 +81,13 @@ export default function SmbDataScreen() {
     smbSuggestions(moduleId, period.trim(), lang).then((r) => setSugg((s) => ({ ...s, [i]: r.suggestions }))).catch(() => undefined);
   };
 
-  useFocusEffect(useCallback(() => { loadProfile(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
-  useFocusEffect(useCallback(() => { smbSpec(lang).then((r) => setSpecs(r.modules)).catch((e) => setMsg(e instanceof Error ? e.message : t('serverError'))); }, [lang]));   // eslint-disable-line react-hooks/exhaustive-deps
-  useFocusEffect(useCallback(() => { void loadSaved(moduleId, false); }, [moduleId]));   // eslint-disable-line react-hooks/exhaustive-deps
+  const cVersion = useCompanyVersion();
+  const cFirst = useRef(true);
+  // A different company was selected: drop everything typed or loaded for the previous one.
+  useEffect(() => { if (cFirst.current) { cFirst.current = false; return; } setForms([{}]); setFile(null); setPdf(null); setPdfVals({}); setPdfConfirmed(false); setSaved(null); setChecked(null); setProblems([]); setMsg(''); setManage({}); setSugg({}); setIsDemo(false); setCurAsk(null); }, [cVersion]);
+  useFocusEffect(useCallback(() => { loadProfile(); loadManage(); }, [cVersion])); // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { smbSpec(lang).then((r) => setSpecs(r.modules)).catch((e) => setMsg(e instanceof Error ? e.message : t('serverError'))); }, [lang, cVersion]));   // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { void loadSaved(moduleId, false); }, [moduleId, cVersion]));   // eslint-disable-line react-hooks/exhaustive-deps
   const spec = specs.find((m) => m.id === moduleId);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); } };
   const reset = () => { setIsDemo(false); setSugg({}); setForms([{}]); setChecked(null); setProblems([]); setFile(null); setPdf(null); setPdfVals({}); setPdfConfirmed(false); setMsg(''); };
@@ -141,6 +147,7 @@ export default function SmbDataScreen() {
   const removeSample = () => run(async () => { for (const r of manageList.filter((x) => x.sample)) await smbDelete(r.module, lang); setConfirmDel(null); setMsg('Sample data removed. Your real data was not touched.'); if (saved?.source === 'demo') { setSaved(null); setForms([{}]); } loadManage(); });
 
   return <SmbScreen title={t('dataTitle')} lang={lang} busy={busy}>
+    <SmbCompanyBar />
     {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
     <SmbCard>
       <SmbText bold>Company profile · currency{profile.currency ? `: ${profile.currency}` : ' (not set)'}</SmbText>

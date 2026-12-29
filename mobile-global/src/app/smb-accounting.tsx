@@ -7,6 +7,8 @@ import { SmbButton, SmbCard, SmbChip, SmbScreen, SmbText, smbStyles, useSmbColor
 import { smbCompanies, smbConnections, smbConnectStart, smbDisconnect, smbImport, smbSaveAccounting, smbSelectCompany, smbSync, type CompanyChoice, type ConnectionRow, type Proposal } from '@/lib/smb-api';
 import { connectionState, importProblems, proposalToDraft, readableField } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
+import { useCompanyVersion } from '@/lib/smb-company';
+import { SmbCompanyBar } from '@/components/smb-company-bar';
 
 /** Small business > Accounting link (More). Read-only connections: sign in with the provider, import one year of figures as a PROPOSAL, confirm, save. Nothing is posted or paid. */
 export default function SmbAccountingScreen() {
@@ -27,10 +29,12 @@ export default function SmbAccountingScreen() {
   const [confirmed, setConfirmed] = useState(false);
   const [companies, setCompanies] = useState<CompanyChoice[] | null>(null);
 
+  const version = useCompanyVersion();
   const load = useCallback(async () => {
-    setBusy(true);
+    setBusy(true); setRows(null); setOthers([]); setOpen(null); setProposal(null); setCompanies(null); setMsg('');   // connections belong to one company: never show the previous company's
+
     try { const r = await smbConnections(lang); setRows(r.connections); setOthers(r.notConnectedSystems || []); } catch (e) { setRows(null); setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
-  }, [lang]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lang, version]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); } };
 
@@ -63,10 +67,13 @@ export default function SmbAccountingScreen() {
 
   const input = (value: string, onChange: (v: string) => void, placeholder?: string, secure = false) =>
     <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor="#94a3b8" autoCapitalize="none" autoCorrect={false} secureTextEntry={secure} style={[smbStyles.input, { color: colors.text }]} />;
-  const stateText = { notSetUp: t('accNotSetUp'), ready: t('accConnect'), connected: t('accConnected'), reconnect: t('accReconnect') };
+  // Exactly three states are shown: Connected, Not connected (set up on the server, nobody signed in) and Not configured (server credentials missing). Nothing is ever shown as connected unless the server says so.
+  const stateText = { notSetUp: 'Not configured', ready: 'Not connected', connected: 'Connected', reconnect: 'Not connected · reconnect needed' };
   const stateColor = { notSetUp: '#64748b', ready: Brand.warning, connected: Brand.positive, reconnect: Brand.negative };
 
   return <SmbScreen title={t('accTitle')} lang={lang} busy={busy}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><SmbCompanyBar /></View>
+    <SmbText small secondary>Connections are kept per company. Connected = signed in and verified by the server. Not connected = available, nobody has signed in. Not configured = the server has no credentials for this system. No connection is simulated and no token is ever shown.</SmbText>
     <SmbCard><SmbText small>{t('accIntro')}</SmbText><SmbText small bold>{t('accStatusOnly')}</SmbText><SmbText small secondary>{t('accTestOnly')}</SmbText></SmbCard>
     {msg ? <SmbCard tone={Brand.warning}><SmbText>{msg}</SmbText></SmbCard> : null}
     {rows === null && !busy && !msg ? <SmbCard tone={Brand.warning}><SmbText>{t('accNoServer')}</SmbText></SmbCard> : null}
@@ -76,7 +83,7 @@ export default function SmbAccountingScreen() {
         <View style={smbStyles.rowBetween}><SmbText bold>{c.label} · {c.country}</SmbText><SmbText small bold color={stateColor[st]}>{stateText[st]}</SmbText></View>
         <SmbText small secondary>{t('accPost')}: {t('accNever')}</SmbText>
         {st === 'connected' ? <SmbText small secondary>{t('accLastSync')}: {c.lastSyncAt ? String(c.lastSyncAt).replace('T', ' ').slice(0, 16) + ' UTC' : t('accNeverSynced')}{c.company ? ` · ${t('accCompanySelect')}: ${typeof c.company === 'string' ? c.company : c.company.name || c.company.id}` : ''}</SmbText> : null}
-        {st === 'notSetUp' && c.credentialsMissing?.length ? <SmbText small color="#d97706">{t('accMissingCredentials')}: {c.credentialsMissing.join(', ')}</SmbText> : null}
+        {st === 'notSetUp' ? <SmbText small color="#d97706">{t('accNotSetUp')}.{c.credentialsMissing?.length ? ` ${t('accMissingCredentials')}: ${c.credentialsMissing.join(', ')}` : ''}</SmbText> : null}
         {c.sandbox ? <SmbText small secondary>{t('accSandbox')}: {c.sandbox.available ? '' : 'not available. '}{c.sandbox.note}</SmbText> : null}
         {st === 'ready' || st === 'reconnect' ? <>
           {c.kind === 'token' ? <View style={smbStyles.field}><SmbText small bold>{t('accEmployeeToken')}</SmbText>{input(employeeToken, setEmployeeToken, '', true)}</View> : null}
@@ -114,7 +121,7 @@ export default function SmbAccountingScreen() {
     {others.length ? <SmbCard>
       <SmbText bold>Other systems</SmbText>
       <SmbText small secondary>No verified API is built for these. They are shown only so the status is clear: they are not connected, and no connection is simulated.</SmbText>
-      {others.map((o) => <View key={o.provider} style={smbStyles.field}><SmbText small bold>{o.label || o.provider} · {o.status}</SmbText>{o.note ? <SmbText small secondary>{o.note}</SmbText> : null}</View>)}
+      {others.map((o) => <View key={o.provider} style={smbStyles.field}><SmbText small bold>{o.label || o.provider} · Not connected</SmbText>{o.note ? <SmbText small secondary>{o.note}</SmbText> : null}</View>)}
     </SmbCard> : null}
   </SmbScreen>;
 }

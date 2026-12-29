@@ -50,3 +50,74 @@ test('advisor screen: registered, no AI call or secrets, offers PDF and Excel', 
   assert.match(readFileSync('src/components/app-tabs.web.tsx', 'utf8'), /smb-advisor/);
   assert.match(readFileSync('src/app/more.tsx', 'utf8'), /smb-advisor/);
 });
+
+// ---------------------------------------------------------------- v0.3.35: central advisor, evidence, PDF structure
+// advisor JSON below is real output of analysis/global_markets/smb/advisor.py on the Fjordbakeri AS test fixtures (and a one-module "thin" case).
+const X = await import('../src/lib/smb-export.ts');
+const FJ = JSON.parse(readFileSync(new URL('./fixtures/smb-advisor-fjordbakeri.json', import.meta.url), 'utf8'));
+const THIN = JSON.parse(readFileSync(new URL('./fixtures/smb-advisor-thin.json', import.meta.url), 'utf8'));
+const TITLES = { kpi: 'KPI', risk: 'Financial health', pricing: 'Pricing', unit_economics: 'Unit economics', campaign: 'Campaign', governance: 'Governance', journey: 'Customer journey', voc: 'Voice of customer', behavior: 'Customer behaviour' };
+const titleOf = (id) => TITLES[id] || id;
+
+test('view model: evidence lines carry value, unit, period, basis, formula and source; missing is a dash', () => {
+  const vm = A.advisorViewModel(FJ, titleOf);
+  assert.ok(vm.findings.length && vm.findings.every((f) => f.evidence.length || f.id === 'few_modules'));
+  const line = vm.findings.find((f) => f.id === 'governance_off').evidence[0];
+  assert.match(line, /^Governance: .* = .* \(.*(Calculated|Estimate|Assumption).*saved data\)$/);
+  assert.equal(A.evidenceText({ module: 'kpi', metric: 'x', value: null, unit: '%', basis: 'calculated', source: 'saved data' }), 'kpi: x = — (no single period · Calculated · saved data)');
+  assert.equal(A.evidenceText({ module: 'campaign', metric: 'ROAS', value: 3.25, unit: 'x', period: '2026-03', basis: 'estimated', calculation: 'f', source: 'demo' }), 'campaign: ROAS = 3.25× (period 2026-03 · Estimate · f · demo)');
+  assert.deepEqual(vm.plans.map((p) => p.horizon), ['short', 'medium', 'long']);
+  assert.ok(vm.plans[1].items.length > 0, 'medium plan present');
+  assert.ok(vm.plans.flatMap((p) => p.items).every((i) => i.evidence.length > 0), 'every recommendation has evidence');
+  assert.equal(vm.relationships.length, 6); assert.ok(vm.scenarios.length >= 3 && vm.scenarios.every((s) => /Simulation/.test(s.label)));
+  assert.ok(vm.quality.every((q) => ['low', 'fair', 'good'].includes(q.reliability)));
+  assert.doesNotMatch(JSON.stringify(vm), /undefined|NaN|\bnull\b/);
+});
+
+test('thin data: relationships say cannot assess instead of reading missing data as no risk', () => {
+  const vm = A.advisorViewModel(THIN, titleOf);
+  assert.equal(vm.relationships.filter((r) => r.status === 'cannot_assess').length, 6);
+  assert.equal(vm.riskAlerts.cannotAssess.length, 6); assert.equal(vm.scenarios.length, 0);
+  assert.match(vm.summaryText, /Cannot assess/);
+  const html = X.reportHtml({ title: 'BIAP Business Advisor report', company: 'X', sections: [], charts: [], notice: 'n', generated: '2026-12-29', advisor: THIN, titleOf });
+  assert.match(html, /Cannot assess/); assert.doesNotMatch(html, /undefined|NaN|>null</);
+  assert.match(html, /No scenario can be simulated/);
+});
+
+const fullHtml = (adv = FJ, sample = false) => X.fullReportHtml({ company: 'Fjordbakeri AS', generated: '2026-12-29', currency: 'NOK', sample, notice: 'Decision support.', period: '2026-01 to 2026-03',
+  modules: [{ id: 'kpi', title: 'KPI', insight: { module: 'kpi', available: true, sample, currency: 'NOK', period: { label: '2026-03' }, executiveSummary: 'Revenue 142 000 NOK.', keyFindings: [], positive: [], risks: [], periodComparison: { available: false, rows: [], reason: 'one period' }, actions: [], missingInformation: [], improve: [], limits: [] }, sections: [{ title: 'Key figures', rows: [{ label: 'Revenue', value: '142 000 NOK' }] }], charts: [] }],
+  advisor: adv, titleOf, advisorSections: A.advisorSections(adv, titleOf), advisorCharts: [] });
+
+test('management PDF: sections in order, DEMO label, no undefined/NaN/null, fixed tables with repeating headers, page-break rules', () => {
+  const html = fullHtml(FJ, true);
+  const order = ['BIAP My Company: Management Report', 'Executive Summary: Business Advisor', 'Financial overview', '1. KPI', 'Business Advisor recommendations', 'Relationships between areas', 'Risk alerts', 'Action plan',
+    'Scenarios (simulation)', 'Forecast, assumptions and limitations', 'Data quality and limitations'];
+  let at = -1;
+  for (const h of order) { const i = html.indexOf(h); assert.ok(i > at, `section "${h}" missing or out of order (at ${i} after ${at})`); at = i; }
+  assert.match(html, /Company: Fjordbakeri AS/); assert.match(html, /Currency: NOK/); assert.match(html, /Analysis period: 2026-01 to 2026-03/); assert.match(html, /DEMO \/ SAMPLE DATA/);
+  assert.match(html, /Short term \(next 1–3 months\)/); assert.match(html, /Medium term \(3–12 months\)/); assert.match(html, /Long term \(over 12 months\)/);
+  assert.match(html, /Evidence: /); assert.match(html, /Owner: _+/); assert.match(html, /Forecast withheld/);
+  assert.doesNotMatch(html, /undefined|NaN|\bnull\b/);
+  assert.match(html, /table\{[^}]*table-layout:fixed/); assert.match(html, /thead\{display:table-header-group\}/); assert.match(html, /@page\{size:A4/); assert.match(html, /counter\(page\)/);
+  assert.match(html, /\.card,\.chart,\.sec\{[^}]*page-break-inside:avoid/); assert.match(html, /tr\{page-break-inside:avoid/); assert.match(html, /overflow-wrap:anywhere/);
+  // every table with a header row has it inside <thead> so it repeats on each page
+  const tables = html.match(/<table>[\s\S]*?<\/table>/g) || [];
+  assert.ok(tables.length >= 3);
+  for (const t of tables) if (/<th/.test(t)) assert.match(t, /^<table>(<colgroup>[\s\S]*?<\/colgroup>)?<thead>/, 'header row must be in thead');
+  assert.doesNotMatch(html, /<script/i);
+});
+
+test('management PDF: escapes advisor text and states the real data case without a DEMO label', () => {
+  const evil = { ...FJ, findings: [{ ...FJ.findings[0], title: '<img src=x onerror=alert(1)>' }], recommendations: [], riskAlerts: { financial: [], operational: [], cannotAssess: [] }, planShortTerm: [], planMedium: [], planLong: [], conflicts: [] };
+  const html = fullHtml(evil, false);
+  assert.doesNotMatch(html, /<img src=x/); assert.match(html, /&lt;img src=x/); assert.doesNotMatch(html, /DEMO \/ SAMPLE DATA/);
+  assert.match(html, /Nothing flagged for this horizon/);
+});
+
+test('advisor screen shows medium plan, scenarios, evidence, reliability and basis badges, and avoids horizontal overflow patterns', () => {
+  const src = readFileSync('src/app/smb-advisor.tsx', 'utf8');
+  for (const needle of ['Scenarios (simulation)', 'vm.plans', 'Evidence', 'Reliability', 'BASIS_COLOR', 'Relationships between areas', 'Cannot assess', 'Risk alerts']) assert.ok(src.includes(needle), needle);
+  assert.doesNotMatch(src, /width:\s*\d{3,}|horizontal/);                            // no fixed wide widths and no sideways scroll; cards go through SmbGrid (1 column on phones, 2 when unfolded)
+  const ui = readFileSync('src/components/smb-ui.tsx', 'utf8');
+  assert.match(ui, /smbColumns/); assert.match(ui, /minWidth: 0/);
+});

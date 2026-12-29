@@ -36,8 +36,10 @@ test('stored research falls back to markets when not allowed', () => {
   assert.equal(resolveWorkspace(null, ['markets', 'smb']), 'markets');
 });
 test('tabs per workspace', () => {
-  assert.deepEqual(tabsFor('smb').map((t) => t.title), ['Dashboard', 'Data', 'Results', 'Advisor', 'More']);
+  assert.deepEqual(tabsFor('smb').map((t) => t.title), ['Home', 'Modules', 'Import Data', 'Business Advisor', 'More']);
   assert.deepEqual(tabsFor('markets').map((t) => t.route), ['index', 'market', 'portfolio', 'kiasha', 'more']);
+  assert.deepEqual(tabsFor('smb').map((t) => t.route), ['smb-home', 'smb-modules', 'smb-import', 'smb-advisor', 'more']);
+  for (const hidden of ['smb-data', 'smb-results', 'smb-module', 'smb-scenario', 'smb-accounting', 'smb-companies']) assert.equal(isTabVisible('smb', hidden), false, hidden);
   assert.equal(isTabVisible('markets', 'smb-home'), false);
   assert.equal(isTabVisible('smb', 'market'), false);
   assert.equal(isTabVisible('research', 'research'), true);

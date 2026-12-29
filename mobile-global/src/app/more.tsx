@@ -53,6 +53,9 @@ export default function MoreScreen(){
     ...(SMB_TEST_BUILD?[{icon:'🧪',title:'My Company: test server',sub:'Test build only. Address and test token of the test backend.',onPress:()=>router.push('/smb-test-server' as never),accent:Brand.warning} as Item]:[]),
     ...(smbOn?[
       {icon:'🏠',title:'My Company dashboard',sub:'Management dashboard with the nine analysis modules.',onPress:()=>router.push('/smb-home' as never),accent:Brand.primary} as Item,
+      {icon:'📥',title:'My Company: Import Data',sub:'Excel workbook with all nine modules, CSV, PDF statement or accounting. Preview before saving.',onPress:()=>router.push('/smb-import' as never),accent:Brand.positive} as Item,
+      {icon:'🧩',title:'My Company: Modules',sub:'The nine analysis modules and their status.',onPress:()=>router.push('/smb-modules' as never),accent:Brand.primary} as Item,
+      {icon:'🏢',title:'My Company: Companies',sub:'Create, select and manage company profiles and the demo company.',onPress:()=>router.push('/smb-companies' as never),accent:Brand.dataViolet} as Item,
       {icon:'🏪',title:smbText('en','moreDataTitle'),sub:smbText('en','moreDataSub'),onPress:()=>router.push('/smb-data' as never),accent:Brand.positive} as Item,
       {icon:'📊',title:smbText('en','moreResultsTitle'),sub:smbText('en','moreResultsSub'),onPress:()=>router.push('/smb-results' as never),accent:Brand.primary} as Item,
       {icon:'🧭',title:smbText('en','moreAdvisorTitle'),sub:smbText('en','moreAdvisorSub'),onPress:()=>router.push('/smb-advisor' as never),accent:Brand.warning} as Item,

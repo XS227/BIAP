@@ -137,3 +137,26 @@ def delete_company(store: CustomerStore, user_id: str, company_id: str) -> bool:
     _save_index(store, user_id, lambda d: (d.__setitem__("companies", [c for c in d.get("companies", []) if c.get("id") != company_id]),
                                            d.__setitem__("activeCompany", MAIN) if d.get("activeCompany") == company_id else None))
     return True
+
+
+def split_scope(scope: str) -> tuple:
+    """Inverse of scope_key: ``(user_id, company_id)``. A bare id is the main company."""
+    head, sep, tail = scope.rpartition(":c:")
+    if sep and head and valid_id(tail) and tail not in (MAIN,):
+        return head, tail
+    return scope, MAIN
+
+
+def is_demo_scope(scope: str) -> bool:
+    """True when ``scope`` addresses the demo company's data."""
+    return split_scope(scope)[1] == DEMO
+
+
+def sync_from_profile(store: CustomerStore, scope: str, profile: dict) -> None:
+    """Keeps the company index entry (name, industry, country, currency) in step with the saved profile. Best effort."""
+    user, cid = split_scope(scope)
+    fields = {"name": profile.get("companyName"), "industry": profile.get("industry"), "country": profile.get("country"), "currency": profile.get("currency")}
+    try:
+        update_company(store, user, cid, **{k: v for k, v in fields.items() if v})
+    except CompanyError:
+        pass

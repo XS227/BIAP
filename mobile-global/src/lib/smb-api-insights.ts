@@ -5,6 +5,7 @@ import { smbCompute, smbGetDataset, smbGetProfile, smbSpec } from '@/lib/smb-api
 import { chartsFor, type ChartSpec } from '@/lib/smb-charts-data';
 import type { FullReportModule } from '@/lib/smb-export';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
+import { activeCompanyHeaders } from '@/lib/smb-company-active';
 import { getSmbTestServer } from '@/lib/smb-test-server';
 import type { Insight, ScenarioChanges, ScenarioResult } from '@/lib/smb-charts-data';
 
@@ -13,8 +14,9 @@ const BASE = `${GLOBAL_API_BASE}/global/smb`;
 
 async function send(path: string, init: RequestInit): Promise<Response> {
   const t = await getSmbTestServer();
-  if (!t) return authFetch(`${BASE}${path}`, init);
-  return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${t.token}` } });
+  const headers = { ...(await activeCompanyHeaders(path)), ...(init.headers as Record<string, string> | undefined) };   // X-BIAP-Company: the active company's own data only
+  if (!t) return authFetch(`${BASE}${path}`, { ...init, headers });
+  return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${t.token}` } });
 }
 
 export class SmbInsightError extends Error { constructor(message: string, public status: number) { super(message); } }

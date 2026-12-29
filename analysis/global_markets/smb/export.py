@@ -6,6 +6,7 @@ can never run as a formula in the exported file.
 from __future__ import annotations
 
 import io
+import contextvars
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -21,6 +22,15 @@ from .fields import MODULES, ORDER
 _HEAD = Font(bold=True, color="FFFFFF")
 _FILL = PatternFill("solid", fgColor="1F4E79")
 _RISKY = ("=", "+", "-", "@", "\t", "\r")
+_PCT = '0.0"%"'                                                       # values are already percentages (12.3 means 12.3%)
+_CUR: contextvars.ContextVar = contextvars.ContextVar("smb_export_currency", default=None)
+
+
+def _money(dec: int = 0) -> str:
+    """Number format with the company currency code, e.g. #,##0 "NOK"."""
+    base = "#,##0" + (("." + "0" * dec) if dec else "")
+    cur = _CUR.get()
+    return f'{base} "{cur}"' if cur else base
 
 
 def _put(ws, row: list) -> None:
@@ -86,7 +96,7 @@ def _res_kpi(ws, result: dict, rows: list) -> None:
     by = {r["period"]: r for r in rows}
     data = [[p["period"], p["revenue"], (by.get(p["period"]) or {}).get("costs"), p["growthPct"], p["marginPct"], p["revenuePerCustomer"], p["targetAttainmentPct"]] for p in result["periods"]]
     top = _table(ws, ["Period", "Revenue", "Costs", "Revenue growth (%)", "Profit margin (%)", "Revenue per customer", "Target attainment (%)"], data,
-                 {2: "#,##0", 3: "#,##0", 4: "0.0", 5: "0.0", 6: "#,##0", 7: "0.0"})
+                 {2: _money(), 3: _money(), 4: _PCT, 5: _PCT, 6: _money(), 7: _PCT})
     n = len(data)
     ws.conditional_formatting.add(f"D{top + 1}:E{top + n}", CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))      # negative growth or margin
     ws.conditional_formatting.add(f"D{top + 1}:D{top + n}", CellIsRule(operator="greaterThan", formula=["0"], font=Font(color="2E7D32")))              # revenue growth up is better
@@ -99,7 +109,7 @@ def _res_risk(ws, result: dict, rows: list) -> None:
     by = {str(r["period"]): r for r in rows}
     years = sorted(result["years"], key=lambda y: str(y["period"]))
     data = [[y["period"], y["altman"]["value"], y["altman"].get("zone") or "n/a", (by.get(str(y["period"])) or {}).get("revenue"), (by.get(str(y["period"])) or {}).get("net_income")] for y in years]
-    top = _table(ws, ["Year", "Altman Z'' score", "Zone (screening signal; safe above 2.6, distress below 1.1)", "Revenue", "Net income"], data, {2: "0.00", 4: "#,##0", 5: "#,##0"})
+    top = _table(ws, ["Year", "Altman Z'' score", "Zone (screening signal; safe above 2.6, distress below 1.1)", "Revenue", "Net income"], data, {2: "0.00", 4: _money(), 5: _money()})
     n = len(data)
     _zone_colours(ws, f"C{top + 1}:C{top + n}")
     _chart("bar", "Altman Z'' by year", ws, top, n, [2], _below(ws), y_title="Z''")
@@ -129,13 +139,13 @@ def _res_campaign(ws, result: dict, rows: list) -> None:
             rev[r["channel"]] = rev.get(r["channel"], 0) + r["revenue"]
     data = [[c["channel"], c["spend"], rev.get(c["channel"]), c["ctrPct"], c["cpc"], c["cpa"], c["roas"]] for c in result["channels"]]
     top = _table(ws, ["Channel", "Spend", "Revenue", "Click-through rate (%)", "Cost per click", "Cost per acquisition", "Return on ad spend (x)"], data,
-                 {2: "#,##0", 3: "#,##0", 4: "0.00", 5: "0.00", 6: "0.00", 7: "0.00"})
+                 {2: _money(), 3: _money(), 4: _PCT, 5: _money(2), 6: _money(2), 7: '0.00"x"'})
     _chart("bar", "Spend vs revenue by channel", ws, top, len(data), [2, 3], _below(ws))
 
 
 def _res_journey(ws, result: dict, rows: list) -> None:
     data = [[s["stage"], s["users"], s["stepConversionPct"], s["dropOffPct"], s["fromFirstPct"]] for s in result["stages"]]
-    top = _table(ws, ["Stage", "People", "Step conversion (%)", "Drop-off (%)", "Share of first stage (%)"], data, {2: "#,##0", 3: "0.0", 4: "0.0", 5: "0.0"})
+    top = _table(ws, ["Stage", "People", "Step conversion (%)", "Drop-off (%)", "Share of first stage (%)"], data, {2: "#,##0", 3: _PCT, 4: _PCT, 5: _PCT})
     _chart("bar", "Customer journey funnel", ws, top, len(data), [2], _below(ws))
     if result.get("largestDropOff"):
         ws.append([])
@@ -145,7 +155,7 @@ def _res_journey(ws, result: dict, rows: list) -> None:
 def _res_behavior(ws, result: dict, rows: list) -> None:
     offsets = sorted({int(k) for c in result["cohorts"] if c["retentionPct"] for k in c["retentionPct"]})
     data = [[c["cohort"], c["size"]] + [(c["retentionPct"] or {}).get(str(o)) for o in offsets] for c in result["cohorts"]]
-    top = _table(ws, ["Cohort", "Cohort size"] + [f"Period {o} retention (%)" for o in offsets], data, {i: "0.0" for i in range(3, 3 + len(offsets))})
+    top = _table(ws, ["Cohort", "Cohort size"] + [f"Period {o} retention (%)" for o in offsets], data, {i: _PCT for i in range(3, 3 + len(offsets))})
     if offsets and data:
         ch = LineChart()
         ch.title, ch.height, ch.width = "Cohort retention (%)", 8, 16
@@ -159,7 +169,7 @@ def _res_behavior(ws, result: dict, rows: list) -> None:
 
 def _res_voc(ws, result: dict, rows: list) -> None:
     data = [[t["theme"], t["averageScore"], t["scaleMax"], t["scorePct"], t["responses"]] for t in result["themes"]]
-    top = _table(ws, ["Theme", "Average score", "Top of scale", "Score (% of scale)", "Responses"], data, {2: "0.00", 4: "0.0", 5: "#,##0"})
+    top = _table(ws, ["Theme", "Average score", "Top of scale", "Score (% of scale)", "Responses"], data, {2: "0.00", 4: _PCT, 5: "#,##0"})
     _chart("bar", "Score by theme (% of scale)", ws, top, len(data), [4], _below(ws))
 
 
@@ -167,7 +177,7 @@ def _res_pricing(ws, result: dict, rows: list) -> None:
     data = [[p["product"], p["observations"], p["unitsSold"], p["revenue"], p["averagePrice"], p["averageUnitCost"], p["unitMargin"], p["marginPct"], p["priceVsCompetitorPct"], p["elasticity"]]
             for p in result["products"]]
     top = _table(ws, ["Product", "Observations", "Units sold", "Revenue", "Average price", "Average unit cost", "Unit margin", "Margin (%)", "Price vs competitor (%)", "Price elasticity"],
-                 data, {4: "#,##0", 5: "#,##0.00", 6: "#,##0.00", 7: "#,##0.00", 8: "0.0", 9: "0.0", 10: "0.00"})
+                 data, {4: _money(), 5: _money(2), 6: _money(2), 7: _money(2), 8: _PCT, 9: _PCT, 10: "0.00"})
     if any(p["unitMargin"] is not None for p in result["products"]):
         _chart("bar", "Unit margin by product", ws, top, len(data), [7], _below(ws))
     for n in sorted({p["elasticityNote"] for p in result["products"] if p.get("elasticityNote")}):
@@ -236,7 +246,7 @@ def _advisor_sheets(wb, adv: dict, base: int = 0) -> None:
            [[i + 1, f["severity"], f["kind"], f["title"], f["detail"], f["basis"], ", ".join(f["modules"]), f.get("rule", "")] for i, f in enumerate(adv["findings"])])
     _widths(fs)
     ps = wb.create_sheet("Advisor plan", base + 2)
-    _table(ps, ["Horizon", "Priority", "Action", "Because", "Basis"], [["short term" if r["horizon"] == "short" else "long term", r["priority"], r["action"], r["because"], r["basis"]] for r in adv["recommendations"]])
+    _table(ps, ["Horizon", "Priority", "Action", "Because", "Basis"], [[{"short": "short term", "medium": "medium term", "long": "long term"}[r["horizon"]], r["priority"], r["action"], r["because"], r["basis"]] for r in adv["recommendations"]])
     _widths(ps)
     ms = wb.create_sheet("Advisor metrics", base + 3)
     _table(ms, ["Module", "Metric", "Value", "Unit", "Calculated or estimated", "Data adequacy (periods)", "Assumptions"],
@@ -266,7 +276,7 @@ def _advisor_sheets(wb, adv: dict, base: int = 0) -> None:
 _GREEN, _RED, _AMBER, _GREY = "C6EFCE", "FFC7CE", "FFEB9C", "E7E6E6"
 _SAMPLE_FILL = PatternFill("solid", fgColor="F4B183")
 _SAMPLE_TEXT = "SAMPLE DATA: fictional example figures, not this company's data."
-_UNIT_FMT = {"%": "0.0", "x": "0.00", "score": "0.00"}
+_UNIT_FMT = {"%": _PCT, "x": '0.00"x"', "score": "0.00"}
 
 
 def _fill(color: str, key: str = "bgColor") -> PatternFill:
@@ -300,7 +310,7 @@ def _sample_banner(ws) -> None:
 
 
 def _fmt_value(unit: str, cur: Optional[str]) -> str:
-    return _UNIT_FMT.get(unit, "#,##0")
+    return _UNIT_FMT.get(unit) or (_money() if unit == "currency" else "#,##0")
 
 
 def _executive_dashboard(ws, dash: dict, ins: dict, kpi_rows: list, risk_res: Optional[dict], company: Optional[str]) -> None:
@@ -346,7 +356,7 @@ def _executive_dashboard(ws, dash: dict, ins: dict, kpi_rows: list, risk_res: Op
         ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
         ordered = sorted(kpi_rows, key=lambda r: r["period"])
         data = [[r["period"], r["revenue"], r.get("costs"), None if r.get("costs") is None else r["revenue"] - r["costs"]] for r in ordered]
-        t2 = _table(ws, ["Period", "Revenue", "Costs", "Revenue minus entered costs"], data, {2: "#,##0", 3: "#,##0", 4: "#,##0"})
+        t2 = _table(ws, ["Period", "Revenue", "Costs", "Revenue minus entered costs"], data, {2: _money(), 3: _money(), 4: _money()})
         _chart("bar", "Revenue and costs by period", ws, t2, len(data), [2, 3], "H4", y_title=dash.get("currency") or "Amount", line_cols=[4])
     if risk_res:
         ys = sorted(risk_res["years"], key=lambda y: str(y["period"]))
@@ -415,13 +425,79 @@ def _management_sheets(wb, ins: dict, sample: bool) -> None:
         for r in c["rows"]:
             prow.append([MODULES[m].en, r["label"], c.get("previousLabel"), c.get("currentLabel"), r["previous"], r["current"], r["change"], r["changePct"], r["unit"], r["direction"]])
     pt = _table(pc, ["Module", "Metric", "Previous period", "Current period", "Previous value", "Current value", "Change (unit of metric)", "Change (%)", "Unit", "Direction"], prow,
-                {5: "#,##0.00", 6: "#,##0.00", 7: "#,##0.00", 8: "0.0"})
+                {5: "#,##0.00", 6: "#,##0.00", 7: "#,##0.00", 8: _PCT})
     last = pc.max_row
     _cf_text(pc, f"G{pt + 1}:H{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED})
     _cf_text(pc, f"J{pt + 1}:J{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED, "neutral": _GREY, "unknown": _GREY})
     for col, w in zip("ABCDEFGHIJ", (28, 52, 16, 16, 16, 16, 18, 12, 14, 12)):
         pc.column_dimensions[col].width = w
     pc.freeze_panes = f"A{pt + 1}"
+
+
+def _ev_text(e: dict) -> str:
+    v = e.get("value")
+    val = "n/a" if v is None else (f"{v:,.2f}".rstrip("0").rstrip(".") if isinstance(v, float) else str(v))
+    return f"{MODULES[e['module']].en if e.get('module') in MODULES else e.get('module')}: {e['metric']} = {val}{(' ' + e['unit']) if e.get('unit') and e['unit'] != 'money' else ''}" \
+           f" [{e.get('period') or 'no period'}; {e.get('basis')}; {e.get('calculation')}; {e.get('source')}]"
+
+
+def _wrap_rows(ws, first: int, cols: tuple) -> None:
+    for r in ws.iter_rows(min_row=first, max_row=ws.max_row):
+        for i in cols:
+            r[i].alignment = Alignment(wrap_text=True, vertical="top")
+
+
+def _business_advisor_sheet(wb, adv: dict, base: int, profile: Optional[dict]) -> None:
+    ws = wb.create_sheet("Business Advisor", base)
+    _title(ws, "BIAP Business Advisor", adv["notice"])
+    if adv.get("sample"):
+        _sample_banner(ws)
+    _put(ws, ["Company", (profile or {}).get("companyName") or "(not named)", "Currency", adv.get("currency") or "(not set)", "Data source", "demo (sample)" if adv.get("sample") else "saved data"])
+    es = adv["executiveSummary"]
+    ws.append([])
+    _put(ws, ["Executive summary"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    _put(ws, [es["text"]])
+    _put(ws, [es["scenarioNote"]])
+    rows: list = []
+    for f in adv["findings"]:
+        rows.append([f["severity"], "Finding" if f["kind"] != "conflict" else "Conflict between modules", f["domain"], f["title"], f["detail"], f["basis"], "\n".join(_ev_text(e) for e in f["evidence"]) or "(none)"])
+    for r in adv["relationships"]:
+        rows.append(["cannot assess" if r["status"] == "cannot_assess" else (r.get("assessment") or ""), "Relationship", "", r["title"], r["statement"], r["basis"], "\n".join(_ev_text(e) for e in r["evidence"]) or "(no data)"])
+    ws.append([])
+    top = _table(ws, ["Severity / status", "Type", "Domain", "Title", "Detail", "Basis", "Evidence [period; basis; calculation; source]"], rows)
+    _wrap_rows(ws, top + 1, (3, 4, 6))
+    _cf_text(ws, f"A{top + 1}:A{ws.max_row}", f"$A{top + 1}", {"high": _RED, "concern": _RED, "medium": _AMBER, "cannot assess": _GREY, "ok": _GREEN, "low": _GREY})
+    ws.append([])
+    _put(ws, ["Risk alerts"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    al = [["financial", a["severity"], a["title"]] for a in adv["riskAlerts"]["financial"]] + [["operational", a["severity"], a["title"]] for a in adv["riskAlerts"]["operational"]] + \
+         [["cannot assess", "", f"{a['area']}: {a['text']}"] for a in adv["riskAlerts"]["cannotAssess"]]
+    _table(ws, ["Kind", "Severity", "Alert"], al or [["none", "", "No high or medium risk flagged by the rules; not a guarantee."]])
+    ws.append([])
+    _put(ws, ["Missing information"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+    _table(ws, ["Module", "Field", "Needed for"], [[MODULES[m["module"]].en if m.get("module") else "", m.get("field") or "", m["neededFor"]] for m in adv["missingInformation"]] or [["", "", "nothing flagged"]])
+    for col, w in zip("ABCDEFG", (22, 24, 14, 46, 60, 14, 90)):
+        ws.column_dimensions[col].width = w
+
+
+def _action_plan_sheet(wb, adv: dict, base: int) -> None:
+    ws = wb.create_sheet("Action Plan", base)
+    _title(ws, "Action Plan", "Options to weigh, ordered by how strongly the rules flag them. Owner is left blank for you to fill in. Basis: calculated, estimated or assumption (simulation).")
+    if adv.get("sample"):
+        _sample_banner(ws)
+    names = {"short": "Short term (1-3 months)", "medium": "Medium term (3-12 months)", "long": "Long term (over 12 months)"}
+    rows = [[names[r["horizon"]], r["priority"], r["action"], r["because"], "\n".join(_ev_text(e) for e in r["evidence"]) or "(none)", "", r["severity"], r["basis"]]
+            for h in ("short", "medium", "long") for r in adv["recommendations"] if r["horizon"] == h]
+    top = _table(ws, ["Horizon", "Priority", "Action", "Why", "Evidence", "Owner (fill in)", "Priority level", "Basis"], rows or [["", "", "No action is suggested by the rules for these data.", "", "", "", "", ""]])
+    _wrap_rows(ws, top + 1, (2, 3, 4))
+    _cf_text(ws, f"G{top + 1}:G{ws.max_row}", f"$G{top + 1}", {"high": _RED, "medium": _AMBER, "low": _GREY})
+    ws.freeze_panes = f"A{top + 1}"
+    for col, w in zip("ABCDEFGH", (24, 9, 56, 44, 80, 20, 14, 12)):
+        ws.column_dimensions[col].width = w
+    sc = [r for r in adv.get("scenarios", [])]
+    if sc:
+        ws.append([])
+        _put(ws, ["Scenarios (Simulation: not your real data, nothing saved)"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
+        _table(ws, ["Scenario", "Result", "Direction", "Assumptions"], [[x["title"], x["headline"]["text"], x["headline"]["direction"], " ".join(x["assumptions"][:2])] for x in sc])
 
 
 def _meta_line(i: Optional[dict], d: dict) -> str:
@@ -436,6 +512,7 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
 
     Sheet order: Executive Dashboard, Management summary, Period comparison, advisor sheets (when given), Summary, then Data and Results per module.
     """
+    _CUR.set((profile or {}).get("currency"))
     used, sample = _ins.select(datasets)
     inc = [m for m in included_modules(datasets) if m in used]
     ins = {m: _ins.insight(m, used[m], profile) for m in inc}
@@ -501,6 +578,8 @@ def build_workbook(datasets: dict, advisor: Optional[dict] = None, profile: Opti
         rs.column_dimensions["A"].width = 34
     if advisor and advisor.get("available"):
         _advisor_sheets(wb, advisor, 3)
+        _business_advisor_sheet(wb, advisor, 3, profile)
+        _action_plan_sheet(wb, advisor, 4)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

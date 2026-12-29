@@ -1,0 +1,2589 @@
+{
+ "available": true,
+ "sample": false,
+ "notice": "Decision support from the figures you entered. Rule based, no AI service. Estimates are marked and rest on stated assumptions. Not investment, tax, legal or credit advice; the decision stays with you.",
+ "currency": "NOK",
+ "modulesUsed": [
+  "kpi",
+  "risk",
+  "pricing",
+  "unit_economics",
+  "campaign",
+  "governance",
+  "journey",
+  "voc",
+  "behavior"
+ ],
+ "modulesExcluded": [],
+ "modulesMissing": [],
+ "metrics": [
+  {
+   "id": "kpi_marginPct",
+   "module": "kpi",
+   "name": "Profit margin (latest period)",
+   "value": 28.75,
+   "unit": "%",
+   "basis": "calculated",
+   "period": "2026-03"
+  },
+  {
+   "id": "kpi_growthPct",
+   "module": "kpi",
+   "name": "Revenue growth (latest period)",
+   "value": 5.74,
+   "unit": "%",
+   "basis": "calculated",
+   "period": "2026-03"
+  },
+  {
+   "id": "kpi_targetAttainmentPct",
+   "module": "kpi",
+   "name": "Target attainment (latest period)",
+   "value": 109.56,
+   "unit": "%",
+   "basis": "calculated",
+   "period": "2026-03"
+  },
+  {
+   "id": "altman_z2",
+   "module": "risk",
+   "name": "Altman Z″ 2024 (screening signal)",
+   "value": 2.8519,
+   "unit": "",
+   "basis": "calculated",
+   "zone": "safe"
+  },
+  {
+   "id": "current_ratio",
+   "module": "risk",
+   "name": "Current ratio 2024",
+   "value": 1.4667,
+   "unit": "x",
+   "basis": "calculated"
+  },
+  {
+   "id": "cash_ratio",
+   "module": "risk",
+   "name": "Cash ratio 2024",
+   "value": 0.3667,
+   "unit": "x",
+   "basis": "calculated"
+  },
+  {
+   "id": "equity_ratio",
+   "module": "risk",
+   "name": "Equity ratio 2024",
+   "value": 0.3889,
+   "unit": "ratio",
+   "basis": "calculated"
+  },
+  {
+   "id": "interest_coverage",
+   "module": "risk",
+   "name": "Interest coverage 2024",
+   "value": 5.122,
+   "unit": "x",
+   "basis": "calculated"
+  },
+  {
+   "id": "cac",
+   "module": "unit_economics",
+   "name": "Customer acquisition cost (CAC)",
+   "value": 423.7288,
+   "unit": "money",
+   "basis": "calculated"
+  },
+  {
+   "id": "arpu",
+   "module": "unit_economics",
+   "name": "Revenue per active customer per period (ARPU)",
+   "value": 415.5329,
+   "unit": "money",
+   "basis": "calculated"
+  },
+  {
+   "id": "churn_rate",
+   "module": "unit_economics",
+   "name": "Churn rate per period",
+   "value": 0.0431,
+   "unit": "ratio",
+   "basis": "calculated"
+  },
+  {
+   "id": "contribution_margin",
+   "module": "unit_economics",
+   "name": "Contribution margin",
+   "value": 0.6016,
+   "unit": "ratio",
+   "basis": "calculated"
+  },
+  {
+   "id": "ltv",
+   "module": "unit_economics",
+   "name": "Lifetime value (LTV)",
+   "value": 5802.6316,
+   "unit": "money",
+   "basis": "estimated",
+   "adequacy": {
+    "level": "very limited",
+    "periods": 2,
+    "basis": "number of periods in your data (not a statistical confidence)"
+   },
+   "assumptions": [
+    "Churn and margin stay at the average of your periods.",
+    "Revenue per customer stays constant."
+   ]
+  },
+  {
+   "id": "ltv_to_cac",
+   "module": "unit_economics",
+   "name": "LTV : CAC",
+   "value": 13.6942,
+   "unit": "x",
+   "basis": "estimated",
+   "adequacy": {
+    "level": "very limited",
+    "periods": 2,
+    "basis": "number of periods in your data (not a statistical confidence)"
+   },
+   "assumptions": [
+    "Churn and margin stay at the average of your periods.",
+    "Revenue per customer stays constant."
+   ]
+  },
+  {
+   "id": "payback_periods",
+   "module": "unit_economics",
+   "name": "CAC payback (periods)",
+   "value": 1.6949,
+   "unit": "periods",
+   "basis": "estimated",
+   "adequacy": {
+    "level": "very limited",
+    "periods": 2,
+    "basis": "number of periods in your data (not a statistical confidence)"
+   },
+   "assumptions": [
+    "Churn and margin stay at the average of your periods.",
+    "Revenue per customer stays constant."
+   ]
+  },
+  {
+   "id": "breakeven_roas",
+   "module": "campaign",
+   "name": "Break-even ROAS (1 / contribution margin)",
+   "value": 1.6622,
+   "unit": "x",
+   "basis": "calculated",
+   "source": "Unit economics"
+  },
+  {
+   "id": "roas_Google Ads",
+   "module": "campaign",
+   "name": "ROAS Google Ads (attributed revenue / spend)",
+   "value": 4.5,
+   "unit": "x",
+   "basis": "calculated"
+  },
+  {
+   "id": "roas_Instagram",
+   "module": "campaign",
+   "name": "ROAS Instagram (attributed revenue / spend)",
+   "value": 3.85,
+   "unit": "x",
+   "basis": "calculated"
+  },
+  {
+   "id": "implied_month1_churn",
+   "module": "behavior",
+   "name": "Churn implied by cohorts after one period",
+   "value": 0.3678,
+   "unit": "ratio",
+   "basis": "estimated",
+   "adequacy": {
+    "level": "very limited",
+    "periods": 2,
+    "basis": "number of periods in your data (not a statistical confidence)"
+   },
+   "assumptions": [
+    "Cohort offsets and unit-economics periods are both months."
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "governance_off",
+   "severity": "high",
+   "kind": "risk",
+   "title": "1 of 2 tracked KPIs are off track",
+   "detail": "No-show rate.",
+   "evidence": [
+    {
+     "module": "governance",
+     "metric": "No-show rate",
+     "value": 7.5,
+     "unit": "",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "Status comes from the module (target vs current value).",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "governance"
+   ],
+   "action": "Agree owners and a recovery step for each off-track KPI.",
+   "horizon": "short",
+   "basis": "calculated",
+   "rule": "Status comes from the module (target vs current value).",
+   "domain": "operational"
+  },
+  {
+   "id": "journey_dropoff",
+   "severity": "medium",
+   "kind": "risk",
+   "title": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+   "detail": "Money spent bringing people in is partly lost at this step.",
+   "evidence": [
+    {
+     "module": "journey",
+     "metric": "drop-off at Booking started %",
+     "value": 68.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "1 - users at stage / users at previous stage",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "spend",
+     "value": 12000.0,
+     "unit": "money",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "sum of saved ad spend",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "journey",
+    "campaign"
+   ],
+   "action": "Look at why people leave at \"Booking started\" before raising ad spend.",
+   "horizon": "medium",
+   "basis": "calculated",
+   "rule": "Largest step drop-off above 50% and ad spend present.",
+   "domain": "operational"
+  },
+  {
+   "id": "retention_vs_churn",
+   "severity": "medium",
+   "kind": "conflict",
+   "title": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+   "detail": "The two measures disagree. They may measure different things (new customers vs all active customers) or one dataset may be incomplete. LTV depends on the churn figure.",
+   "evidence": [
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average share still active after one period (cohorts)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": "2026-02",
+     "basis": "estimated",
+     "calculation": "customers lost / customers at start, averaged over periods",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "behavior",
+    "unit_economics"
+   ],
+   "action": "Align the definitions and check both datasets; treat LTV as unreliable until they agree.",
+   "horizon": "short",
+   "basis": "estimated",
+   "rule": "Difference above 10 percentage points.",
+   "domain": "operational"
+  },
+  {
+   "id": "customers_mismatch_2026-02",
+   "severity": "low",
+   "kind": "data",
+   "title": "Customers for 2026-02: KPI 431 vs unit economics 462",
+   "detail": "Different definitions of a customer may explain this.",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "customers",
+     "value": 431.0,
+     "unit": "count",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "active customers",
+     "value": 462.0,
+     "unit": "count",
+     "period": "2026-02",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "kpi",
+    "unit_economics"
+   ],
+   "action": "Use one definition of an active customer.",
+   "horizon": "short",
+   "basis": "calculated",
+   "rule": "Difference above 5%.",
+   "domain": "financial"
+  },
+  {
+   "id": "price_room_Haircut",
+   "severity": "low",
+   "kind": "opportunity",
+   "title": "Haircut is priced 9.7% below competitors",
+   "detail": "There may be room to test a small price rise; customers rate price 78.0%. Elasticity is not known from this data.",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "price vs competitor %",
+     "value": -9.7,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "(own average price - competitor price) / competitor price",
+     "source": "saved data"
+    },
+    {
+     "module": "voc",
+     "metric": "price score %",
+     "value": 78.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "pricing",
+    "voc"
+   ],
+   "action": "Test a small price rise on part of your sales and watch volume.",
+   "horizon": "medium",
+   "basis": "calculated",
+   "rule": "More than 5% below competitors with a margin of at least 20%.",
+   "domain": "financial"
+  }
+ ],
+ "recommendations": [
+  {
+   "priority": 1,
+   "horizon": "short",
+   "action": "Agree owners and a recovery step for each off-track KPI.",
+   "because": "1 of 2 tracked KPIs are off track",
+   "severity": "high",
+   "basedOn": "governance_off",
+   "modules": [
+    "governance"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "governance",
+     "metric": "No-show rate",
+     "value": 7.5,
+     "unit": "",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "Status comes from the module (target vs current value).",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 2,
+   "horizon": "medium",
+   "action": "Look at why people leave at \"Booking started\" before raising ad spend.",
+   "because": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+   "severity": "medium",
+   "basedOn": "journey_dropoff",
+   "modules": [
+    "journey",
+    "campaign"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "journey",
+     "metric": "drop-off at Booking started %",
+     "value": 68.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "1 - users at stage / users at previous stage",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "spend",
+     "value": 12000.0,
+     "unit": "money",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "sum of saved ad spend",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 3,
+   "horizon": "short",
+   "action": "Align the definitions and check both datasets; treat LTV as unreliable until they agree.",
+   "because": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+   "severity": "medium",
+   "basedOn": "retention_vs_churn",
+   "modules": [
+    "behavior",
+    "unit_economics"
+   ],
+   "basis": "estimated",
+   "evidence": [
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average share still active after one period (cohorts)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": "2026-02",
+     "basis": "estimated",
+     "calculation": "customers lost / customers at start, averaged over periods",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 4,
+   "horizon": "short",
+   "action": "Use one definition of an active customer.",
+   "because": "Customers for 2026-02: KPI 431 vs unit economics 462",
+   "severity": "low",
+   "basedOn": "customers_mismatch_2026-02",
+   "modules": [
+    "kpi",
+    "unit_economics"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "customers",
+     "value": 431.0,
+     "unit": "count",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "active customers",
+     "value": 462.0,
+     "unit": "count",
+     "period": "2026-02",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 5,
+   "horizon": "medium",
+   "action": "Test a small price rise on part of your sales and watch volume.",
+   "because": "Haircut is priced 9.7% below competitors",
+   "severity": "low",
+   "basedOn": "price_room_Haircut",
+   "modules": [
+    "pricing",
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "price vs competitor %",
+     "value": -9.7,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "(own average price - competitor price) / competitor price",
+     "source": "saved data"
+    },
+    {
+     "module": "voc",
+     "metric": "price score %",
+     "value": 78.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 6,
+   "horizon": "medium",
+   "action": "Consider testing: price +5%. Simulation only; confirm with a small real test first.",
+   "because": "Revenue minus entered costs: 56 700 -> 66 560 NOK",
+   "severity": "info",
+   "basedOn": "scenario_price_up_5",
+   "modules": [
+    "kpi",
+    "pricing"
+   ],
+   "basis": "assumption",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "Revenue",
+     "value": 207060.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 197200.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Costs",
+     "value": 140500.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 140500.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Revenue minus entered costs",
+     "value": 66560.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 56700.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Margin",
+     "value": 32.15,
+     "unit": "%",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 28.75 with the stated change applied",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "plan": {
+  "shortTerm": [
+   {
+    "priority": 1,
+    "horizon": "short",
+    "action": "Agree owners and a recovery step for each off-track KPI.",
+    "because": "1 of 2 tracked KPIs are off track",
+    "severity": "high",
+    "basedOn": "governance_off",
+    "modules": [
+     "governance"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "governance",
+      "metric": "No-show rate",
+      "value": 7.5,
+      "unit": "",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "Status comes from the module (target vs current value).",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 3,
+    "horizon": "short",
+    "action": "Align the definitions and check both datasets; treat LTV as unreliable until they agree.",
+    "because": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+    "severity": "medium",
+    "basedOn": "retention_vs_churn",
+    "modules": [
+     "behavior",
+     "unit_economics"
+    ],
+    "basis": "estimated",
+    "evidence": [
+     {
+      "module": "behavior",
+      "metric": "implied churn after 1 period",
+      "value": 0.3678,
+      "unit": "ratio",
+      "period": null,
+      "basis": "estimated",
+      "calculation": "1 - average share still active after one period (cohorts)",
+      "source": "saved data"
+     },
+     {
+      "module": "unit_economics",
+      "metric": "churn rate",
+      "value": 0.0431,
+      "unit": "ratio",
+      "period": "2026-02",
+      "basis": "estimated",
+      "calculation": "customers lost / customers at start, averaged over periods",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 4,
+    "horizon": "short",
+    "action": "Use one definition of an active customer.",
+    "because": "Customers for 2026-02: KPI 431 vs unit economics 462",
+    "severity": "low",
+    "basedOn": "customers_mismatch_2026-02",
+    "modules": [
+     "kpi",
+     "unit_economics"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "kpi",
+      "metric": "customers",
+      "value": 431.0,
+      "unit": "count",
+      "period": "2026-03",
+      "basis": "calculated",
+      "calculation": "as entered",
+      "source": "saved data"
+     },
+     {
+      "module": "unit_economics",
+      "metric": "active customers",
+      "value": 462.0,
+      "unit": "count",
+      "period": "2026-02",
+      "basis": "calculated",
+      "calculation": "as entered",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "mediumTerm": [
+   {
+    "priority": 2,
+    "horizon": "medium",
+    "action": "Look at why people leave at \"Booking started\" before raising ad spend.",
+    "because": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+    "severity": "medium",
+    "basedOn": "journey_dropoff",
+    "modules": [
+     "journey",
+     "campaign"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "journey",
+      "metric": "drop-off at Booking started %",
+      "value": 68.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "1 - users at stage / users at previous stage",
+      "source": "saved data"
+     },
+     {
+      "module": "campaign",
+      "metric": "spend",
+      "value": 12000.0,
+      "unit": "money",
+      "period": "2026-01",
+      "basis": "calculated",
+      "calculation": "sum of saved ad spend",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 5,
+    "horizon": "medium",
+    "action": "Test a small price rise on part of your sales and watch volume.",
+    "because": "Haircut is priced 9.7% below competitors",
+    "severity": "low",
+    "basedOn": "price_room_Haircut",
+    "modules": [
+     "pricing",
+     "voc"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "pricing",
+      "metric": "price vs competitor %",
+      "value": -9.7,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "(own average price - competitor price) / competitor price",
+      "source": "saved data"
+     },
+     {
+      "module": "voc",
+      "metric": "price score %",
+      "value": 78.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "average rating / top of scale",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 6,
+    "horizon": "medium",
+    "action": "Consider testing: price +5%. Simulation only; confirm with a small real test first.",
+    "because": "Revenue minus entered costs: 56 700 -> 66 560 NOK",
+    "severity": "info",
+    "basedOn": "scenario_price_up_5",
+    "modules": [
+     "kpi",
+     "pricing"
+    ],
+    "basis": "assumption",
+    "evidence": [
+     {
+      "module": "kpi",
+      "metric": "Revenue",
+      "value": 207060.0,
+      "unit": "money",
+      "period": null,
+      "basis": "assumption",
+      "calculation": "saved value 197200.0 with the stated change applied",
+      "source": "saved data"
+     },
+     {
+      "module": "kpi",
+      "metric": "Costs",
+      "value": 140500.0,
+      "unit": "money",
+      "period": null,
+      "basis": "assumption",
+      "calculation": "saved value 140500.0 with the stated change applied",
+      "source": "saved data"
+     },
+     {
+      "module": "kpi",
+      "metric": "Revenue minus entered costs",
+      "value": 66560.0,
+      "unit": "money",
+      "period": null,
+      "basis": "assumption",
+      "calculation": "saved value 56700.0 with the stated change applied",
+      "source": "saved data"
+     },
+     {
+      "module": "kpi",
+      "metric": "Margin",
+      "value": 32.15,
+      "unit": "%",
+      "period": null,
+      "basis": "assumption",
+      "calculation": "saved value 28.75 with the stated change applied",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "longTerm": []
+ },
+ "planShortTerm": [
+  {
+   "priority": 1,
+   "horizon": "short",
+   "action": "Agree owners and a recovery step for each off-track KPI.",
+   "because": "1 of 2 tracked KPIs are off track",
+   "severity": "high",
+   "basedOn": "governance_off",
+   "modules": [
+    "governance"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "governance",
+     "metric": "No-show rate",
+     "value": 7.5,
+     "unit": "",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "Status comes from the module (target vs current value).",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 3,
+   "horizon": "short",
+   "action": "Align the definitions and check both datasets; treat LTV as unreliable until they agree.",
+   "because": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+   "severity": "medium",
+   "basedOn": "retention_vs_churn",
+   "modules": [
+    "behavior",
+    "unit_economics"
+   ],
+   "basis": "estimated",
+   "evidence": [
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average share still active after one period (cohorts)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": "2026-02",
+     "basis": "estimated",
+     "calculation": "customers lost / customers at start, averaged over periods",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 4,
+   "horizon": "short",
+   "action": "Use one definition of an active customer.",
+   "because": "Customers for 2026-02: KPI 431 vs unit economics 462",
+   "severity": "low",
+   "basedOn": "customers_mismatch_2026-02",
+   "modules": [
+    "kpi",
+    "unit_economics"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "customers",
+     "value": 431.0,
+     "unit": "count",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "active customers",
+     "value": 462.0,
+     "unit": "count",
+     "period": "2026-02",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "planMedium": [
+  {
+   "priority": 2,
+   "horizon": "medium",
+   "action": "Look at why people leave at \"Booking started\" before raising ad spend.",
+   "because": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+   "severity": "medium",
+   "basedOn": "journey_dropoff",
+   "modules": [
+    "journey",
+    "campaign"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "journey",
+     "metric": "drop-off at Booking started %",
+     "value": 68.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "1 - users at stage / users at previous stage",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "spend",
+     "value": 12000.0,
+     "unit": "money",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "sum of saved ad spend",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 5,
+   "horizon": "medium",
+   "action": "Test a small price rise on part of your sales and watch volume.",
+   "because": "Haircut is priced 9.7% below competitors",
+   "severity": "low",
+   "basedOn": "price_room_Haircut",
+   "modules": [
+    "pricing",
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "price vs competitor %",
+     "value": -9.7,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "(own average price - competitor price) / competitor price",
+     "source": "saved data"
+    },
+    {
+     "module": "voc",
+     "metric": "price score %",
+     "value": 78.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 6,
+   "horizon": "medium",
+   "action": "Consider testing: price +5%. Simulation only; confirm with a small real test first.",
+   "because": "Revenue minus entered costs: 56 700 -> 66 560 NOK",
+   "severity": "info",
+   "basedOn": "scenario_price_up_5",
+   "modules": [
+    "kpi",
+    "pricing"
+   ],
+   "basis": "assumption",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "Revenue",
+     "value": 207060.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 197200.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Costs",
+     "value": 140500.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 140500.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Revenue minus entered costs",
+     "value": 66560.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 56700.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Margin",
+     "value": 32.15,
+     "unit": "%",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 28.75 with the stated change applied",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "planLong": [],
+ "forecast": {
+  "available": false,
+  "reason": "A forecast needs at least 6 consecutive months of KPI data; you have 3.",
+  "assumptions": [],
+  "limitations": [
+   "A forecast needs at least 6 consecutive months of KPI data; you have 3."
+  ]
+ },
+ "cashFlow": {
+  "available": false,
+  "reason": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+ },
+ "dataQuality": [
+  {
+   "module": "kpi",
+   "rows": 3,
+   "periods": [
+    "2026-01",
+    "2026-02",
+    "2026-03"
+   ],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "good",
+    "periods": 3,
+    "completenessPct": 100.0,
+    "statements": 4,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "risk",
+   "rows": 2,
+   "periods": [
+    "2024",
+    "2025"
+   ],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [
+    "only 2 period(s): trends are weak"
+   ],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "low",
+    "periods": 2,
+    "completenessPct": 100.0,
+    "statements": 5,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "pricing",
+   "rows": 3,
+   "periods": [],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "good",
+    "periods": 0,
+    "completenessPct": 100.0,
+    "statements": 1,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "unit_economics",
+   "rows": 2,
+   "periods": [
+    "2026-01",
+    "2026-02"
+   ],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [
+    "only 2 period(s): trends are weak"
+   ],
+   "shares": {
+    "calculated": 55.6,
+    "estimated": 44.4,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "low",
+    "periods": 2,
+    "completenessPct": 100.0,
+    "statements": 9,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "campaign",
+   "rows": 2,
+   "periods": [
+    "2026-01"
+   ],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "low",
+    "periods": 1,
+    "completenessPct": 100.0,
+    "statements": 4,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "governance",
+   "rows": 2,
+   "periods": [],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "low",
+    "periods": 0,
+    "completenessPct": 100.0,
+    "statements": 1,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "journey",
+   "rows": 4,
+   "periods": [],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "good",
+    "periods": 0,
+    "completenessPct": 100.0,
+    "statements": 1,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "voc",
+   "rows": 3,
+   "periods": [],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "good",
+    "periods": 0,
+    "completenessPct": 100.0,
+    "statements": 1,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  },
+  {
+   "module": "behavior",
+   "rows": 5,
+   "periods": [],
+   "completenessPct": 100.0,
+   "source": "csv",
+   "savedAt": "2026-12-29T16:23:18+00:00",
+   "limitations": [],
+   "shares": {
+    "calculated": 0.0,
+    "estimated": 100.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "good",
+    "periods": 0,
+    "completenessPct": 100.0,
+    "statements": 2,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  }
+ ],
+ "visuals": [
+  {
+   "module": "kpi",
+   "chartId": "kpi-rcp",
+   "why": "Revenue, costs and profit are compared side by side in each period: grouped bars."
+  },
+  {
+   "module": "risk",
+   "chartId": "risk-zyear",
+   "why": "One score per year against fixed zone thresholds: bars with the zone."
+  },
+  {
+   "module": "pricing",
+   "chartId": "price-margin",
+   "why": "One percentage compared across products: horizontal bars."
+  },
+  {
+   "module": "unit_economics",
+   "chartId": "ue-rev",
+   "why": "Revenue against marketing spend per period: grouped bars."
+  },
+  {
+   "module": "campaign",
+   "chartId": "camp-roas",
+   "why": "One ratio compared across channels: horizontal bars."
+  },
+  {
+   "module": "governance",
+   "chartId": "gov-att",
+   "why": "Progress to target per KPI: horizontal bars."
+  },
+  {
+   "module": "journey",
+   "chartId": "journey-funnel",
+   "why": "Sequential steps where each is part of the one before: funnel."
+  },
+  {
+   "module": "voc",
+   "chartId": "voc-score",
+   "why": "Scores compared across themes: horizontal bars."
+  },
+  {
+   "module": "behavior",
+   "chartId": "beh-heat",
+   "why": "Cohort by period matrix of percentages: heat map."
+  },
+  {
+   "module": "kpi",
+   "chartId": "kpi-growth",
+   "why": "Change over time between periods: line chart."
+  }
+ ],
+ "counts": {
+  "high": 1,
+  "medium": 2,
+  "low": 2,
+  "info": 0
+ },
+ "relationships": [
+  {
+   "id": "revenue_profitability",
+   "title": "Revenue and profitability",
+   "status": "assessed",
+   "assessment": "ok",
+   "statement": "Revenue changed 5.74% in 2026-03 and the profit margin is 28.75% (1.7 points vs the previous period).",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "revenue growth %",
+     "value": 5.74,
+     "unit": "%",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "(revenue - previous revenue) / previous revenue",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "profit margin %",
+     "value": 28.75,
+     "unit": "%",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "(revenue - costs) / revenue",
+     "source": "saved data"
+    }
+   ],
+   "basis": "calculated",
+   "missing": []
+  },
+  {
+   "id": "pricing_margins",
+   "title": "Pricing and margins",
+   "status": "assessed",
+   "assessment": "ok",
+   "statement": "Lowest unit margin: Colour at 64.14%; company profit margin 28.75%.",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "margin % (Colour)",
+     "value": 64.14,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "(price - unit cost) / price",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "profit margin %",
+     "value": 28.75,
+     "unit": "%",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "(revenue - costs) / revenue",
+     "source": "saved data"
+    }
+   ],
+   "basis": "calculated",
+   "missing": []
+  },
+  {
+   "id": "advertising_cac",
+   "title": "Advertising performance and customer acquisition cost",
+   "status": "assessed",
+   "assessment": "ok",
+   "statement": "All 2 channels with revenue are above break-even ROAS 1.66x. Customer acquisition cost is 423.73.",
+   "evidence": [
+    {
+     "module": "campaign",
+     "metric": "ROAS Google Ads",
+     "value": 4.5,
+     "unit": "x",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "attributed revenue / ad spend",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "ROAS Instagram",
+     "value": 3.85,
+     "unit": "x",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "attributed revenue / ad spend",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "break-even ROAS",
+     "value": 1.6622,
+     "unit": "x",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "1 / contribution margin (Unit economics)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "CAC",
+     "value": 423.7288,
+     "unit": "money",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "marketing spend / new customers",
+     "source": "saved data"
+    }
+   ],
+   "basis": "calculated",
+   "missing": []
+  },
+  {
+   "id": "retention_ltv",
+   "title": "Customer retention and lifetime value",
+   "status": "assessed",
+   "assessment": "ok",
+   "statement": "Churn is 4.3% per period; LTV : CAC is 13.69 (estimate).",
+   "evidence": [
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "customers lost / customers at start",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "LTV",
+     "value": 5802.6316,
+     "unit": "money",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "ARPU x contribution margin / churn",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "LTV : CAC",
+     "value": 13.6942,
+     "unit": "x",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "LTV / CAC",
+     "source": "saved data"
+    },
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average cohort retention after one period",
+     "source": "saved data"
+    }
+   ],
+   "basis": "estimated",
+   "missing": []
+  },
+  {
+   "id": "liquidity_risk",
+   "title": "Liquidity and financial risk",
+   "status": "assessed",
+   "assessment": "ok",
+   "statement": "Current ratio 1.47, cash ratio 0.37; Altman Z″ zone safe (screening signal).",
+   "evidence": [
+    {
+     "module": "risk",
+     "metric": "current_ratio",
+     "value": 1.4667,
+     "unit": "x",
+     "period": "2024",
+     "basis": "calculated",
+     "calculation": "current assets / current liabilities",
+     "source": "saved data"
+    },
+    {
+     "module": "risk",
+     "metric": "cash_ratio",
+     "value": 0.3667,
+     "unit": "x",
+     "period": "2024",
+     "basis": "calculated",
+     "calculation": "cash / current liabilities",
+     "source": "saved data"
+    },
+    {
+     "module": "risk",
+     "metric": "Altman Z″ zone: safe",
+     "value": 2.8519,
+     "unit": "score",
+     "period": "2024",
+     "basis": "calculated",
+     "calculation": "Altman Z″ (screening signal)",
+     "source": "saved data"
+    }
+   ],
+   "basis": "calculated",
+   "missing": []
+  },
+  {
+   "id": "objectives_actual",
+   "title": "Management objectives and actual performance",
+   "status": "assessed",
+   "assessment": "concern",
+   "statement": "1 of 2 governance KPIs are off track. Revenue is 109.56% of target in 2026-03.",
+   "evidence": [
+    {
+     "module": "governance",
+     "metric": "Customer satisfaction (at risk)",
+     "value": 4.3,
+     "unit": "score",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "current value vs target",
+     "source": "saved data"
+    },
+    {
+     "module": "governance",
+     "metric": "No-show rate (off track)",
+     "value": 7.5,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "current value vs target",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "target attainment %",
+     "value": 109.56,
+     "unit": "%",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "revenue / revenue target",
+     "source": "saved data"
+    }
+   ],
+   "basis": "calculated",
+   "missing": []
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "price_up_5",
+   "title": "Price +5%",
+   "label": "Simulation: not your real data",
+   "simulation": true,
+   "saved": false,
+   "basis": "assumption",
+   "changes": {
+    "priceChangePct": 5.0
+   },
+   "modules": [
+    "kpi",
+    "pricing"
+   ],
+   "headline": {
+    "text": "Revenue minus entered costs: 56 700 -> 66 560 NOK",
+    "metric": "Revenue minus entered costs",
+    "direction": "better",
+    "change": 9860.0
+   },
+   "delta": [
+    {
+     "metric": "Revenue",
+     "baseline": 197200.0,
+     "scenario": 207060.0,
+     "change": 9860.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Costs",
+     "baseline": 140500.0,
+     "scenario": 140500.0,
+     "change": 0.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "kpi"
+    },
+    {
+     "metric": "Revenue minus entered costs",
+     "baseline": 56700.0,
+     "scenario": 66560.0,
+     "change": 9860.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Margin",
+     "baseline": 28.75,
+     "scenario": 32.15,
+     "change": 3.4,
+     "unit": "%",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Pricing revenue",
+     "baseline": 220000.0,
+     "scenario": 231000.0,
+     "change": 11000.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "pricing"
+    },
+    {
+     "metric": "Pricing contribution",
+     "baseline": 144599.994,
+     "scenario": 155599.9937,
+     "change": 10999.9997,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "pricing"
+    }
+   ],
+   "assumptions": [
+    "This is a simulation: the figures below are what the entered numbers would give if the stated change happened. They are not forecasts and are not saved.",
+    "Only KPI, Pricing, Campaign and Financial health are simulated; other modules are not part of the what-if.",
+    "KPI: revenue of the latest saved period (2026-03) is multiplied by price and volume change; the product of the two applies to all revenue in that period.",
+    "KPI: costs stay at the entered level except for the cost change you give; the data does not split fixed and variable costs, so a volume change does not change costs by itself.",
+    "Pricing: the price change applies to the average entered price of every product and the volume change to the entered quantities; no price elasticity is applied (demand does not react to the new price unless you set a volume change).",
+    "Pricing: contribution is unit margin times the quantity that has a unit cost; overheads are not included."
+   ],
+   "unavailable": [],
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "Revenue",
+     "value": 207060.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 197200.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Costs",
+     "value": 140500.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 140500.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Revenue minus entered costs",
+     "value": 66560.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 56700.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Margin",
+     "value": 32.15,
+     "unit": "%",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 28.75 with the stated change applied",
+     "source": "saved data"
+    }
+   ],
+   "sample": false,
+   "unchanged": "saved data was not modified"
+  },
+  {
+   "id": "price_down_5",
+   "title": "Price -5%",
+   "label": "Simulation: not your real data",
+   "simulation": true,
+   "saved": false,
+   "basis": "assumption",
+   "changes": {
+    "priceChangePct": -5.0
+   },
+   "modules": [
+    "kpi",
+    "pricing"
+   ],
+   "headline": {
+    "text": "Revenue minus entered costs: 56 700 -> 46 840 NOK",
+    "metric": "Revenue minus entered costs",
+    "direction": "worse",
+    "change": -9860.0
+   },
+   "delta": [
+    {
+     "metric": "Revenue",
+     "baseline": 197200.0,
+     "scenario": 187340.0,
+     "change": -9860.0,
+     "unit": "NOK",
+     "direction": "worse",
+     "module": "kpi"
+    },
+    {
+     "metric": "Costs",
+     "baseline": 140500.0,
+     "scenario": 140500.0,
+     "change": 0.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "kpi"
+    },
+    {
+     "metric": "Revenue minus entered costs",
+     "baseline": 56700.0,
+     "scenario": 46840.0,
+     "change": -9860.0,
+     "unit": "NOK",
+     "direction": "worse",
+     "module": "kpi"
+    },
+    {
+     "metric": "Margin",
+     "baseline": 28.75,
+     "scenario": 25.0,
+     "change": -3.75,
+     "unit": "%",
+     "direction": "worse",
+     "module": "kpi"
+    },
+    {
+     "metric": "Pricing revenue",
+     "baseline": 220000.0,
+     "scenario": 209000.0,
+     "change": -11000.0,
+     "unit": "NOK",
+     "direction": "worse",
+     "module": "pricing"
+    },
+    {
+     "metric": "Pricing contribution",
+     "baseline": 144599.994,
+     "scenario": 133599.9943,
+     "change": -10999.9997,
+     "unit": "NOK",
+     "direction": "worse",
+     "module": "pricing"
+    }
+   ],
+   "assumptions": [
+    "This is a simulation: the figures below are what the entered numbers would give if the stated change happened. They are not forecasts and are not saved.",
+    "Only KPI, Pricing, Campaign and Financial health are simulated; other modules are not part of the what-if.",
+    "KPI: revenue of the latest saved period (2026-03) is multiplied by price and volume change; the product of the two applies to all revenue in that period.",
+    "KPI: costs stay at the entered level except for the cost change you give; the data does not split fixed and variable costs, so a volume change does not change costs by itself.",
+    "Pricing: the price change applies to the average entered price of every product and the volume change to the entered quantities; no price elasticity is applied (demand does not react to the new price unless you set a volume change).",
+    "Pricing: contribution is unit margin times the quantity that has a unit cost; overheads are not included."
+   ],
+   "unavailable": [],
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "Revenue",
+     "value": 187340.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 197200.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Costs",
+     "value": 140500.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 140500.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Revenue minus entered costs",
+     "value": 46840.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 56700.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Margin",
+     "value": 25.0,
+     "unit": "%",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 28.75 with the stated change applied",
+     "source": "saved data"
+    }
+   ],
+   "sample": false,
+   "unchanged": "saved data was not modified"
+  },
+  {
+   "id": "cost_down_5",
+   "title": "Costs -5%",
+   "label": "Simulation: not your real data",
+   "simulation": true,
+   "saved": false,
+   "basis": "assumption",
+   "changes": {
+    "costChangePct": -5.0
+   },
+   "modules": [
+    "kpi",
+    "pricing"
+   ],
+   "headline": {
+    "text": "Revenue minus entered costs: 56 700 -> 63 725 NOK",
+    "metric": "Revenue minus entered costs",
+    "direction": "better",
+    "change": 7025.0
+   },
+   "delta": [
+    {
+     "metric": "Revenue",
+     "baseline": 197200.0,
+     "scenario": 197200.0,
+     "change": 0.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "kpi"
+    },
+    {
+     "metric": "Costs",
+     "baseline": 140500.0,
+     "scenario": 133475.0,
+     "change": -7025.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Revenue minus entered costs",
+     "baseline": 56700.0,
+     "scenario": 63725.0,
+     "change": 7025.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Margin",
+     "baseline": 28.75,
+     "scenario": 32.31,
+     "change": 3.56,
+     "unit": "%",
+     "direction": "better",
+     "module": "kpi"
+    },
+    {
+     "metric": "Pricing revenue",
+     "baseline": 220000.0,
+     "scenario": 220000.0,
+     "change": 0.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "pricing"
+    },
+    {
+     "metric": "Pricing contribution",
+     "baseline": 144599.994,
+     "scenario": 148369.994,
+     "change": 3770.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "pricing"
+    }
+   ],
+   "assumptions": [
+    "This is a simulation: the figures below are what the entered numbers would give if the stated change happened. They are not forecasts and are not saved.",
+    "Only KPI, Pricing, Campaign and Financial health are simulated; other modules are not part of the what-if.",
+    "KPI: revenue of the latest saved period (2026-03) is multiplied by price and volume change; the product of the two applies to all revenue in that period.",
+    "KPI: costs stay at the entered level except for the cost change you give; the data does not split fixed and variable costs, so a volume change does not change costs by itself.",
+    "Pricing: the price change applies to the average entered price of every product and the volume change to the entered quantities; no price elasticity is applied (demand does not react to the new price unless you set a volume change).",
+    "Pricing: contribution is unit margin times the quantity that has a unit cost; overheads are not included."
+   ],
+   "unavailable": [],
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "Revenue",
+     "value": 197200.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 197200.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Costs",
+     "value": 133475.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 140500.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Revenue minus entered costs",
+     "value": 63725.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 56700.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "kpi",
+     "metric": "Margin",
+     "value": 32.31,
+     "unit": "%",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 28.75 with the stated change applied",
+     "source": "saved data"
+    }
+   ],
+   "sample": false,
+   "unchanged": "saved data was not modified"
+  },
+  {
+   "id": "ads_up_10",
+   "title": "Ad budget +10%",
+   "label": "Simulation: not your real data",
+   "simulation": true,
+   "saved": false,
+   "basis": "assumption",
+   "changes": {
+    "adBudgetChangePct": 10.0
+   },
+   "modules": [
+    "campaign"
+   ],
+   "headline": {
+    "text": "Attributed revenue (channels with revenue): 51 400 -> 56 540 NOK",
+    "metric": "Attributed revenue (channels with revenue)",
+    "direction": "better",
+    "change": 5140.0
+   },
+   "delta": [
+    {
+     "metric": "Ad spend",
+     "baseline": 12000.0,
+     "scenario": 13200.0,
+     "change": 1200.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "campaign"
+    },
+    {
+     "metric": "Attributed revenue (channels with revenue)",
+     "baseline": 51400.0,
+     "scenario": 56540.0,
+     "change": 5140.0,
+     "unit": "NOK",
+     "direction": "better",
+     "module": "campaign"
+    },
+    {
+     "metric": "ROAS (constant by assumption; not a profit figure)",
+     "baseline": 4.2833,
+     "scenario": 4.2833,
+     "change": 0.0,
+     "unit": "x",
+     "direction": "neutral",
+     "module": "campaign"
+    }
+   ],
+   "assumptions": [
+    "This is a simulation: the figures below are what the entered numbers would give if the stated change happened. They are not forecasts and are not saved.",
+    "Only KPI, Pricing, Campaign and Financial health are simulated; other modules are not part of the what-if.",
+    "Campaign: ROAS of each channel stays constant when the budget changes (a simplification: returns usually fall as spend grows); spend is the total over the saved rows."
+   ],
+   "unavailable": [
+    {
+     "what": "Profit effect of the ad budget change",
+     "why": "Costs in the KPI data are not split by ad spend and product costs are not in the campaign data; revenue minus ad spend is not profit."
+    }
+   ],
+   "evidence": [
+    {
+     "module": "campaign",
+     "metric": "Ad spend",
+     "value": 13200.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 12000.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "Attributed revenue (channels with revenue)",
+     "value": 56540.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 51400.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "ROAS (constant by assumption; not a profit figure)",
+     "value": 4.2833,
+     "unit": "x",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 4.2833 with the stated change applied",
+     "source": "saved data"
+    }
+   ],
+   "sample": false,
+   "unchanged": "saved data was not modified"
+  },
+  {
+   "id": "ads_down_10",
+   "title": "Ad budget -10%",
+   "label": "Simulation: not your real data",
+   "simulation": true,
+   "saved": false,
+   "basis": "assumption",
+   "changes": {
+    "adBudgetChangePct": -10.0
+   },
+   "modules": [
+    "campaign"
+   ],
+   "headline": {
+    "text": "Attributed revenue (channels with revenue): 51 400 -> 46 260 NOK",
+    "metric": "Attributed revenue (channels with revenue)",
+    "direction": "worse",
+    "change": -5140.0
+   },
+   "delta": [
+    {
+     "metric": "Ad spend",
+     "baseline": 12000.0,
+     "scenario": 10800.0,
+     "change": -1200.0,
+     "unit": "NOK",
+     "direction": "neutral",
+     "module": "campaign"
+    },
+    {
+     "metric": "Attributed revenue (channels with revenue)",
+     "baseline": 51400.0,
+     "scenario": 46260.0,
+     "change": -5140.0,
+     "unit": "NOK",
+     "direction": "worse",
+     "module": "campaign"
+    },
+    {
+     "metric": "ROAS (constant by assumption; not a profit figure)",
+     "baseline": 4.2833,
+     "scenario": 4.2833,
+     "change": 0.0,
+     "unit": "x",
+     "direction": "neutral",
+     "module": "campaign"
+    }
+   ],
+   "assumptions": [
+    "This is a simulation: the figures below are what the entered numbers would give if the stated change happened. They are not forecasts and are not saved.",
+    "Only KPI, Pricing, Campaign and Financial health are simulated; other modules are not part of the what-if.",
+    "Campaign: ROAS of each channel stays constant when the budget changes (a simplification: returns usually fall as spend grows); spend is the total over the saved rows."
+   ],
+   "unavailable": [
+    {
+     "what": "Profit effect of the ad budget change",
+     "why": "Costs in the KPI data are not split by ad spend and product costs are not in the campaign data; revenue minus ad spend is not profit."
+    }
+   ],
+   "evidence": [
+    {
+     "module": "campaign",
+     "metric": "Ad spend",
+     "value": 10800.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 12000.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "Attributed revenue (channels with revenue)",
+     "value": 46260.0,
+     "unit": "money",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 51400.0 with the stated change applied",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "ROAS (constant by assumption; not a profit figure)",
+     "value": 4.2833,
+     "unit": "x",
+     "period": null,
+     "basis": "assumption",
+     "calculation": "saved value 4.2833 with the stated change applied",
+     "source": "saved data"
+    }
+   ],
+   "sample": false,
+   "unchanged": "saved data was not modified"
+  }
+ ],
+ "missingInformation": [],
+ "keyFindings": [
+  {
+   "id": "governance_off",
+   "severity": "high",
+   "text": "1 of 2 tracked KPIs are off track",
+   "detail": "No-show rate.",
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "governance",
+     "metric": "No-show rate",
+     "value": 7.5,
+     "unit": "",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "Status comes from the module (target vs current value).",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "id": "journey_dropoff",
+   "severity": "medium",
+   "text": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+   "detail": "Money spent bringing people in is partly lost at this step.",
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "journey",
+     "metric": "drop-off at Booking started %",
+     "value": 68.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "1 - users at stage / users at previous stage",
+     "source": "saved data"
+    },
+    {
+     "module": "campaign",
+     "metric": "spend",
+     "value": 12000.0,
+     "unit": "money",
+     "period": "2026-01",
+     "basis": "calculated",
+     "calculation": "sum of saved ad spend",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "id": "retention_vs_churn",
+   "severity": "medium",
+   "text": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+   "detail": "The two measures disagree. They may measure different things (new customers vs all active customers) or one dataset may be incomplete. LTV depends on the churn figure.",
+   "basis": "estimated",
+   "evidence": [
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average share still active after one period (cohorts)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": "2026-02",
+     "basis": "estimated",
+     "calculation": "customers lost / customers at start, averaged over periods",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "riskAlerts": {
+  "financial": [],
+  "operational": [
+   {
+    "id": "governance_off",
+    "severity": "high",
+    "kind": "risk",
+    "title": "1 of 2 tracked KPIs are off track",
+    "detail": "No-show rate.",
+    "modules": [
+     "governance"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "governance",
+      "metric": "No-show rate",
+      "value": 7.5,
+      "unit": "",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "Status comes from the module (target vs current value).",
+      "source": "saved data"
+     }
+    ],
+    "domain": "operational"
+   },
+   {
+    "id": "journey_dropoff",
+    "severity": "medium",
+    "kind": "risk",
+    "title": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+    "detail": "Money spent bringing people in is partly lost at this step.",
+    "modules": [
+     "journey",
+     "campaign"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "journey",
+      "metric": "drop-off at Booking started %",
+      "value": 68.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "1 - users at stage / users at previous stage",
+      "source": "saved data"
+     },
+     {
+      "module": "campaign",
+      "metric": "spend",
+      "value": 12000.0,
+      "unit": "money",
+      "period": "2026-01",
+      "basis": "calculated",
+      "calculation": "sum of saved ad spend",
+      "source": "saved data"
+     }
+    ],
+    "domain": "operational"
+   },
+   {
+    "id": "retention_vs_churn",
+    "severity": "medium",
+    "kind": "conflict",
+    "title": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+    "detail": "The two measures disagree. They may measure different things (new customers vs all active customers) or one dataset may be incomplete. LTV depends on the churn figure.",
+    "modules": [
+     "behavior",
+     "unit_economics"
+    ],
+    "basis": "estimated",
+    "evidence": [
+     {
+      "module": "behavior",
+      "metric": "implied churn after 1 period",
+      "value": 0.3678,
+      "unit": "ratio",
+      "period": null,
+      "basis": "estimated",
+      "calculation": "1 - average share still active after one period (cohorts)",
+      "source": "saved data"
+     },
+     {
+      "module": "unit_economics",
+      "metric": "churn rate",
+      "value": 0.0431,
+      "unit": "ratio",
+      "period": "2026-02",
+      "basis": "estimated",
+      "calculation": "customers lost / customers at start, averaged over periods",
+      "source": "saved data"
+     }
+    ],
+    "domain": "operational"
+   }
+  ],
+  "cannotAssess": []
+ },
+ "conflicts": [
+  {
+   "id": "retention_vs_churn",
+   "severity": "medium",
+   "kind": "conflict",
+   "title": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+   "detail": "The two measures disagree. They may measure different things (new customers vs all active customers) or one dataset may be incomplete. LTV depends on the churn figure.",
+   "modules": [
+    "behavior",
+    "unit_economics"
+   ],
+   "basis": "estimated",
+   "evidence": [
+    {
+     "module": "behavior",
+     "metric": "implied churn after 1 period",
+     "value": 0.3678,
+     "unit": "ratio",
+     "period": null,
+     "basis": "estimated",
+     "calculation": "1 - average share still active after one period (cohorts)",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "churn rate",
+     "value": 0.0431,
+     "unit": "ratio",
+     "period": "2026-02",
+     "basis": "estimated",
+     "calculation": "customers lost / customers at start, averaged over periods",
+     "source": "saved data"
+    }
+   ],
+   "domain": "operational"
+  },
+  {
+   "id": "customers_mismatch_2026-02",
+   "severity": "low",
+   "kind": "data",
+   "title": "Customers for 2026-02: KPI 431 vs unit economics 462",
+   "detail": "Different definitions of a customer may explain this.",
+   "modules": [
+    "kpi",
+    "unit_economics"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "customers",
+     "value": 431.0,
+     "unit": "count",
+     "period": "2026-03",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    },
+    {
+     "module": "unit_economics",
+     "metric": "active customers",
+     "value": 462.0,
+     "unit": "count",
+     "period": "2026-02",
+     "basis": "calculated",
+     "calculation": "as entered",
+     "source": "saved data"
+    }
+   ],
+   "domain": "financial"
+  }
+ ],
+ "forecasts": {
+  "revenueProfit": {
+   "available": false,
+   "reason": "A forecast needs at least 6 consecutive months of KPI data; you have 3.",
+   "assumptions": [],
+   "limitations": [
+    "A forecast needs at least 6 consecutive months of KPI data; you have 3."
+   ]
+  },
+  "cashFlow": {
+   "available": false,
+   "reason": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+  },
+  "assumptions": [],
+  "limitations": [
+   "A forecast needs at least 6 consecutive months of KPI data; you have 3."
+  ]
+ },
+ "overall": {
+  "modules": 9,
+  "of": 9,
+  "level": "good"
+ },
+ "withheld": [
+  {
+   "what": "forecast",
+   "why": "A forecast needs at least 6 consecutive months of KPI data; you have 3."
+  },
+  {
+   "what": "cash-flow forecast",
+   "why": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+  }
+ ],
+ "executiveSummary": {
+  "headline": "9 of 9 modules analysed: attention needed (1 high, 2 medium).",
+  "basis": "calculated",
+  "attention": [
+   {
+    "text": "1 of 2 tracked KPIs are off track",
+    "severity": "high",
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "governance",
+      "metric": "No-show rate",
+      "value": 7.5,
+      "unit": "",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "Status comes from the module (target vs current value).",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "text": "68.0% of customers are lost at \"Booking started\" while you spend on ads",
+    "severity": "medium",
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "journey",
+      "metric": "drop-off at Booking started %",
+      "value": 68.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "1 - users at stage / users at previous stage",
+      "source": "saved data"
+     },
+     {
+      "module": "campaign",
+      "metric": "spend",
+      "value": 12000.0,
+      "unit": "money",
+      "period": "2026-01",
+      "basis": "calculated",
+      "calculation": "sum of saved ad spend",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "text": "Cohorts lose 37% after one period, but unit economics shows 4.3% churn",
+    "severity": "medium",
+    "basis": "estimated",
+    "evidence": [
+     {
+      "module": "behavior",
+      "metric": "implied churn after 1 period",
+      "value": 0.3678,
+      "unit": "ratio",
+      "period": null,
+      "basis": "estimated",
+      "calculation": "1 - average share still active after one period (cohorts)",
+      "source": "saved data"
+     },
+     {
+      "module": "unit_economics",
+      "metric": "churn rate",
+      "value": 0.0431,
+      "unit": "ratio",
+      "period": "2026-02",
+      "basis": "estimated",
+      "calculation": "customers lost / customers at start, averaged over periods",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "positive": [
+   {
+    "text": "Revenue changed 5.74% in 2026-03 and the profit margin is 28.75% (1.7 points vs the previous period).",
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "kpi",
+      "metric": "revenue growth %",
+      "value": 5.74,
+      "unit": "%",
+      "period": "2026-03",
+      "basis": "calculated",
+      "calculation": "(revenue - previous revenue) / previous revenue",
+      "source": "saved data"
+     },
+     {
+      "module": "kpi",
+      "metric": "profit margin %",
+      "value": 28.75,
+      "unit": "%",
+      "period": "2026-03",
+      "basis": "calculated",
+      "calculation": "(revenue - costs) / revenue",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "text": "Lowest unit margin: Colour at 64.14%; company profit margin 28.75%.",
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "pricing",
+      "metric": "margin % (Colour)",
+      "value": 64.14,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "(price - unit cost) / price",
+      "source": "saved data"
+     },
+     {
+      "module": "kpi",
+      "metric": "profit margin %",
+      "value": 28.75,
+      "unit": "%",
+      "period": "2026-03",
+      "basis": "calculated",
+      "calculation": "(revenue - costs) / revenue",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "cannotAssess": [],
+  "scenarioNote": "5 simulation(s) available; they are not forecasts and nothing is saved.",
+  "text": "9 of 9 modules analysed: attention needed (1 high, 2 medium)."
+ }
+}

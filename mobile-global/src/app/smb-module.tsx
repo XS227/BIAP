@@ -4,6 +4,8 @@ import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbScreen, SmbText, useSmbLang } from '@/components/smb-ui';
 import { smbDashboard, smbInsight, type DashModule } from '@/lib/smb-api-dash';
 import { cardStatus, moduleCard } from '@/lib/smb-dash-format';
+import { useCompanyVersion } from '@/lib/smb-company';
+import { SmbCompanyBar } from '@/components/smb-company-bar';
 
 /** One independent page per My Company module, chosen by ?module=<id>. */
 export default function SmbModuleScreen() {
@@ -16,11 +18,12 @@ export default function SmbModuleScreen() {
   const [showIns, setShowIns] = useState(false);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const version = useCompanyVersion();
   const load = useCallback(async () => {
     if (!card) return;
-    setBusy(true); setMsg('');
+    setBusy(true); setMsg(''); setM(undefined); setIns(null); setShowIns(false);
     try { const d = await smbDashboard(lang); setM(d.modules.find((x) => x.id === card.id)); setSample(Boolean(d.sample)); } catch (e) { setMsg(e instanceof Error ? e.message : 'Could not load.'); } finally { setBusy(false); }
-  }, [lang, card?.id]);
+  }, [lang, card?.id, version]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   if (!card) return <SmbScreen title="Module" lang={lang}><SmbCard><SmbText bold>Unknown module</SmbText></SmbCard><SmbButton label="Back to dashboard" onPress={() => router.replace('/smb-home' as never)} /></SmbScreen>;
   const st = cardStatus(m);
@@ -32,6 +35,7 @@ export default function SmbModuleScreen() {
   };
   const miss: any[] = Array.isArray(ins?.missingInformation) ? ins!.missingInformation : [];
   return <SmbScreen title={`${card.icon} ${card.title}`} lang={lang} busy={busy}>
+    <SmbCompanyBar />
     <SmbText secondary small>{card.blurb}</SmbText>
     {sample ? <SmbCard tone={Brand.warning}><SmbText bold>Sample data</SmbText></SmbCard> : null}
     <SmbCard tone={st.analysed ? Brand.positive : undefined}><SmbText bold>{st.label}</SmbText>

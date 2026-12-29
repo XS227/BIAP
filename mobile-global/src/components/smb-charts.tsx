@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Fonts } from '@/constants/theme';
 import { SmbCard, SmbText, useSmbColors } from '@/components/smb-ui';
-import { compact, formatValue, type ChartSpec, type Series, type Unit } from '@/lib/smb-charts-data';
+import { chartSummary, compact, directionColor, directionWord, formatValue, type BulletSpec, type CardsSpec, type MgmtChart, type Series, type Unit } from '@/lib/smb-charts-data';
+
+type ChartSpec = MgmtChart;
 
 /** Interactive charts drawn with plain React Native views (no native chart library): tap a column or point to read the exact values. */
 const H = 170;
@@ -39,7 +41,7 @@ function Readout({ labels, series, index, unit, currency }: { labels: string[]; 
   if (index === null) return <SmbText small secondary>Tap a column to see exact values.</SmbText>;
   return <View style={{ gap: 2 }}>
     <SmbText small bold>{labels[index]}</SmbText>
-    {series.map((s) => <View key={s.name} style={st.readRow}><View style={[st.dot, { backgroundColor: s.color }]} /><Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flexShrink: 1 }}>{s.name}: <Text style={{ fontWeight: '800' }}>{formatValue(s.values[index], unit, currency)}</Text></Text></View>)}
+    {series.map((s) => <View key={s.name} style={st.readRow}><View style={[st.dot, { backgroundColor: s.color }]} /><Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flexShrink: 1 }}>{s.name}: <Text style={{ fontWeight: '800' }}>{s.values[index] === null || s.values[index] === undefined ? 'No data' : formatValue(s.values[index], unit, currency)}</Text></Text></View>)}
   </View>;
 }
 
@@ -94,12 +96,12 @@ function HBars({ spec }: { spec: Extract<ChartSpec, { kind: 'hbars' }> }) {
   return <View style={{ gap: 7 }}>
     {spec.ref ? <Text style={{ color: '#d97706', fontFamily: Fonts.sans, fontSize: 10.5, fontWeight: '700' }}>| {spec.ref.label}</Text> : null}
     {spec.labels.map((l, i) => { const v = spec.values[i]; const frac = v === null ? 0 : Math.abs(v) / max;
-      return <Pressable key={l + i} onPress={() => setSel(sel === i ? null : i)} accessibilityLabel={`${l}: ${formatValue(v, spec.unit, spec.currency)}`} style={{ gap: 3 }}>
+      return <Pressable key={l + i} onPress={() => setSel(sel === i ? null : i)} accessibilityLabel={`${l}: ${v === null ? 'no data' : formatValue(v, spec.unit, spec.currency)}`} style={{ gap: 3, minHeight: 36 }}>
         <View style={st.hRow}>
           <Text numberOfLines={2} style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flex: 1 }}>{l}</Text>
-          <Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, fontWeight: '800', flexShrink: 0 }}>{formatValue(v, spec.unit, spec.currency, sel !== i)}</Text>
+          <Text style={{ color: v === null ? c.textSecondary : c.text, fontFamily: Fonts.sans, fontSize: 11.5, fontWeight: '800', flexShrink: 0 }}>{v === null ? 'No data' : formatValue(v, spec.unit, spec.currency, false)}</Text>
         </View>
-        <View style={[st.track, { backgroundColor: c.backgroundSelected }]}><View style={{ width: `${Math.max(2, frac * 100)}%`, height: 9, borderRadius: 5, backgroundColor: spec.colors?.[i] || (v !== null && v < 0 ? '#dc2626' : '#2563eb') }} />{spec.ref ? <View style={{ position: 'absolute', left: `${(Math.abs(spec.ref.value) / max) * 100}%`, top: 0, width: 2, height: 9, backgroundColor: '#d97706' }} /> : null}</View>
+        <View style={[st.track, { backgroundColor: c.backgroundSelected }]}>{v === null ? null : <View style={{ width: `${Math.max(2, frac * 100)}%`, height: 9, borderRadius: 5, backgroundColor: spec.colors?.[i] || (v !== null && v < 0 ? '#dc2626' : '#2563eb') }} />}{spec.ref ? <View style={{ position: 'absolute', left: `${(Math.abs(spec.ref.value) / max) * 100}%`, top: 0, width: 2, height: 9, backgroundColor: '#d97706' }} /> : null}</View>
       </Pressable>; })}
   </View>;
 }
@@ -118,33 +120,73 @@ function Gauge({ spec }: { spec: Extract<ChartSpec, { kind: 'gauge' }> }) {
   </View>;
 }
 
+const HEAT_CELL = 44;
+/** Cohort triangle: colour intensity = retention share, the exact % is printed in every observed cell, empty = not observed yet. Scrolls sideways inside the card when there are many columns. */
 function Heat({ spec }: { spec: Extract<ChartSpec, { kind: 'heat' }> }) {
   const c = useSmbColors();
-  return <View style={{ gap: 3 }}>
-    <View style={st.hRow}><View style={{ width: 92 }} />{spec.colLabels.map((l) => <Text key={l} style={[st.cell, { color: c.textSecondary }]}>{l}</Text>)}</View>
+  const [w, onLayout] = useWidth();
+  const label = 96;
+  const fit = w > 0 ? Math.floor((w - label) / spec.colLabels.length) : HEAT_CELL;
+  const cell = Math.max(fit >= HEAT_CELL ? fit : HEAT_CELL, HEAT_CELL);
+  const grid = <View style={{ gap: 3 }}>
+    <View style={st.hRow}><View style={{ width: label }} />{spec.colLabels.map((l) => <Text key={l} style={[st.cell, { width: cell - 3, flex: 0, color: c.textSecondary }]}>{l}</Text>)}</View>
     {spec.rowLabels.map((rl, r) => <View key={rl} style={st.hRow}>
-      <Text numberOfLines={1} style={{ width: 92, color: c.text, fontFamily: Fonts.sans, fontSize: 10.5 }}>{rl}</Text>
-      {spec.colLabels.map((_, k) => { const v = spec.values[r][k]; return <View key={k} style={[st.cellBox, { backgroundColor: v === null ? c.backgroundSelected : `rgba(37,99,235,${0.12 + 0.88 * Math.min(1, v / 100)})` }]}><Text style={{ color: v !== null && v > 55 ? '#fff' : c.text, fontSize: 10, fontFamily: Fonts.sans, fontWeight: '700' }}>{v === null ? '' : `${Math.round(v)}`}</Text></View>; })}
+      <Text numberOfLines={2} style={{ width: label, color: c.text, fontFamily: Fonts.sans, fontSize: 10.5 }}>{rl}</Text>
+      {spec.colLabels.map((_, k) => { const v = spec.values[r][k]; return <View key={k} accessibilityLabel={`${rl}, ${spec.colLabels[k]}: ${v === null ? 'not observed' : `${formatValue(v, 'pct')}`}`} style={[st.cellBox, { width: cell - 3, flex: 0, backgroundColor: v === null ? c.backgroundSelected : `rgba(37,99,235,${0.12 + 0.88 * Math.min(1, Math.max(0, v) / 100)})` }]}><Text style={{ color: v !== null && v > 55 ? '#fff' : c.text, fontSize: 10, fontFamily: Fonts.sans, fontWeight: '700' }}>{v === null ? '–' : `${Math.round(v)}%`}</Text></View>; })}
     </View>)}
+    <View style={[st.hRow, { marginTop: 4 }]}><Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 9.5 }}>Low</Text>
+      {[0, 25, 50, 75, 100].map((p) => <View key={p} style={{ width: 22, height: 8, borderRadius: 2, backgroundColor: `rgba(37,99,235,${0.12 + 0.88 * (p / 100)})` }} />)}
+      <Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 9.5 }}>High retention</Text></View>
   </View>;
+  return <View onLayout={onLayout}><ScrollView horizontal showsHorizontalScrollIndicator={fit < HEAT_CELL}>{grid}</ScrollView></View>;
 }
 
 function Funnel({ spec }: { spec: Extract<ChartSpec, { kind: 'funnel' }> }) {
   const c = useSmbColors();
   const max = Math.max(1, ...spec.values);
   return <View style={{ gap: 6 }}>{spec.labels.map((l, i) => <View key={l} style={{ gap: 2 }}>
-    <View style={st.hRow}><Text numberOfLines={2} style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flex: 1 }}>{l}</Text><Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, fontWeight: '800' }}>{formatValue(spec.values[i], 'num')}</Text></View>
-    <View style={{ alignItems: 'center' }}><View style={{ width: `${Math.max(6, (spec.values[i] / max) * 100)}%`, height: 16, borderRadius: 4, backgroundColor: '#2563eb', opacity: 1 - i * 0.12 }} /></View>
+    <View style={st.hRow}><Text numberOfLines={2} style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, flex: 1 }}>{l}</Text><Text style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 11.5, fontWeight: '800' }}>{spec.missing?.[i] ? 'No data' : formatValue(spec.values[i], 'num')}</Text></View>
+    <View style={{ alignItems: 'center' }}>{spec.missing?.[i] ? null : <View style={{ width: `${Math.max(6, (spec.values[i] / max) * 100)}%`, height: 16, borderRadius: 4, backgroundColor: '#2563eb', opacity: 1 - i * 0.12 }} />}</View>
     <SmbText small secondary>{spec.notes[i]}</SmbText>
   </View>)}</View>;
 }
 
+function Cards({ spec }: { spec: CardsSpec }) {
+  const c = useSmbColors();
+  return <View style={st.cardWrap}>{spec.cards.map((k, i) => {
+    const col = k.direction ? directionColor(k.direction) : c.text;
+    const icon = k.direction === 'better' ? '✓ ' : k.direction === 'worse' ? '! ' : '';
+    const arrow = k.changePct === null || k.changePct === undefined ? '' : k.changePct > 0 ? '▲ ' : k.changePct < 0 ? '▼ ' : '';
+    return <View key={i} accessible accessibilityLabel={k.text} style={[st.kcard, { borderColor: k.direction ? directionColor(k.direction) : c.backgroundSelected, backgroundColor: c.background }]}>
+      <Text numberOfLines={2} style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 10.5 }}>{k.label}</Text>
+      {k.value === null ? <Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 12 }}>{k.text && k.text !== `${k.label}: —` ? k.text.replace(`${k.label}: `, '') : 'No data'}</Text>
+        : <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: c.text, fontFamily: Fonts.sans, fontSize: 19, fontWeight: '900' }}>{formatValue(k.value, k.unit, k.currency)}</Text>}
+      {k.period ? <Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 10 }}>{k.period}</Text> : null}
+      {k.previous ? <Text style={{ color: col, fontFamily: Fonts.sans, fontSize: 10.5, fontWeight: '700' }}>{icon}{arrow}{k.changePct === null || k.changePct === undefined ? '' : `${k.changePct > 0 ? '+' : ''}${formatValue(k.changePct, 'pct')} `}vs {formatValue(k.previous.value, k.unit, k.currency, true)}{k.previous.period ? ` (${k.previous.period})` : ''} · {directionWord(k.direction)}</Text> : null}
+    </View>; })}</View>;
+}
+
+const STATUS: Record<string, { color: string; word: string; icon: string }> = { on_track: { color: '#16a34a', word: 'On track', icon: '✓' }, at_risk: { color: '#d97706', word: 'At risk', icon: '!' }, off_track: { color: '#dc2626', word: 'Off track', icon: '✕' }, unknown: { color: '#94a3b8', word: 'No status', icon: '?' } };
+function Bullet({ spec }: { spec: BulletSpec }) {
+  const c = useSmbColors();
+  return <View style={{ gap: 10 }}>{spec.items.map((b, i) => {
+    const max = Math.max(1e-9, Math.abs(b.actual ?? 0), Math.abs(b.target ?? 0)) * 1.1; const s = STATUS[b.status] || STATUS.unknown;
+    return <View key={i} style={{ gap: 3 }} accessible accessibilityLabel={`${b.label}: actual ${formatValue(b.actual, b.unit, b.currency)}, target ${formatValue(b.target, b.unit, b.currency)}, ${s.word}`}>
+      <View style={st.hRow}><Text numberOfLines={2} style={{ flex: 1, color: c.text, fontFamily: Fonts.sans, fontSize: 11.5 }}>{b.label}{b.period ? ` (${b.period})` : ''}</Text><Text style={{ color: s.color, fontFamily: Fonts.sans, fontSize: 11, fontWeight: '800' }}>{s.icon} {s.word}</Text></View>
+      <View style={[st.track, { height: 14, backgroundColor: c.backgroundSelected }]}>
+        {b.actual === null ? null : <View style={{ width: `${Math.max(2, (Math.abs(b.actual) / max) * 100)}%`, height: 14, backgroundColor: s.color, borderRadius: 5 }} />}
+        {b.target === null ? null : <View style={{ position: 'absolute', left: `${(Math.abs(b.target) / max) * 100}%`, top: 0, width: 3, height: 14, backgroundColor: c.text }} />}
+      </View>
+      <Text style={{ color: c.textSecondary, fontFamily: Fonts.sans, fontSize: 10.5 }}>Actual <Text style={{ color: c.text, fontWeight: '800' }}>{b.actual === null ? 'no data' : formatValue(b.actual, b.unit, b.currency)}</Text> · Target <Text style={{ color: c.text, fontWeight: '800' }}>{b.target === null ? 'no data' : formatValue(b.target, b.unit, b.currency)}</Text>{b.lowerBetter ? ' · lower is better' : ''}</Text>
+    </View>; })}</View>;
+}
+
 const noteOf = (s: ChartSpec): string | undefined => ((s as { note?: string }).note);
 
-export function SmbChart({ spec }: { spec: ChartSpec }) {
+export function SmbChart({ spec }: { spec: MgmtChart }) {
   return <SmbCard>
-    <SmbText bold>{spec.title}</SmbText>
-    {spec.kind === 'bars' || spec.kind === 'line' ? <Plot spec={spec} /> : spec.kind === 'hbars' ? <HBars spec={spec} /> : spec.kind === 'gauge' ? <Gauge spec={spec} /> : spec.kind === 'heat' ? <Heat spec={spec} /> : <Funnel spec={spec} />}
+    <View accessible accessibilityLabel={chartSummary(spec)}><SmbText bold>{spec.title}</SmbText></View>
+    {spec.kind === 'bars' || spec.kind === 'line' ? <Plot spec={spec} /> : spec.kind === 'hbars' ? <HBars spec={spec} /> : spec.kind === 'gauge' ? <Gauge spec={spec} /> : spec.kind === 'heat' ? <Heat spec={spec} /> : spec.kind === 'cards' ? <Cards spec={spec} /> : spec.kind === 'bullet' ? <Bullet spec={spec} /> : <Funnel spec={spec} />}
     {noteOf(spec) ? <SmbText small secondary>{noteOf(spec)}</SmbText> : null}
   </SmbCard>;
 }
@@ -157,5 +199,6 @@ const st = StyleSheet.create({
   xlabel: { position: 'absolute', top: H + 6, fontSize: 9.5, textAlign: 'center', fontFamily: Fonts.sans },
   readRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, track: { height: 9, borderRadius: 5, overflow: 'hidden' },
+  cardWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, kcard: { flexGrow: 1, flexBasis: 140, minWidth: 130, maxWidth: '100%', borderWidth: 1, borderRadius: 10, padding: 9, gap: 2 },
   cell: { flex: 1, textAlign: 'center', fontSize: 10, fontFamily: Fonts.sans }, cellBox: { flex: 1, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
 });

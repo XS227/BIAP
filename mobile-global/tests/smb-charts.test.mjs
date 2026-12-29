@@ -90,3 +90,118 @@ test('PDF report contains every chart title and its values, and escapes text', (
   assert.ok(html.includes('T &lt;b&gt;') && !html.includes('T <b>'));
   assert.ok(html.includes('3\u00a0400\u00a0000') === false); assert.match(html, /<svg/);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// v0.3.35 management charts (synthetic 12-month fixture inside this test; no dependency on the demo company)
+const months = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, '0')}`);
+const kpiRows = (n, gapAt = -1) => months.slice(0, n).map((p, i) => ({ period: p, revenue: i === gapAt ? null : 100000 + i * 5000, costs: 80000 + i * 3000, customers: 300 + i * 4, target_revenue: 105000 }));
+const kpiRes = { module: 'kpi', available: true, periods: [] };
+const mc = (m, res, rows, ctx, cur) => C.managementCharts(m, res, rows, ctx, cur);
+const mid = (list, id) => list.find((c) => c.id === id);
+
+test('one observation -> KPI card with exact value, unit and period, and no direction colour', () => {
+  const list = mc('kpi', kpiRes, kpiRows(1), undefined, 'NOK');
+  assert.ok(!list.some((c) => c.kind === 'line' || (c.kind === 'bars' && c.labels.length < 2)), 'no near-empty chart');
+  const k = mid(list, 'kpi-rcp-card'); assert.equal(k.kind, 'cards');
+  const rev = k.cards.find((x) => x.label === 'Revenue'); assert.equal(rev.value, 100000); assert.equal(rev.period, '2026-01'); assert.equal(rev.unit, 'money'); assert.equal(rev.currency, 'NOK');
+  for (const x of k.cards) { assert.equal(x.direction, undefined); assert.equal(x.previous, undefined); }
+  const key = mid(list, 'kpi-key'); assert.ok(key.cards.every((x) => x.direction === undefined));
+});
+
+test('two observations -> change card with better/worse direction plus a bar pair; costs rising is worse', () => {
+  const list = mc('kpi', kpiRes, kpiRows(2), undefined, 'NOK');
+  const ch = mid(list, 'kpi-rcp-change'); const pair = mid(list, 'kpi-rcp-pair');
+  assert.equal(ch.kind, 'cards'); assert.equal(pair.kind, 'bars'); assert.deepEqual(pair.labels, ['2026-01', '2026-02']);
+  const rev = ch.cards.find((x) => x.label === 'Revenue'), cost = ch.cards.find((x) => x.label === 'Costs');
+  assert.equal(rev.direction, 'better'); assert.equal(cost.direction, 'worse'); close(rev.changePct, 5, 0.001); assert.equal(rev.previous.value, 100000);
+});
+
+test('three or more observations stay a trend; a missing month is a gap, never zero', () => {
+  const rows = kpiRows(12, 5);
+  const list = mc('kpi', kpiRes, rows, undefined, 'NOK');
+  assert.equal(mid(list, 'kpi-rcp'), undefined, '12 months use the line view'); const tr = mid(list, 'kpi-trend');
+  assert.equal(tr.kind, 'line'); assert.equal(tr.series[0].values[5], null); assert.equal(tr.series[0].values.length, 12); assert.ok(tr.series[0].values.every((v) => v === null || v > 0));
+  assert.match(C.chartSummary(tr), /2026-06 no data/); assert.ok(!/2026-06 0\b/.test(C.chartSummary(tr)));
+  const prof = mid(list, 'kpi-profit'); assert.equal(prof.series[0].values[5], null);
+});
+
+test('campaign: missing revenue is not zero; ROAS is ordered best first; break-even ROAS only when computable', () => {
+  const rows = [{ period: '2026-01', channel: 'A', spend: 1000, revenue: 2000 }, { period: '2026-01', channel: 'B', spend: 1000, revenue: 5000 }, { period: '2026-01', channel: 'C', spend: 500 }];
+  const res = { module: 'campaign', available: true, channels: [{ channel: 'A', spend: 1000, roas: 2 }, { channel: 'B', spend: 1000, roas: 5 }, { channel: 'C', spend: 500, roas: null }] };
+  const no = mc('campaign', res, rows, undefined, 'NOK'); const r = mid(no, 'camp-roas');
+  assert.deepEqual(r.labels, ['B', 'A', 'C']); assert.deepEqual(r.values, [5, 2, null]); assert.equal(r.ref, undefined); assert.match(r.note, /no break-even ROAS/i);
+  const sp = mid(no, 'camp-spend'); assert.equal(sp.series[1].values[2], null, 'C has no revenue -> null, not 0');
+  assert.equal(C.breakEvenRoasFromMargin(null), null); assert.equal(C.breakEvenRoasFromMargin(0), null); assert.equal(C.breakEvenRoasFromMargin(1.4), null); close(C.breakEvenRoasFromMargin(0.5), 2, 1e-6);
+  const yes = mid(mc('campaign', res, rows, { breakEvenRoas: 2.5, breakEvenNote: 'from margin' }, 'NOK'), 'camp-roas');
+  assert.equal(yes.ref.value, 2.5); assert.equal(yes.colors[0], C.DIR.better); assert.equal(yes.colors[1], C.DIR.worse); assert.equal(yes.colors[2], C.DIR.neutral); assert.match(yes.note, /from margin/);
+  const key = mid(no, 'campaign-key'); close(key.cards.find((x) => x.label === 'Overall ROAS').value, 3.5, 1e-9);
+});
+
+test('journey funnel: stage counts, step conversion, drop-off and overall conversion; a missing stage is flagged, not zero', () => {
+  const res = { module: 'journey', available: true, largestDropOff: 'Visit', stages: [
+    { stage: 'Visit', users: 1000, stepConversionPct: null, dropOffPct: null, fromFirstPct: 100 }, { stage: 'Cart', users: 250, stepConversionPct: 25, dropOffPct: 75, fromFirstPct: 25 },
+    { stage: 'Survey', users: null, stepConversionPct: null, dropOffPct: null, fromFirstPct: null }, { stage: 'Paid', users: 100, stepConversionPct: 40, dropOffPct: 60, fromFirstPct: 10 }] };
+  const list = mc('journey', res, [], undefined); const f = mid(list, 'journey-funnel');
+  assert.deepEqual(f.missing, [false, false, true, false]); assert.match(f.notes[1], /^25 % continue · 75 % drop off · 25 % of first stage/); assert.equal(f.notes[2], 'No data');
+  const key = mid(list, 'journey-key'); close(key.cards.find((x) => x.label === 'Overall conversion').value, 10, 1e-9);
+});
+
+test('cohort retention matrix: exact percentages, unobserved cells stay null', () => {
+  const res = { module: 'behavior', available: true, cohorts: [{ cohort: '2026-01', size: 100, retentionPct: { 0: 100, 1: 62.5, 2: 48 } }, { cohort: '2026-02', size: 80, retentionPct: { 0: 100, 1: 60 } }] };
+  const h = mid(mc('behavior', res, [], undefined), 'beh-heat'); assert.deepEqual(h.values, [[100, 62.5, 48], [100, 60, null]]); assert.deepEqual(h.colLabels, ['+0', '+1', '+2']);
+  assert.match(C.chartSummary(h), /\+2 no data/); close(mid(mc('behavior', res, [], undefined), 'behavior-key').cards.find((x) => /\+1/.test(x.label)).value, 61.25, 1e-9);
+});
+
+test('satisfaction: weighted by responses, sample size shown, small sample warned, trend only with periods', () => {
+  const res = { module: 'voc', available: true, themes: [{ theme: 'A', scorePct: 80, responses: 30 }, { theme: 'B', scorePct: 60, responses: 10 }] };
+  const o = C.satisfaction(res); close(o.score, 75, 1e-9); assert.equal(o.responses, 40); assert.equal(o.weighted, true);
+  const un = C.satisfaction({ themes: [{ theme: 'A', scorePct: 80, responses: null }, { theme: 'B', scorePct: 60, responses: 10 }] }); close(un.score, 70, 1e-9); assert.equal(un.weighted, false);
+  assert.equal(mid(mc('voc', res, [], undefined), 'voc-key').cards.find((x) => /Responses/.test(x.label)).value, 40); assert.equal(mid(mc('voc', res, [], undefined), 'voc-key').note, undefined);
+  const small = mid(mc('voc', { ...res, themes: [{ theme: 'A', scorePct: 80, responses: 8 }, { theme: 'B', scorePct: 60, responses: 4 }] }, [], undefined), 'voc-key'); assert.match(small.note, /Small sample/);
+  assert.equal(C.satisfactionTrend([{ theme: 'A', score: 4, scale_max: 5 }]), null);
+  const t = C.satisfactionTrend([{ period: '2026-01', score: 4, scale_max: 5, responses: 10 }, { period: '2026-01', score: 2, scale_max: 5, responses: 10 }, { period: '2026-02', score: 5, scale_max: 5, responses: 4 }]);
+  assert.deepEqual(t.series[0].values, [60, 100]);
+});
+
+test('CAC and LTV: bars and LTV:CAC from the server metrics; CAC per period leaves blanks for zero new customers', () => {
+  const res = { module: 'unit_economics', available: true, metrics: [{ id: 'cac', value: 400 }, { id: 'ltv', value: 5000 }, { id: 'ltv_to_cac', value: 12.5 }] };
+  const rows = [{ period: '2026-01', marketing_spend: 1000, new_customers: 10 }, { period: '2026-02', marketing_spend: 900, new_customers: 0 }, { period: '2026-03', marketing_spend: 1200, new_customers: 8 }, { period: '2026-04', marketing_spend: 800, new_customers: 4 }];
+  const list = mc('unit_economics', res, rows, undefined, 'NOK'); const b = mid(list, 'ue-cac-ltv');
+  assert.deepEqual(b.values, [400, 5000]); assert.match(b.note, /12,50×/); assert.deepEqual(mid(list, 'ue-cac-trend').series[0].values, [100, null, 150, 200]);
+  assert.equal(mid(mc('unit_economics', { ...res, metrics: [{ id: 'cac', value: 400 }] }, rows, undefined), 'ue-cac-ltv'), undefined, 'no LTV -> no CAC/LTV chart');
+});
+
+test('pricing break-even appears only when fixed costs were entered', () => {
+  const res = { module: 'pricing', available: true, products: [{ product: 'Loaf', averagePrice: 60, averageUnitCost: 20, unitsSold: 500, marginPct: 66.7, unitMargin: 40, contribution: 20000 }] };
+  const plain = mc('pricing', res, [{ product: 'Loaf', price: 60, quantity: 500, unit_cost: 20 }], undefined, 'NOK');
+  assert.ok(!plain.some((c) => c.id.startsWith('price-be'))); assert.ok(mid(plain, 'price-avg') || mid(plain, 'price-avg-card') || mid(plain, 'price-avg-pair'));
+  const be = mc('pricing', res, [{ product: 'Loaf', price: 60, quantity: 500, unit_cost: 20, fixed_costs: 8000 }], undefined, 'NOK');
+  assert.equal(mid(be, 'price-be-volume')?.series[1].values[0] ?? mid(be, 'price-be-volume-card')?.cards.find((x) => /Break-even/.test(x.label)).value, 200);
+  const bp = mid(be, 'price-be-price') || mid(be, 'price-be-price-card'); const v = bp.series ? bp.series[2].values[0] : bp.cards.find((x) => /Break-even price/.test(x.label)).value; close(v, 36, 1e-9);
+  const loss = C.pricingBreakEven({ products: [{ product: 'X', averagePrice: 10, averageUnitCost: 12, unitsSold: 5 }] }, [{ product: 'X', fixed_costs: 100 }]);
+  assert.equal(loss.find((c) => c.id === 'price-be-volume'), undefined, 'price below unit cost -> no break-even volume');
+});
+
+test('governance and KPI: actual vs target bullets with exact values and direction', () => {
+  const res = { module: 'governance', available: true, items: [{ kpi: 'No-show', target: 5, current: 7.5, unit: '%', status: 'off_track' }, { kpi: 'Rating', target: 4.5, current: null, unit: 'score', status: 'at_risk' }] };
+  const rows = [{ kpi_name: 'No-show', direction: 'lower_better' }, { kpi_name: 'Rating', direction: 'higher_better' }];
+  const b = mid(mc('governance', res, rows, undefined), 'governance-bullet');
+  assert.equal(b.items[0].actual, 7.5); assert.equal(b.items[0].target, 5); assert.equal(b.items[0].lowerBetter, true); assert.equal(b.items[0].unit, 'pct'); assert.equal(b.items[1].actual, null);
+  assert.match(C.chartSummary(b), /actual — against target/); 
+  const k = mid(mc('kpi', kpiRes, kpiRows(3), undefined, 'NOK'), 'kpi-bullet'); assert.equal(k.items[0].actual, 110000); assert.equal(k.items[0].target, 105000); assert.equal(k.items[0].status, 'on_track');
+});
+
+test('risk: Z gauge keeps the screening-signal caption; liquidity ratios stay; two years give change cards', () => {
+  const list = mc('risk', F.risk.result, F.risk.rows, undefined);
+  assert.match(mid(list, 'risk-gauge').caption, /Screening signal, not a guarantee/); assert.ok(mid(list, 'risk-liq-change') || mid(list, 'risk-liq'));
+  const key = mid(list, 'risk-key'); assert.match(key.cards[0].text, /not a guarantee/); assert.ok(key.cards.some((x) => x.label === 'Current ratio'));
+});
+
+test('every management chart has an accessible summary and no NaN; sparse adaption never drops data', () => {
+  for (const m of ['risk', 'kpi', 'campaign', 'pricing', 'unit_economics', 'journey', 'behavior', 'voc', 'governance']) {
+    const list = mc(m, F[m].result, F[m].rows, undefined);
+    assert.ok(list.length >= 1, m);
+    for (const c of list) { const s = C.chartSummary(c); assert.ok(s.startsWith(c.title) && !/NaN|undefined/.test(s), `${m}:${c.id}:${s}`); }
+  }
+  assert.deepEqual(mc('kpi', { module: 'kpi', available: false }, [], undefined), []);
+});

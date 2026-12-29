@@ -120,7 +120,7 @@ def test_percent_and_unit_formats_in_results(client):
     load_all(client)
     wb = wb_of(client)
     k = wb["kpi results"]
-    assert k["D5"].number_format == "0.0" and k["B5"].number_format == "#,##0" and k["D3"].value == "Revenue growth (%)"
+    assert k["D5"].number_format == "0.0\"%\"" and k["B5"].number_format == "#,##0 \"NOK\"" and k["D3"].value == "Revenue growth (%)"
     assert wb["risk results"]["B5"].number_format == "0.00"
     assert "Return on ad spend (x)" in [c.value for c in wb["campaign results"][3]]
 
@@ -150,7 +150,7 @@ def test_advisor_workbook_keeps_its_sheets_after_the_dashboard(client):
     load_all(client)
     wb = wb_of(client, "/advisor/export/xlsx")
     assert wb.sheetnames[:3] == ["Executive Dashboard", "Management summary", "Period comparison"]
-    assert wb.sheetnames[3:9] == ["Advisor summary", "Advisor findings", "Advisor plan", "Advisor metrics", "Advisor data quality", "Advisor forecast"]
+    assert wb.sheetnames[3:11] == ["Business Advisor", "Action Plan", "Advisor summary", "Advisor findings", "Advisor plan", "Advisor metrics", "Advisor data quality", "Advisor forecast"]
     assert all(f"{m} data" in wb.sheetnames for m in ORDER)
 
 
@@ -173,3 +173,76 @@ def test_export_isolated_per_tenant_and_needs_login(client):
     assert wb.sheetnames == ["Executive Dashboard", "Management summary", "Period comparison", "Summary", "voc data", "voc results"]
     assert "Fjordbakeri" not in text(wb) and "Only C" in text(wb)
     assert client.post(f"{B}/export/xlsx").status_code == 401
+
+
+# ---------------------------------------------------------------- v0.3.35: management workbook structure and integrity
+def raw_bytes(client, path="/advisor/export/xlsx", headers=A):
+    r = client.post(f"{B}{path}", headers=headers)
+    assert r.status_code == 200, r.text
+    return base64.b64decode(r.json()["contentBase64"])
+
+
+def test_management_workbook_order_formats_charts_and_widths(client):
+    import warnings
+    import zipfile
+    load_all(client)
+    data = raw_bytes(client)
+    z = zipfile.ZipFile(io.BytesIO(data))
+    assert z.testzip() is None
+    from xml.dom import minidom
+    for n in z.namelist():
+        if n.endswith(".xml") or n.endswith(".rels"):
+            minidom.parseString(z.read(n))                                                    # every part is well-formed XML
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        wb = load_workbook(io.BytesIO(data))                                                   # re-loads without any warning
+    names = wb.sheetnames
+    assert names[0] == "Executive Dashboard" and names[3:5] == ["Business Advisor", "Action Plan"] and "Advisor forecast" in names
+    assert all(f"{m} data" in names and f"{m} results" in names for m in ORDER)
+    # no formula errors, no real formulas from user text, no negative or missing widths
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                assert not (isinstance(c.value, str) and c.value.startswith("#") and c.value.endswith(("!", "?", "A"))), (ws.title, c.coordinate, c.value)
+                assert c.data_type != "f", (ws.title, c.coordinate)
+        for letter, d in ws.column_dimensions.items():
+            assert d.width is None or 0 < d.width <= 120, (ws.title, letter, d.width)
+    assert sum(len(ws._charts) for ws in wb.worksheets) >= 10
+    assert len(wb["Executive Dashboard"]._charts) >= 1 and len(wb["Advisor forecast"]._charts) == 0       # fixture: 3 months, forecast withheld, so no chart
+    # currency and percentage formats
+    k = wb["kpi results"]
+    assert k["B5"].number_format == '#,##0 "NOK"' and k["D5"].number_format == '0.0"%"'
+    assert any(len(ws.conditional_formatting) > 0 for ws in wb.worksheets)
+    # Business Advisor: summary, findings with evidence, conflicts, risk alerts
+    ba = text(wb).split("BIAP Business Advisor", 1)
+    ws = wb["Business Advisor"]
+    t = " ".join(str(c.value) for r in ws.iter_rows() for c in r if c.value is not None)
+    assert "Executive summary" in t and "Conflict between modules" in t and "Risk alerts" in t and "Evidence [period; basis; calculation; source]" in t
+    assert "calculated" in t and "saved data" in t and "Cannot assess" not in t.replace("Cannot assess:", "")       # all six relationships are assessable with the fixtures
+    # Action Plan: three horizons available, owner left blank, evidence present
+    ap = [[c.value for c in r] for r in wb["Action Plan"].iter_rows()]
+    hdr = next(i for i, r in enumerate(ap) if r[0] == "Horizon")
+    body = [r for r in ap[hdr + 1:] if r[0] and str(r[0]).startswith(("Short", "Medium", "Long"))]
+    assert body and all(r[5] in (None, "") and r[4] for r in body)
+    assert any(str(r[0]).startswith("Medium") for r in body)
+    # source, period and currency are recorded on the data and result sheets
+    assert "Source:" in text(wb) and "Currency: NOK" in text(wb)
+
+
+def test_workbook_marks_demo_company_and_converts_with_libreoffice_when_available(client, tmp_path):
+    import shutil
+    import subprocess
+    rows = client.get(f"{B}/demo/kpi", headers=A).json()["rows"]
+    client.put(f"{B}/profile", headers=A, json={"currency": "NOK"})
+    client.put(f"{B}/datasets/kpi", headers=A, json={"rows": rows, "source": "demo"})
+    data = raw_bytes(client)
+    wb = load_workbook(io.BytesIO(data))
+    assert "SAMPLE DATA" in text(wb) and wb["Business Advisor"].sheet_properties.tabColor is not None and "demo (sample)" in text(wb)
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        import pytest
+        pytest.skip("LibreOffice is not installed on this machine; the 'opens in a spreadsheet application' check was not run")
+    f = tmp_path / "report.xlsx"
+    f.write_bytes(data)
+    subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(f)], check=True, timeout=180, capture_output=True)
+    assert (tmp_path / "report.pdf").stat().st_size > 1000

@@ -7,6 +7,7 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
     for (let y = shown; y !== year; y += y < year ? 1 : -1) { await clickText(y < year ? '›' : '‹'); await sleep(120); }
     return month === null ? clickText('Use ' + year) : clickText(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]);
   };
+  await go('smb-home'); await api('DELETE', '/demo/company?confirm=true'); await ev(`localStorage.removeItem('biapSmbCompany')`);
   // first launch: the workspace choice appears, the choice is stored, and the stored choice survives a reload
   await go('smb-home'); await ev(`localStorage.removeItem('biapWorkspace')`); await go('');
   let t0 = await text();
@@ -97,4 +98,36 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   check('lists exactly costs, customers, target revenue with what they add', /Costs/.test(t.slice(t.indexOf('Improve Analysis'))) && /profit and margin/.test(t) && /Customers/.test(t.slice(t.indexOf('Improve Analysis'))) && /revenue per customer/.test(t) && /Target revenue/.test(t.slice(t.indexOf('Improve Analysis'))) && /target attainment/.test(t), t.slice(-600));
   await shot(SHOT + '/results_improve.png');
   check('not sample after real save', !/SAMPLE DATA/.test(t));
+
+  // ---- 0.3.35: My Company navigation, complete demo company, company switching, persistence, import screen --------------------
+  await api('DELETE', '/demo/company?confirm=true');
+  await go('smb-home'); await ev(`window.confirm=()=>true`); await sleep(800); t = await text();
+  check('My Company navigation: Home, Modules, Import Data, Business Advisor, More', ['Home', 'Modules', 'Import Data', 'Business Advisor', 'More'].every((x) => t.slice(-160).includes(x)), t.slice(-160));
+  check('dashboard has a prominent Import Data button and Load Complete Demo Company', /Import Data/.test(t) && /Load Complete Demo Company/.test(t));
+  const realRevenue = /110 NOK/.test(t);
+  await clickText('Load Complete Demo Company', false); await sleep(5000); t = await text();
+  check('one click loads the complete demo company and selects it (DEMO banner, company bar)', /DEMO company/.test(t) && /Fjordbakeri AS \(Demo\)/.test(t) && (await ev(`localStorage.getItem('biapSmbCompany')`)) === 'demo', t.slice(60, 400));
+  check('demo dashboard shows 12-month figures, not the real company figures', /391,000 NOK/.test(t) && !/110 NOK/.test(t));
+  check('real company data untouched by demo load', realRevenue && JSON.stringify((await api('GET', '/datasets')).datasets || {}).includes('kpi'));
+  await go('smb-home'); await sleep(1500); t = await text();
+  check('selected company survives closing and reopening the app (reload)', /Fjordbakeri AS \(Demo\)/.test(t) && /391,000 NOK/.test(t));
+  await go('smb-advisor'); await sleep(3500); t = await text();
+  check('Business Advisor on the demo company shows executive summary, plans and evidence', /Executive/i.test(t) && /Medium/i.test(t) && /Short/i.test(t), t.slice(0, 300));
+  await shot(SHOT + '/advisor_demo.png');
+  await go('smb-modules'); await sleep(2000); t = await text();
+  check('Modules screen lists all nine modules', ['KPI', 'Financial Health', 'Pricing', 'Unit Economics', 'Campaign', 'Governance', 'Customer Journey', 'Voice of Customer', 'Customer Behaviour'].every((x) => t.includes(x)), t.slice(0, 300));
+  await go('smb-import'); await sleep(1500); t = await text();
+  check('Import Data screen offers Excel, CSV, PDF, Manual entry and Accounting', ['Excel', 'CSV', 'PDF', 'Manual', 'Accounting'].every((x) => t.includes(x)), t.slice(0, 300));
+  await shot(SHOT + '/import.png');
+  await go('smb-home'); await sleep(1500);
+  await clickText('Fjordbakeri AS (Demo)', false); await sleep(1200);
+  let dlg = await ev(`(document.querySelector('[role=dialog]')||document.body).innerText`);
+  check('company switch menu lists the real and the demo company', /Switch company/.test(dlg) && /My company/.test(dlg) && /Fjordbakeri AS \(Demo\)/.test(dlg), dlg.slice(0, 200));
+  await clickText('My company', false); await sleep(3500); t = await text();
+  check('switching to the real company shows its own data and no demo banner', !/DEMO company/.test(t) && /110 NOK/.test(t) && (await ev(`localStorage.getItem('biapSmbCompany')`)) === 'main', t.slice(60, 300));
+  await go('smb-companies'); await sleep(1800); t = await text();
+  check('company management lists both companies with Reset demo / Remove demo company', /My company/.test(t) && /Fjordbakeri AS \(Demo\)/.test(t) && /Reset demo data/.test(t) && /Remove demo company/.test(t), t.slice(0, 400));
+  await shot(SHOT + '/companies.png');
+  await clickText('Remove demo company', false); await sleep(2500);
+  check('removing the demo leaves the real company and its data', !((await api('GET', '/companies')).companies || []).some((c) => c.id === 'demo') && JSON.stringify((await api('GET', '/datasets')).datasets || {}).includes('kpi'));
 }
