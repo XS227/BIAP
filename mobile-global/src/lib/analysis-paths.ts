@@ -64,7 +64,7 @@ export function entryMode(value: unknown, moduleId: string): 'form' | 'file' | '
 }
 
 /** The nine module ids of the server's small-business service (kept equal to its field catalogue by a test). */
-export const SMB_MODULE_IDS = ['kpi', 'risk', 'pricing', 'unit_economics', 'campaign', 'governance', 'journey', 'voc', 'behavior'] as const;
+export const SMB_MODULE_IDS = ['kpi', 'risk', 'pricing', 'unit_economics', 'campaign', 'governance', 'journey', 'voc', 'behavior', 'cashflow'] as const;
 
 export function entryModule(value: unknown): string {
   return typeof value === 'string' && (SMB_MODULE_IDS as readonly string[]).includes(value) ? value : 'risk';

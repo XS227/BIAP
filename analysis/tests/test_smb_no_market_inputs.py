@@ -6,10 +6,16 @@ from global_markets.smb.fields import MODULES, ORDER
 
 MARKET_WORDS = re.compile(r"market[_ ]?(cap|value)|share[_ ]?price|stock[_ ]?price|ticker|beta|shares?_outstanding|dividend_yield|p_?e\b|ev_?ebitda", re.I)
 
+# The only market field: optional, listed companies only (Altman Z with market value). Every other path works without it (tests below).
+OPTIONAL_LISTED_ONLY = {("risk", "market_value_equity")}
+
 
 def test_no_module_asks_for_a_share_price_or_market_value():
     for mid in ORDER:
         for col in MODULES[mid].columns:
+            if (mid, col.name) in OPTIONAL_LISTED_ONLY:
+                assert col.required is False, (mid, col.name)               # My Company V2: an optional field for a listed company; never required
+                continue
             assert not MARKET_WORDS.search(col.name), (mid, col.name)
             assert not MARKET_WORDS.search(getattr(col, "label", "") or ""), (mid, col.name)
 
@@ -37,7 +43,7 @@ def test_full_statement_gives_a_score_without_any_market_field():
 
 
 def test_app_module_id_list_equals_the_servers_field_catalogue():
-    """mobile-global/src/lib/analysis-paths.ts lists the nine module ids used by the deep links; it must never drift from the server catalogue."""
+    """mobile-global/src/lib/analysis-paths.ts lists the module ids used by the deep links; it must never drift from the server catalogue."""
     import pathlib
     ts = (pathlib.Path(__file__).resolve().parents[2] / "mobile-global" / "src" / "lib" / "analysis-paths.ts").read_text(encoding="utf-8")
     block = re.search(r"SMB_MODULE_IDS = \[(.*?)\]", ts, re.S).group(1)
