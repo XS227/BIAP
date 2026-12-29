@@ -7,6 +7,7 @@ import { fetchGlobalStatus, type GlobalInstrument } from '@/lib/global-api';
 import { getGlobalMarketSelection, type GlobalMarketSelection } from '@/lib/global-market-selection';
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
 import { useWorkspace } from '@/lib/workspace';
+import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 
 const shortcuts=[
   ['📈','Market','Browse the selected exchange and run Kiasha scan','/market'],
@@ -44,7 +45,7 @@ export default function HomeScreen(){
   const feedColor=licensedFeed?Brand.positive:publicFallback?Brand.warning:marketCache?Brand.warning:colors.textSecondary;
   const feedLabel=licensedFeed?'Market feed':publicFallback?'EOD + cache':marketCache?'Market cache':'Market feed';
   return <SafeAreaView style={[styles.safe,{backgroundColor:colors.background}]}><ScrollView contentContainerStyle={styles.content}><View style={styles.max}>
-    <View style={styles.header}><Image source={BiapLogo} style={styles.logo} resizeMode="contain"/><View style={[styles.globalPill,{borderColor:Brand.primary}]}><Text style={styles.globalPillText}>GLOBAL</Text></View></View>
+    <View style={styles.header}><Image source={BiapLogo} style={styles.logo} resizeMode="contain"/><WorkspaceSwitcher/></View>
 
     <View style={[styles.hero,{backgroundColor:colors.backgroundElement,borderColor:colors.backgroundSelected}]}><Text style={styles.kicker}>BUSINESS & INVESTMENT ANALYSIS PLATFORM</Text><Text style={[styles.title,{color:colors.text}]}>BIAP Global</Text><Text style={[styles.body,{color:colors.textSecondary}]}>One BIAP engine across connected markets: six scoring agents — Fundamental, Risk, Forecast, Comparison, Quality and Liquidity — plus Evidence/Verification and Portfolio construction.</Text><View style={styles.heroActions}><Pressable onPress={()=>router.push('/market')} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Open Market</Text></Pressable><Pressable onPress={()=>router.push('/global')} style={[styles.secondary,{borderColor:Brand.primary}]}><Text style={styles.secondaryText}>Change country</Text></Pressable></View></View>
 

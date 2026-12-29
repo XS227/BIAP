@@ -1,7 +1,7 @@
 {
   "channel": "beta",
   "label": "BIAP Global – SMB Beta",
-  "version": "0.3.33",
-  "versionCode": 36,
+  "version": "0.3.34",
+  "versionCode": 37,
   "changes": ["SMB Beta test build: workspaces, My Company dashboard, management insights, scenarios, richer PDF and Excel reports"]
 }

@@ -13,6 +13,18 @@ export const WORKSPACE_TEXT: Record<WorkspaceId, { title: string; sub: string; i
   research: { title: 'BIAP Research', icon: '🔬', home: '/research', sub: 'Research environment (FDA): formula, component and coefficient experiments and agent performance comparison. Authorised users only.' },
 };
 
+export const WORKSPACE_SHORT: Record<WorkspaceId, string> = { markets: 'Markets', smb: 'My Company', research: 'Research' };
+
+export type SwitcherOption = { id: WorkspaceId; label: string; icon: string; active: boolean; enabled: boolean; note: string };
+/** The three rows of the workspace menu. Research stays visible but disabled when the server does not allow it. */
+export function switcherOptions(active: WorkspaceId, allowed: WorkspaceId[], list: WorkspaceInfo[] | null): SwitcherOption[] {
+  return WORKSPACE_IDS.map((id) => {
+    const enabled = allowed.includes(id);
+    const reason = list?.find((w) => w.id === id)?.reason || (id === 'research' ? (list ? 'Authorised users only' : 'Could not be confirmed (server unreachable)') : '');
+    return { id, label: WORKSPACE_SHORT[id], icon: WORKSPACE_TEXT[id].icon, active: id === active, enabled, note: enabled ? '' : reason };
+  });
+}
+
 export function isWorkspaceId(v: unknown): v is WorkspaceId { return typeof v === 'string' && (WORKSPACE_IDS as string[]).includes(v); }
 
 /** Stored value -> a valid workspace id or null (anything else, including old or tampered values, is ignored). */

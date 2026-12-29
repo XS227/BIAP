@@ -16,6 +16,22 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   check('choice is stored', (await ev(`localStorage.getItem('biapWorkspace')`)) === 'smb');
   await go(''); t0 = await text();
   check('stored workspace opens the My Company dashboard after reload (nine module cards)', /Financial Health|Financial health/.test(t0) && /Voice of Customer|Voice of customer/.test(t0) && /Unit Economics|Unit economics/.test(t0), t0.slice(0, 400));
+  // workspace switcher in the header: shows the active name, opens a three-workspace menu, switches without touching data
+  const dsBefore = JSON.stringify(await api('GET', '/dashboard').catch(() => null));
+  check('My Company header shows the active workspace name', /MY COMPANY ▾/.test(await text()));
+  await clickText('MY COMPANY ▾', false); await sleep(1200); t0 = await ev(`(document.querySelector('[role=dialog]')||document.body).innerText`);
+  check('switcher menu lists Markets, My Company and Research (Research disabled)', /Change Workspace/.test(t0) && /Markets/.test(t0) && /Research/.test(t0) && /licensed|authorised/i.test(t0), t0.slice(0, 300));
+  await clickText('Research', false); await sleep(600);
+  check('choosing the disabled Research does nothing', (await ev(`localStorage.getItem('biapWorkspace')`)) === 'smb');
+  await clickText('Markets', false); await sleep(1800); t0 = await text();
+  check('switching to Markets stores it and shows the Markets home with its own switcher', (await ev(`localStorage.getItem('biapWorkspace')`)) === 'markets' && /MARKETS ▾/.test(t0) && /Core workflows/.test(t0), t0.slice(0, 200));
+  await go(''); t0 = await text();
+  check('Markets choice survives closing and reopening', /MARKETS ▾/.test(t0) && /Core workflows/.test(t0));
+  await clickText('MARKETS ▾', false); await sleep(500); await clickText('My Company', false); await sleep(2000);
+  check('switching back to My Company shows the dashboard', /MY COMPANY ▾/.test(await text()) && (await ev(`localStorage.getItem('biapWorkspace')`)) === 'smb');
+  for (let i = 0; i < 3; i++) { await clickText('MY COMPANY ▾', false); await sleep(400); await clickText('Markets', false); await sleep(1200); await clickText('MARKETS ▾', false); await sleep(400); await clickText('My Company', false); await sleep(1200); }
+  check('repeated switching stays consistent', (await ev(`localStorage.getItem('biapWorkspace')`)) === 'smb' && /MY COMPANY ▾/.test(await text()));
+  check('saved data unchanged by switching', JSON.stringify(await api('GET', '/dashboard').catch(() => null)) === dsBefore);
   await shot(SHOT + '/dashboard.png');
   await go('smb-data');
   for (const m of ['risk', 'kpi', 'pricing', 'unit_economics', 'campaign', 'governance', 'journey', 'voc', 'behavior']) await api('DELETE', '/datasets/' + m);

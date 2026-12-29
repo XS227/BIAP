@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { parseStoredWorkspace, parseWorkspaceList, allowedWorkspaces, resolveWorkspace, needsChoice, tabsFor, isTabVisible, WORKSPACE_IDS } from '../src/lib/workspace.ts';
+import { parseStoredWorkspace, parseWorkspaceList, allowedWorkspaces, resolveWorkspace, needsChoice, tabsFor, isTabVisible, WORKSPACE_IDS, switcherOptions } from '../src/lib/workspace.ts';
 import { SMB_MODULE_CARDS, tileText, cardStatus, sortAlerts } from '../src/lib/smb-dash-format.ts';
 
 const list = (research) => parseWorkspaceList({ workspaces: [{ id: 'markets', title: 'M', allowed: true }, { id: 'smb', title: 'S', allowed: true }, { id: 'research', title: 'R', allowed: research, reason: research ? undefined : 'not authorised' }], default: 'markets' });
@@ -71,4 +71,35 @@ test('card status and alert order', () => {
 test('every new smb route is registered in both tab layouts', () => {
   const native = readFileSync('src/components/app-tabs.tsx', 'utf8'), web = readFileSync('src/components/app-tabs.web.tsx', 'utf8');
   for (const r of ['workspace', 'smb-home', 'smb-module', 'research']) { assert.ok(native.includes(`name="${r}"`), r); assert.ok(web.includes(`name="${r}"`), r); }
+});
+
+test('switcher menu lists all three workspaces, marks the active one, disables Research without permission', () => {
+  const l = list(false); const allowed = allowedWorkspaces(l);
+  const o = switcherOptions('smb', allowed, l);
+  assert.deepEqual(o.map((x) => x.label), ['Markets', 'My Company', 'Research']);
+  assert.deepEqual(o.map((x) => x.active), [false, true, false]);
+  assert.deepEqual(o.map((x) => x.enabled), [true, true, false]);
+  assert.match(o[2].note, /not authorised/);
+  assert.equal(switcherOptions('smb', allowedWorkspaces(null), null)[2].enabled, false); // server unreachable: never offered
+  assert.equal(switcherOptions('research', allowedWorkspaces(list(true)), list(true))[2].enabled, true);
+});
+
+test('repeated switching and reopening the app keep the last allowed choice, tabs follow, nothing else is involved', () => {
+  const l = list(true); const allowed = allowedWorkspaces(l);
+  let stored = null;
+  for (const id of ['markets', 'smb', 'research', 'smb', 'markets', 'research', 'smb']) {
+    stored = parseStoredWorkspace(id); // what chooseWorkspace writes
+    const w = resolveWorkspace(parseStoredWorkspace(stored), allowed); // after closing and reopening
+    assert.equal(w, id);
+    assert.ok(tabsFor(w).length >= 2 && isTabVisible(w, 'more'));
+  }
+  // access withdrawn on the server: a stored Research choice falls back to Markets
+  assert.equal(resolveWorkspace('research', allowedWorkspaces(list(false))), 'markets');
+});
+
+test('the switcher is on the main screen of all three workspaces and Change Workspace stays in More and Profile', () => {
+  const r = (f) => readFileSync(new URL(`../src/app/${f}`, import.meta.url), 'utf8');
+  for (const f of ['index.tsx', 'smb-home.tsx', 'research.tsx']) assert.match(r(f), /<WorkspaceSwitcher\s*\/>/, f);
+  assert.doesNotMatch(r('index.tsx'), />GLOBAL</);
+  assert.match(r('more.tsx'), /\/workspace/); assert.match(r('profile.tsx'), /Change workspace/);
 });

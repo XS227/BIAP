@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Brand, Fonts } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, useSmbColors, useSmbLang } from '@/components/smb-ui';
+import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { smbDashboard, type Dashboard } from '@/lib/smb-api-dash';
 import { SMB_MODULE_CARDS, cardStatus, sortAlerts, tileText } from '@/lib/smb-dash-format';
 
@@ -27,6 +28,7 @@ export default function SmbHomeScreen() {
   const alerts = sortAlerts(d?.alerts || []);
   const sevColor = (s: string) => (s === 'high' ? Brand.negative : s === 'medium' ? Brand.warning : colors.textSecondary);
   return <SmbScreen title="My Company" lang={lang} busy={busy}>
+    <View style={{ alignItems: 'flex-end' }}><WorkspaceSwitcher /></View>
     {d?.sample ? <SmbCard tone={Brand.warning}><SmbText bold>Sample data</SmbText><SmbText secondary small>The figures below come from sample (demo) data, not from your company.</SmbText></SmbCard> : null}
     {msg ? <SmbCard tone={Brand.negative}><SmbText color={Brand.negative}>{msg}</SmbText><SmbButton label="Try again" onPress={() => void load()} /></SmbCard> : null}
     <SmbGrid>{TILES.map((t) => {
