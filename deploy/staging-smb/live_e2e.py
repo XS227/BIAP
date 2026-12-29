@@ -108,5 +108,42 @@ st, r = call("PUT", "/datasets/kpi", {"rows": kr, "source": "demo"}); st2, c = c
 check("sample data is flagged as sample", st == 200 and r.get("saved") and c.get("sample") is True)
 check("sample is never offered to real data", call("GET", "/suggestions/unit_economics?period=" + kr[0]["period"])[1]["suggestions"] == [])
 
+# ---- v0.3.33: insights, dashboard, advisor, scenario, workspaces, currency lock, Excel dashboard
+for m in MODS: call("DELETE", f"/datasets/{m}")
+call("PUT", "/profile", {"currency": "NOK"})
+for m in MODS: call("PUT", f"/datasets/{m}", {"filename": f"{m}.csv", "contentBase64": b64(REPO / SRC[m])})
+st, w = call("GET", "/workspaces"); ws = {x["id"]: x for x in w.get("workspaces", [])}
+check("workspaces: markets and smb allowed, research refused for this user", st == 200 and ws["markets"]["allowed"] and ws["smb"]["allowed"] and not ws["research"]["allowed"], w)
+st, d = call("GET", "/dashboard"); t = d.get("tiles", {})
+kr = csvrows(SRC["kpi"]); check("dashboard: revenue tile is the latest KPI revenue", st == 200 and close(t["revenue"]["value"], float(kr[-1]["revenue"]), 0.01) and t["revenue"]["period"] == kr[-1]["period"], t.get("revenue"))
+call("DELETE", "/datasets/risk"); st, d2 = call("GET", "/dashboard")
+check("dashboard: missing data is null with a reason, never 0", d2["tiles"]["liquidity"]["value"] is None and d2["tiles"]["liquidity"]["reason"] and d2["tiles"]["health"]["value"] is None)
+call("PUT", "/datasets/risk", {"filename": "risk.csv", "contentBase64": b64(REPO / SRC["risk"])})
+for m in MODS:
+    st, i = call("GET", f"/insights/{m}")
+    ok = st == 200 and i.get("available") and all(k in i for k in ("executiveSummary", "keyFindings", "positive", "risks", "periodComparison", "actions", "missingInformation", "improve"))
+    check(f"insights: all sections for {m}", ok, i if not ok else "")
+st, i = call("GET", "/insights/risk"); txt = json.dumps(i).lower()
+check("insights: Z'' safe zone is not called a guarantee", "guarantee" in txt and "not a guarantee" in txt)
+st, a = call("GET", "/advisor"); check("advisor: nine modules, forecast withheld (3 months), estimates labelled", st == 200 and len(a["modulesUsed"]) == 9 and not a["forecast"]["available"] and any(x["basis"] == "estimated" for x in a["metrics"]))
+before = call("GET", "/datasets/kpi")[1]
+st, sc = call("POST", "/scenario", {"changes": {"priceChangePct": 10}})
+check("scenario: labelled Simulation, assumptions listed", st == 200 and sc.get("simulation") is True and "Simulation" in sc.get("label", "") and sc.get("assumptions"), sc)
+check("scenario: saved data unchanged", call("GET", "/datasets/kpi")[1] == before)
+check("scenario: nonsense refused", call("POST", "/scenario", {"changes": {"priceChangePct": -100}})[0] == 422)
+st, r = call("PUT", "/profile", {"currency": "EUR"})
+check("currency change with saved data needs a decision (409), nothing changed", st == 409 and r.get("needsDecision") and call("GET", "/profile")[1]["profile"]["currency"] == "NOK", r)
+st, r = call("PUT", "/profile", {"currency": "EUR", "currencyAction": "convert"}); check("convert without a rate refused", st == 422)
+st, r = call("PUT", "/profile", {"currency": "EUR", "currencyAction": "convert", "rate": 0.1})
+k2 = call("GET", "/datasets/kpi")[1]; check("convert uses only the typed rate (revenue x 0.1, customers untouched)", st == 200 and close(float(k2["rows"][0]["revenue"]), round(float(kr[0]["revenue"]) * 0.1, 2), 0.01) and float(k2["rows"][0]["customers"]) == float(kr[0]["customers"]), k2["rows"][0])
+check("new currencies accepted (ISK)", call("PUT", "/profile", {"currency": "ISK", "currencyAction": "relabel"})[0] == 200)
+st, x = call("POST", "/export/xlsx"); ok = False
+if st == 200:
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(base64.b64decode(x["contentBase64"]))); ok = wb.sheetnames[0] == "Executive Dashboard" and sum(len(w_._charts) for w_ in wb.worksheets) >= 8
+check("Excel: Executive Dashboard first sheet, charts present", ok)
+call("PUT", "/profile", {"currency": "NOK", "currencyAction": "relabel"})
+check("unverified accounting systems listed as Not connected", all(o["status"] == "Not connected" for o in call("GET", "/connections")[1].get("notConnectedSystems", [])) and call("GET", "/connections")[1].get("notConnectedSystems"))
+
 for m in MODS: call("DELETE", f"/datasets/{m}")
 print(f"{sum(results)}/{len(results)} checks passed"); sys.exit(0 if all(results) else 1)

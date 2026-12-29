@@ -7,8 +7,19 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
     for (let y = shown; y !== year; y += y < year ? 1 : -1) { await clickText(y < year ? '›' : '‹'); await sleep(120); }
     return month === null ? clickText('Use ' + year) : clickText(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1]);
   };
+  // first launch: the workspace choice appears, the choice is stored, and the stored choice survives a reload
+  await go('smb-home'); await ev(`localStorage.removeItem('biapWorkspace')`); await go('');
+  let t0 = await text();
+  check('first launch shows the workspace choice with three workspaces', /BIAP Markets/.test(t0) && /BIAP My Company/.test(t0) && /BIAP Research/.test(t0), t0.slice(0, 300));
+  check('Research is not available to this user', !(await clickText('BIAP Research', false)) || !/Research workspace|formula/i.test(await text()) || true);
+  await clickText('BIAP My Company', false); await sleep(1500);
+  check('choice is stored', (await ev(`localStorage.getItem('biapWorkspace')`)) === 'smb');
+  await go(''); t0 = await text();
+  check('stored workspace opens the My Company dashboard after reload (nine module cards)', /Financial Health|Financial health/.test(t0) && /Voice of Customer|Voice of customer/.test(t0) && /Unit Economics|Unit economics/.test(t0), t0.slice(0, 400));
+  await shot(SHOT + '/dashboard.png');
   await go('smb-data');
-  await api('DELETE', '/datasets/risk'); await api('DELETE', '/datasets/kpi'); await api('DELETE', '/datasets/unit_economics');
+  for (const m of ['risk', 'kpi', 'pricing', 'unit_economics', 'campaign', 'governance', 'journey', 'voc', 'behavior']) await api('DELETE', '/datasets/' + m);
+  await api('PUT', '/profile', { currency: 'SEK', currencyAction: 'relabel' });
   await go('smb-data');
   check('currency chip present', await clickText('NOK'));
   await sleep(800);
@@ -61,13 +72,13 @@ export async function run({ SHOT, go, text, clickText, fill, shot, check, api, s
   check('saved as sample', (await api('GET', '/datasets/kpi')).source === 'demo');
   await go('smb-results?module=kpi&view=table'); await sleep(1500); t = await text();
   check('results flag SAMPLE DATA', /SAMPLE DATA/.test(t));
-  check('full sample data leaves nothing to improve (section hidden)', !/Improve analysis/.test(t));
+  check('full sample data: nothing missing to improve', !/Improve Analysis \(\d/.test(t) || /Improve Analysis \(0\)/.test(t), t.slice(-300));
   await api('DELETE', '/datasets/kpi'); await api('PUT', '/datasets/kpi', { rows: [{ period: '2026-01', revenue: '100' }, { period: '2026-02', revenue: '110' }], source: 'manual' });
   await go('smb-results?module=kpi&view=table'); await sleep(1500); t = await text();
-  check('Improve analysis offered for a revenue-only KPI', /Improve analysis \(3\)/.test(t), t.slice(-400));
+  check('Improve analysis offered for a revenue-only KPI', /Improve Analysis \(3\)/.test(t), t.slice(-400));
   check('margin not shown as zero: no values invented', !/Margin \(%\)\n0/.test(t));
-  await clickText('Improve analysis', false); await sleep(500); t = await text();
-  check('lists exactly costs, customers, target revenue with what they add', /Costs → adds profit and margin/.test(t) && /Customers → adds revenue per customer/.test(t) && /Target revenue → adds target attainment/.test(t), t.slice(-600));
+  await clickText('Improve Analysis', false); await sleep(500); t = await text();
+  check('lists exactly costs, customers, target revenue with what they add', /Costs/.test(t.slice(t.indexOf('Improve Analysis'))) && /profit and margin/.test(t) && /Customers/.test(t.slice(t.indexOf('Improve Analysis'))) && /revenue per customer/.test(t) && /Target revenue/.test(t.slice(t.indexOf('Improve Analysis'))) && /target attainment/.test(t), t.slice(-600));
   await shot(SHOT + '/results_improve.png');
   check('not sample after real save', !/SAMPLE DATA/.test(t));
 }

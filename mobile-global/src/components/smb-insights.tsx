@@ -1,3 +1,4 @@
+import { readableField } from '@/lib/smb-format';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -40,10 +41,10 @@ export function SmbInsights({ insight, title }: { insight: Insight | null; title
     <SmbCard>{head('actions', 'Recommended Actions', insight.actions.length)}{open.actions ? (insight.actions.length ? (['short', 'long'] as const).map((h) => { const a = insight.actions.filter((x) => x.horizon === h); return a.length ? <View key={h}><SmbText small bold>{h === 'short' ? 'Short term' : 'Longer term'}</SmbText>{a.map((x, i) => <SmbText key={i} small>{x.priority}. {x.text}</SmbText>)}</View> : null; })
       : <SmbText small secondary>No action is suggested by the rules for these data.</SmbText>) : null}
       {open.actions ? <SmbText small secondary>Options to weigh, not instructions.</SmbText> : null}</SmbCard>
-    <SmbCard>{head('missing', 'Missing Information', insight.missingInformation.length)}{open.missing ? (insight.missingInformation.length ? insight.missingInformation.map((m, i) => <SmbText key={i} small>• {m.field}: needed for {m.neededFor}</SmbText>) : <SmbText small secondary>Nothing required is missing.</SmbText>) : null}</SmbCard>
+    <SmbCard>{head('missing', 'Missing Information', insight.missingInformation.length)}{open.missing ? (insight.missingInformation.length ? insight.missingInformation.map((m, i) => <SmbText key={i} small>• {readableField(m.field)}: needed for {m.neededFor}</SmbText>) : <SmbText small secondary>Nothing required is missing.</SmbText>) : null}</SmbCard>
     <SmbCard>{head('improve', 'Improve Analysis', insight.improve.length)}{open.improve ? <>
       <SmbText small secondary>Optional details that would add more results. Nothing is estimated: a result that lacks its inputs stays empty.</SmbText>
-      {insight.improve.map((m, i) => <SmbText key={i} small>• {m.field}: unlocks {m.unlocks}</SmbText>)}
+      {insight.improve.map((m, i) => <SmbText key={i} small>• {readableField(m.field)}: unlocks {m.unlocks}</SmbText>)}
       <SmbButton label="Enter more data" onPress={() => router.push('/smb-data' as never)} /></> : null}</SmbCard>
     {(insight.limits || []).length ? <SmbText small secondary>Limits: {insight.limits.join(' ')}</SmbText> : null}
   </View>;

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -6,6 +6,7 @@ import { BiapLogo, Brand, Colors, Fonts, Radius, Spacing, BottomTabInset, MaxCon
 import { fetchGlobalStatus, type GlobalInstrument } from '@/lib/global-api';
 import { getGlobalMarketSelection, type GlobalMarketSelection } from '@/lib/global-market-selection';
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
+import { useWorkspace } from '@/lib/workspace';
 
 const shortcuts=[
   ['📈','Market','Browse the selected exchange and run Kiasha scan','/market'],
@@ -15,6 +16,9 @@ const shortcuts=[
 ] as const;
 
 export default function HomeScreen(){
+  const ws=useWorkspace();
+  // the home screen follows the chosen workspace: My Company opens its dashboard, Research its shell; Markets stays here
+  useEffect(()=>{ if(!ws.loaded||!ws.stored)return; if(ws.workspace==='smb')router.replace('/smb-home' as never); else if(ws.workspace==='research')router.replace('/research' as never); },[ws.loaded,ws.stored,ws.workspace]);
   const colors=useColorScheme()==='dark'?Colors.dark:Colors.light;
   const[market,setMarket]=useState<GlobalMarketSelection|null>(null);
   const[company,setCompany]=useState<GlobalInstrument|null>(null);

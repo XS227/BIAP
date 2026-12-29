@@ -71,7 +71,7 @@ export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ provi
 export type ConnectionRow = { provider: string; label: string; kind: 'oauth2' | 'grant' | 'token'; country: string; configured: boolean; connected: boolean; needsReconnect: boolean; connectedAt?: string | null; expiresAt?: number | null; readOnly: boolean; lastSyncAt?: string | null; company?: { id: string; name?: string } | string | null; sandbox?: { available: boolean; note: string }; credentialsMissing?: string[] };
 export type CompanyChoice = { id: string; name: string; orgNumber?: string | null };
 export type Proposal = { module: string; fields: Record<string, number | string>; stillMissing: string[]; confirmationRequired: boolean; note?: string; provider?: string; accountsRead?: number; balancesRead?: number };
-export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; note: string }>('/connections', {}, lang);
+export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; notConnectedSystems?: { provider: string; label?: string; status: string; note?: string }[]; note: string }>('/connections', {}, lang);
 export const smbConnectStart = (provider: string, employeeToken?: string, lang: SmbLang = 'en') =>
   call<{ authorizeUrl?: string; connected?: boolean }>(`/connections/${encodeURIComponent(provider)}/start`, { method: 'POST', body: JSON.stringify({ employeeToken: employeeToken || null }) }, lang);
 export const smbImport = (provider: string, module: 'risk' | 'kpi', period: string, company?: string, lang: SmbLang = 'en') =>

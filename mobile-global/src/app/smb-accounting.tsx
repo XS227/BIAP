@@ -14,6 +14,7 @@ export default function SmbAccountingScreen() {
   const colors = useSmbColors();
   const t = (k: Parameters<typeof smbText>[1]) => smbText(lang, k);
   const [rows, setRows] = useState<ConnectionRow[] | null>(null);
+  const [others, setOthers] = useState<{ provider: string; label?: string; status: string; note?: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [employeeToken, setEmployeeToken] = useState('');
@@ -28,7 +29,7 @@ export default function SmbAccountingScreen() {
 
   const load = useCallback(async () => {
     setBusy(true);
-    try { setRows((await smbConnections(lang)).connections); } catch (e) { setRows(null); setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
+    try { const r = await smbConnections(lang); setRows(r.connections); setOthers(r.notConnectedSystems || []); } catch (e) { setRows(null); setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); }
   }, [lang]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(''); try { await fn(); } catch (e) { setMsg(e instanceof Error ? e.message : t('serverError')); } finally { setBusy(false); } };
@@ -109,6 +110,11 @@ export default function SmbAccountingScreen() {
       {proposal.stillMissing.map((k) => <View key={k} style={smbStyles.field}><SmbText small bold>{readableField(k)}</SmbText>{input(values[k] || '', (v) => setValues({ ...values, [k]: v }))}</View>)}
       <View style={smbStyles.rowWrap}><SmbChip label={`${confirmed ? '☑' : '☐'} ${t('accProposalCheck')}`} on={confirmed} onPress={() => setConfirmed(!confirmed)} /></View>
       <SmbButton label={t('accSaveProposal')} onPress={() => void save()} disabled={busy || !confirmed} tone={Brand.positive} />
+    </SmbCard> : null}
+    {others.length ? <SmbCard>
+      <SmbText bold>Other systems</SmbText>
+      <SmbText small secondary>No verified API is built for these. They are shown only so the status is clear: they are not connected, and no connection is simulated.</SmbText>
+      {others.map((o) => <View key={o.provider} style={smbStyles.field}><SmbText small bold>{o.label || o.provider} · {o.status}</SmbText>{o.note ? <SmbText small secondary>{o.note}</SmbText> : null}</View>)}
     </SmbCard> : null}
   </SmbScreen>;
 }
