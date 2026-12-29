@@ -287,6 +287,8 @@ def profile_assessment(profile: InvestorProfile) -> dict:
         "capital": profile.capital,
         "baseCurrency": profile.base_currency,
         "notes": "Suitability profile affects portfolio fit, not the underlying Kiasha stock score.",
+        "drawdownNote": ("The drawdown tolerance is compared with each stock's HISTORICAL maximum drawdown and only lowers its portfolio fit. "
+                         "It is not a cap on future losses and no portfolio is guaranteed to stay within it."),
     }
 
 

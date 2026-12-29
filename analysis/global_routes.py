@@ -67,7 +67,7 @@ class PortfolioProfileRequest(BaseModel):
     riskTolerance: str = Field(default="medium", min_length=2, max_length=32)
     horizon: str = Field(default="5y", min_length=1, max_length=32)
     allowedCountries: list[str] = Field(default_factory=list, max_length=40)
-    allowedExchanges: list[str] = Field(default_factory=list, max_length=80)
+    allowedExchanges: list[str] = Field(default_factory=list, max_length=4)       # the portfolio compares at most four exchanges
     maxPositionPct: float = Field(default=10.0, gt=0, le=100)
     maxCountryPct: float = Field(default=40.0, gt=0, le=100)
     maxSectorPct: float = Field(default=30.0, gt=0, le=100)
