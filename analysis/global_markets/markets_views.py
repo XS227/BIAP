@@ -1,0 +1,131 @@
+"""Labelled, additive display facts for the live analysis payload (Markets).
+
+Everything here is derived from fields the pipeline already stores; nothing is estimated and nothing changes a vote, score,
+tier, threshold or evidence gate. A value that is not in the source stays ``None`` with a stated reason, never a stand-in.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+_SECTOR_SCOPE = "same_sector_scan_median"
+
+
+def _num(value: Any) -> Optional[float]:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v and abs(v) != float("inf") else None
+
+
+def comparison_view(company, signals) -> dict:
+    """What the Comparison Agent compared against, and whether it abstained.
+
+    ABSTAIN  = no usable peer benchmark: the agent gives no vote (confidence <= 0.25) and the call must not read it as a view.
+    NEUTRAL  = a valid sector comparison whose result sits inside the neutral band (vote 0.0 at normal confidence).
+    """
+    raw = company.raw_provider_fields or {}
+    signal = next((s for s in signals if getattr(s, "agent", None) == "comparison"), None)
+    pe, median = _num(company.pe), _num(company.sector_pe)
+    scope_raw = raw.get("peer_pe_benchmark_scope")
+    count = raw.get("peer_pe_benchmark_count")
+    exchange_median = _num(raw.get("exchange_pe_median_informational"))
+    has_benchmark = median is not None and median > 0 and pe is not None and pe > 0
+    if signal is None or (signal.confidence <= 0.25 and signal.vote == 0.0):
+        outcome = "ABSTAIN"
+    elif signal.vote > 0:
+        outcome = "FAVOURABLE"
+    elif signal.vote < 0:
+        outcome = "UNFAVOURABLE"
+    else:
+        outcome = "NEUTRAL"
+    reasoning = "" if signal is None else str(signal.reasoning)
+    metric = "P/E" if has_benchmark and outcome != "ABSTAIN" else ("P/B" if outcome != "ABSTAIN" and "P/B" in reasoning
+                                                                     else "P/S" if outcome != "ABSTAIN" and "P/S" in reasoning else None)
+    if scope_raw == _SECTOR_SCOPE and has_benchmark:
+        scope = "SECTOR"
+    elif has_benchmark:
+        scope = "BENCHMARK_SCOPE_UNSTATED"
+    elif exchange_median is not None:
+        scope = "MARKET_WIDE_CONTEXT_ONLY"
+    else:
+        scope = "NONE"
+    discount = None if not has_benchmark else round((median - pe) / median * 100.0, 1)
+    return {
+        "outcome": outcome,
+        "comparedMetric": metric,
+        "scope": scope,
+        "scopeLabel": {
+            "SECTOR": "Same-sector peers in BIAP's daily deep-analysis sample",
+            "BENCHMARK_SCOPE_UNSTATED": "A peer benchmark exists but its scope is not recorded",
+            "MARKET_WIDE_CONTEXT_ONLY": "Market-wide median shown as context only; it is not a sector comparison and was not used",
+            "NONE": "No peer benchmark available",
+        }[scope],
+        "sector": raw.get("benchmark_sector") or company.sector,
+        "sectorSource": raw.get("sector_source"),
+        "peerCount": count if isinstance(count, int) and not isinstance(count, bool) else None,
+        "ownPe": pe,
+        "sectorMedianPe": median if has_benchmark else None,
+        "marketWideMedianPe": exchange_median,
+        "discountToMedianPct": discount,
+        "averagePe": None,
+        "averagePeNote": "Only the median is stored by the benchmark; an average is not computed.",
+        "peerNames": None,
+        "peerNamesNote": "The benchmark stores the peer count, not the peer list.",
+        "benchmarkFreshnessFactor": _num(raw.get("peer_benchmark_freshness_factor")),
+        "peerScanCacheState": raw.get("peer_scan_cache_state"),
+        "agentVote": None if signal is None else signal.vote,
+        "agentConfidence": None if signal is None else signal.confidence,
+        "agentReasoning": None if signal is None else signal.reasoning,
+    }
+
+
+def dividend_view(company) -> dict:
+    """Zero dividends are a fact; a missing yield is unknown. Never show one as the other."""
+    y, dps = _num(company.dividend_yield_pct), _num(company.dividend_per_share)
+    derived = [d for d in (company.raw_provider_fields or {}).get("derived_metrics", []) if str(d).startswith("dividend_yield_pct=")]
+    if y is None and dps is None:
+        return {"status": "UNAVAILABLE", "yieldPct": None, "dividendPerShare": None,
+                "note": "No dividend figure in the sources; this is not a statement that the company pays no dividend."}
+    if (dps is not None and dps == 0.0) or (y is not None and y == 0.0):
+        return {"status": "ZERO_REPORTED", "yieldPct": 0.0 if y is None else y, "dividendPerShare": dps,
+                "note": "A zero dividend was reported by the source."}
+    return {"status": "PAYS", "yieldPct": y, "dividendPerShare": dps,
+            "derivedFromDividendPerShare": bool(derived),
+            "note": "Derived from annual dividend per share and price." if derived else "Reported by the source."}
+
+
+def beta_view(company) -> dict:
+    b = _num(company.beta)
+    if b is None:
+        return {"status": "UNAVAILABLE", "value": None,
+                "note": "Beta needs an index series and enough price history; none is stored, so none is shown."}
+    return {"status": "AVAILABLE", "value": b, "note": "As supplied by the source; the benchmark index is not recorded."}
+
+
+def _age_days(iso: Optional[str], now: datetime) -> Optional[float]:
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    t = t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    return round(max(0.0, (now - t).total_seconds() / 86400.0), 1)
+
+
+def live_freshness_view(company, evidence, fundamental_evidence: Optional[dict], now: Optional[datetime] = None) -> dict:
+    """Price, statement and peer freshness stated separately (live analysis; the stored-scan twin is decision_overlay)."""
+    now = now or datetime.now(timezone.utc)
+    fe = fundamental_evidence if isinstance(fundamental_evidence, dict) else {}
+    raw = company.raw_provider_fields or {}
+    return {
+        "basis": "live_analysis",
+        "price": {"observedAt": company.price_observed_at, "ageDays": _age_days(company.price_observed_at, now), "limitDays": 7.0},
+        "statements": {"kind": "annual", "periodEnd": company.filing_period_end,
+                       "periodAgeDays": fe.get("fundamentalPeriodAgeDays"), "tier": fe.get("freshnessTier"),
+                       "label": fe.get("freshness"), "limitDays": 550.0, "fullScoreUntilDays": 450.0},
+        "peers": {"freshnessFactor": _num(raw.get("peer_benchmark_freshness_factor")),
+                  "scanCacheState": raw.get("peer_scan_cache_state")},
+        "evidenceScore": getattr(evidence, "freshness_score", None),
+        "evidenceScoreNote": "Evidence freshness score = the lower of the price and statement scores; a statement scores 1.0 for any annual period up to 450 days old.",
+    }

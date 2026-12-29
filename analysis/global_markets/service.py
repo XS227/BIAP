@@ -17,6 +17,7 @@ from statistics import median
 from typing import Iterable, Optional
 
 from . import decision_logic
+from . import markets_views
 from .advanced_agents import run_advanced_agents
 from .agents import PortfolioCandidate, evidence_agent, portfolio_agent
 from .evidence_contract import fundamental_evidence_contract
@@ -909,6 +910,12 @@ def _analysis_payload(
         "sourcePlan": _source_plan_payload(enriched.country),
         "evidence": asdict(evidence),
         "fundamentalEvidence": fundamental_evidence,
+        "marketViews": {
+            "freshness": markets_views.live_freshness_view(enriched, evidence, fundamental_evidence),
+            "comparison": markets_views.comparison_view(enriched, signals),
+            "dividend": markets_views.dividend_view(enriched),
+            "beta": markets_views.beta_view(enriched),
+        },
         "distress": asdict(distress),
         "creditScoring": credit_scoring,
         "governance": asdict(governance),
