@@ -30,7 +30,7 @@ export function groupDigits(n: number, decimals = 0): string {
   return `${n < 0 ? '−' : ''}${i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}${d ? `,${d}` : ''}`;
 }
 export function formatValue(v: number | null | undefined, unit: Unit, currency?: string, short = false): string {
-  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  if (v === null || v === undefined || Number.isNaN(v)) return 'N/A';
   if (unit === 'pct') return `${groupDigits(v, 1)} %`;
   if (unit === 'x') return `${groupDigits(v, 2)}×`;
   if (unit === 'money') return `${short ? compact(v) : groupDigits(v)}${currency ? `\u00a0${currency}` : ''}`;
@@ -124,7 +124,7 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[]): ChartSpec
   if (moduleId === 'journey') {
     const st: Row[] = result.stages || [];
     out.push({ kind: 'funnel', id: 'journey-funnel', title: 'Customer journey funnel', labels: st.map((s) => String(s.stage)), values: st.map((s) => num(s.users) || 0),
-      notes: st.map((s, i) => (i === 0 ? 'Start' : `${s.stepConversionPct ?? '—'} % continue · ${s.dropOffPct ?? '—'} % drop off`)) });
+      notes: st.map((s, i) => (i === 0 ? 'Start' : `${s.stepConversionPct ?? 'N/A'} % continue · ${s.dropOffPct ?? 'N/A'} % drop off`)) });
   }
   if (moduleId === 'behavior') {
     const cs: Row[] = result.cohorts || [];

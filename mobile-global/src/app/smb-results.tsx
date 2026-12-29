@@ -63,7 +63,7 @@ export default function SmbResultsScreen() {
   const exportPdf = async () => {
     setBusy(true); setMsg(t('exporting'));
     try {
-      const riskSections = result?.module === 'risk' ? (result.years || []).map((y: any) => ({ title: `${y.period} · ${y.currency}`, rows: [{ label: 'Altman Z″', value: y.altman?.available ? `${formatMetric(y.altman.value, '')} (${y.altman.zone})` : '—' }, ...(y.ratios || []).filter((r: any) => r.available).map((r: any) => ({ label: r.name?.en || r.id, value: formatMetric(r.value, r.unit) }))] })) : sections;
+      const riskSections = result?.module === 'risk' ? (result.years || []).map((y: any) => ({ title: `${y.period} · ${y.currency}`, rows: [{ label: 'Altman Z″', value: y.altman?.available ? `${formatMetric(y.altman.value, '')} (${y.altman.zone})` : `N/A${y.altman?.missing?.length ? ` (needs: ${readableList(y.altman.missing)})` : ''}` }, ...(y.ratios || []).map((r: any) => ({ label: r.name?.en || r.id, value: r.available === false ? `N/A${r.missing?.length ? ` (needs: ${readableList(r.missing)})` : ''}` : formatMetric(r.value, r.unit) }))] })) : sections;
       const html = reportHtml({ title: `BIAP My Company: ${title}`, company: currency ? `Currency ${currency}` : '', sections: riskSections, charts, notice: smbText(lang, 'notice'), generated: new Date().toISOString().slice(0, 10) });
       if (Platform.OS === 'web') { await Print.printAsync({ html }); setMsg(''); return; }
       const f = await Print.printToFileAsync({ html });

@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { BiapLogo, Brand, Colors, Fonts, Radius, Spacing, BottomTabInset, MaxContentWidth } from '@/constants/theme';
+import { ANALYSIS_PATHS } from '@/lib/analysis-paths';
 import { fetchGlobalStatus, type GlobalInstrument } from '@/lib/global-api';
 import { getGlobalMarketSelection, type GlobalMarketSelection } from '@/lib/global-market-selection';
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
@@ -46,6 +47,9 @@ export default function HomeScreen(){
 
     <Text style={[styles.section,{color:colors.text}]}>Current context</Text>
     <View style={[styles.context,{backgroundColor:colors.backgroundElement}]}><View style={styles.contextBlock}><Text style={[styles.label,{color:colors.textSecondary}]}>COUNTRY / EXCHANGE</Text><Text style={[styles.value,{color:colors.text}]}>{market?`${market.countryName} • ${market.exchangeLabel}`:'Loading…'}</Text><Text style={[styles.meta,{color:colors.textSecondary}]}>{market?`${market.mic||market.exchange} • ${market.currency}`:''}</Text></View><View style={[styles.divider,{backgroundColor:colors.backgroundSelected}]}/><View style={styles.contextBlock}><Text style={[styles.label,{color:colors.textSecondary}]}>SELECTED COMPANY</Text><Text style={[styles.value,{color:company?colors.text:colors.textSecondary}]}>{company?`${company.ticker} • ${company.name}`:'No stock selected'}</Text><Text style={[styles.meta,{color:colors.textSecondary}]}>{company?`${company.country} • ${company.exchange}`:'Choose a stock from Market or Kiasha for cross-module analysis.'}</Text>{company?<Pressable onPress={()=>router.push({pathname:'/stock/[code]',params:{code:company.ticker,country:company.country,exchange:company.exchange,currency:company.currency,name:company.name,isin:company.isin||'',lei:company.lei||''}} as never)} style={[styles.decisionButton,{borderColor:Brand.primary}]}><Text style={styles.decisionButtonText}>Open stock decision table →</Text></Pressable>:null}</View></View>
+
+    <Text style={[styles.section,{color:colors.text}]}>Choose how you want to use BIAP</Text>
+    <View style={styles.grid}>{ANALYSIS_PATHS.map((p)=><Pressable key={p.id} accessibilityRole="button" onPress={()=>router.push({pathname:'/analysis-path',params:{path:p.id}} as never)} style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={styles.icon}>{p.icon}</Text><Text style={[styles.cardTitle,{color:colors.text}]}>{p.title}</Text><Text style={[styles.cardText,{color:colors.textSecondary}]}>{p.summary}</Text></Pressable>)}</View>
 
     <Text style={[styles.section,{color:colors.text}]}>Core workflows</Text>
     <View style={styles.grid}>{shortcuts.map(([icon,title,sub,href])=><Pressable key={title} onPress={()=>router.push(href as never)} style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={styles.icon}>{icon}</Text><Text style={[styles.cardTitle,{color:colors.text}]}>{title}</Text><Text style={[styles.cardText,{color:colors.textSecondary}]}>{sub}</Text></Pressable>)}</View>

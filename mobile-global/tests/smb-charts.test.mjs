@@ -81,7 +81,7 @@ test('nothing is hard-coded: changing the saved rows changes the chart; no data 
 test('value formatting: currency, percent, compact axis', () => {
   assert.equal(C.formatValue(3400000, 'money', 'NOK'), '3\u00a0400\u00a0000\u00a0NOK');
   assert.equal(C.formatValue(44.1176, 'pct'), '44,1 %'); assert.equal(C.formatValue(1.532, 'x'), '1,53×');
-  assert.equal(C.compact(3400000), '3.4M'); assert.equal(C.compact(180000), '180k'); assert.equal(C.formatValue(null, 'pct'), '—');
+  assert.equal(C.compact(3400000), '3.4M'); assert.equal(C.compact(180000), '180k'); assert.equal(C.formatValue(null, 'pct'), 'N/A');
 });
 
 test('PDF report contains every chart title and its values, and escapes text', () => {

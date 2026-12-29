@@ -53,9 +53,9 @@ export function zoneKey(z: Zone): 'zoneSafe' | 'zoneGrey' | 'zoneDistress' | 'zo
 }
 export function zoneColor(z: Zone): string { return z === 'safe' ? '#16a34a' : z === 'grey' ? '#d97706' : z === 'distress' ? '#dc2626' : '#64748b'; }
 
-/** A ratio value for display: "ratio" and "pct" units as percent, "x" as a multiple, null as an em dash. */
+/** A ratio value for display: "ratio" and "pct" units as percent, "x" as a multiple, null as N/A (never 0 and never estimated). */
 export function formatMetric(value: number | null | undefined, unit?: string): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || Number.isNaN(value)) return 'N/A';
   if (unit === 'ratio') return `${(value * 100).toFixed(1)} %`;
   if (unit === '%' || unit === 'pct') return `${value.toFixed(1)} %`;
   if (unit === 'x') return `${value.toFixed(2)}×`;
@@ -70,7 +70,7 @@ const MONEY_KEYS = /^(revenue|spend|cpa|cpc|cpm|contribution|averagePrice|averag
 let CURRENCY = '';
 /** Display rules by field name: "...Pct" is a percent, "roas" a multiple, money names carry the currency, everything else a plain number. */
 function scalar(v: unknown, key = ''): string | null {
-  if (v === null || v === undefined) return '—';
+  if (v === null || v === undefined) return 'N/A';
   if (typeof v === 'number' && /Pct$/.test(key)) return formatMetric(v, '%');
   if (typeof v === 'number' && /^(roas|elasticity)$/.test(key)) return formatMetric(v, 'x');
   if (typeof v === 'number' && MONEY_KEYS.test(key) && CURRENCY) return `${formatMetric(v, '')} ${CURRENCY}`;

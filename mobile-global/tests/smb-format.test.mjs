@@ -35,12 +35,12 @@ test('PDF cannot be saved before the user ticks the confirmation and every requi
 test('zones and metric formatting', () => {
   assert.equal(F.zoneKey('safe'), 'zoneSafe'); assert.equal(F.zoneKey('grey'), 'zoneGrey'); assert.equal(F.zoneKey('distress'), 'zoneDistress'); assert.equal(F.zoneKey(null), 'zoneUnknown');
   assert.notEqual(F.zoneColor('safe'), F.zoneColor('distress'));
-  assert.equal(F.formatMetric(0.1234, 'ratio'), '12.3 %'); assert.equal(F.formatMetric(1.5, 'x'), '1.50×'); assert.equal(F.formatMetric(null, 'x'), '—'); assert.equal(F.formatMetric(12.3456, '%'), '12.3 %');
+  assert.equal(F.formatMetric(0.1234, 'ratio'), '12.3 %'); assert.equal(F.formatMetric(1.5, 'x'), '1.50×'); assert.equal(F.formatMetric(null, 'x'), 'N/A'); assert.equal(F.formatMetric(12.3456, '%'), '12.3 %');
 });
 test('toSections: lists of objects become sections; nested objects and bookkeeping keys are skipped', () => {
   const s = F.toSections({ module: 'kpi', available: true, notice: { en: 'x' }, inputRows: 2, periods: [{ period: '2025', revenue: 1200000, growthPct: null, nested: { a: 1 } }] });
   assert.equal(s.length, 1); assert.equal(s[0].title, '2025');
-  assert.deepEqual(s[0].rows.map((r) => r.label), ['Revenue', 'Growth (%)']); assert.equal(s[0].rows[1].value, '—');
+  assert.deepEqual(s[0].rows.map((r) => r.label), ['Revenue', 'Growth (%)']); assert.equal(s[0].rows[1].value, 'N/A');
   const u = F.toSections({ module: 'unit_economics', metrics: [{ id: 'cac', name: { en: 'Customer acquisition cost', fa: 'x' }, value: 120, unit: 'NOK' }] });
   assert.equal(u[0].title, 'Customer acquisition cost'); assert.equal(u[0].rows[0].value, '120 NOK');
 });

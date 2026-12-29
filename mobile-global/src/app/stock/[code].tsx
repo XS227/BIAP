@@ -1,11 +1,15 @@
 import { LIVE_ANALYSIS_LABEL, LIVE_MAY_DIFFER, scoreScanSuffix, sourceTag } from '@/lib/scan-display';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { analyzeGlobalInstrument, GlobalAnalysis, GlobalAgentSignal, GlobalInstrument } from '@/lib/global-api';
 import { getGlobalMarketSelection } from '@/lib/global-market-selection';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { reportHtml } from '@/lib/smb-export';
+import { stockReportCharts, stockReportSections } from '@/lib/stock-report';
 import { conservativeLine, DISCLAIMER, gateText, engineScoreLines, ENGINE_LABEL, ENGINES_LINE, investmentBadge, reasonLine, tierLabel, tierTone } from '@/lib/decision-tier';
 import { isSupportedGlobalEquityInstrument, unsupportedGlobalInstrumentMessage } from '@/lib/global-equity-filter';
 import { reportingCurrencyNote, reportingSuffix } from '@/lib/reporting-currency';
@@ -15,7 +19,7 @@ import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines }
 import { DisplayModeToggle, MarketsCharts, PriceChart, useDisplayMode } from '@/components/markets-charts';
 import { contentMaxWidth, dataFontSize, layoutClass } from '@/lib/layout-class';
 import { chartSpecs, priceChartModel, showCharts, showTable } from '@/lib/markets-charts-data';
-import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, freshnessLines, governanceLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
+import { betaText, breakdownLines, compactAmount, comparisonLines, distressExplainer, dividendText, dataAgeNote, freshnessLines, governanceLines, metricsAuditLines, peerTableLines, sourceLines, ttmLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -202,6 +206,24 @@ export default function GlobalStockDetailScreen() {
   const [displayMode, setDisplayMode] = useDisplayMode();
   const charts = useMemo(() => chartSpecs(analysis), [analysis]);
   const priceModel = useMemo(() => priceChartModel(analysis?.marketViews?.priceHistory), [analysis]);
+  const [pdfMsg, setPdfMsg] = useState('');
+  const exportPdf = async () => {
+    if (!analysis) return;
+    setPdfMsg('Preparing the PDF…');
+    try {
+      const age = dataAgeNote(analysis.marketViews);
+      const warnings = [investmentBadge(analysis.investment).notice, gateText(analysis.blockingGate ?? analysis.investment?.blockingGate), age.level === 'ok' ? '' : age.text].filter((x): x is string => Boolean(x));
+      const html = reportHtml({
+        title: `BIAP Global · ${analysis.ticker}`, company: `${analysis.company?.name || analysis.ticker} · ${analysis.exchange || ''} ${analysis.country || ''}`.trim(),
+        sections: stockReportSections({ decisionRows, views: analysis.marketViews, stored: analysis.storedScanEvidence, interim: analysis.fundamentalEvidence?.interimEvidence, hasInvestmentRanking: Boolean(analysis.investment), warnings }),
+        charts: stockReportCharts(priceModel), notice: `${DISCLAIMER}. Research support only. No missing value is estimated; a stored BLOCK stays until the next scan.`, generated: new Date().toISOString().slice(0, 10),
+      });
+      if (Platform.OS === 'web') { await Print.printAsync({ html }); setPdfMsg(''); return; }
+      const f = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(f.uri, { mimeType: 'application/pdf', dialogTitle: `BIAP ${analysis.ticker}` });
+      setPdfMsg('');
+    } catch (e) { setPdfMsg(e instanceof Error ? e.message : 'The PDF could not be created.'); }
+  };
   const marketRows = useMemo(() => [
     ['Price', price == null ? '—' : `${priceN(price)} ${analysis?.currency || ''}`],
     ['52-week range', company?.price_52w_low == null || company?.price_52w_high == null ? '—' : `${priceN(company.price_52w_low)} – ${priceN(company.price_52w_high)}`],
@@ -415,6 +437,8 @@ export default function GlobalStockDetailScreen() {
 
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}><Text style={[styles.cardTitle, { color: colors.text }]}>Portfolio Agent</Text><Text style={[styles.body, { color: colors.textSecondary }]}>Portfolio construction is intentionally separate from single-stock analysis. Open the Portfolio tab to combine qualified candidates using capital, base currency, risk tolerance, concentration caps, FX and cash reserve.</Text><Pressable onPress={() => router.push('/portfolio')} style={[styles.action, { backgroundColor: Brand.primary }]}><Text style={styles.actionText}>Open Portfolio Agent</Text></Pressable></View>
 
+        <Pressable accessibilityRole="button" onPress={() => void exportPdf()} style={[styles.card, { backgroundColor: colors.backgroundElement, alignItems: 'center' }]}><Text style={[styles.cardTitle, { color: Brand.primary }]}>Share PDF report</Text></Pressable>
+        {pdfMsg ? <Text style={[styles.body, { color: Brand.warning }]}>{pdfMsg}</Text> : null}
         <Text style={[styles.disclaimer, { color: colors.textSecondary }]}>No missing market or filing value is fabricated. NO_RECOMMENDATION is a valid result when sources are missing, stale, ambiguous or conflicting.</Text>
       </> : null}
     </View>

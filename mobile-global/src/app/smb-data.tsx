@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Brand } from '@/constants/theme';
@@ -8,6 +8,7 @@ import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, smbStyles, us
 import { smbDelete, smbDemo, smbExtractPdf, smbGetDataset, smbGetProfile, smbPutFile, smbPutProfile, smbPutRows, smbSpec, smbSuggestions, type PutResult, type SavedDataset, type SmbProfile } from '@/lib/smb-api';
 import { advancedColumns, buildRows, confirmedPdfRow, FIELD_HELP, groupColumns, groupInput, isNumericKind, localProblems, pdfCanSave, pdfToDraft, readableField, stripInput, suggestionText, visibleColumns, type PdfProposal, type SmbModuleSpec, type Suggestion } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
+import { entryMode, entryModule } from '@/lib/analysis-paths';
 
 type Mode = 'form' | 'file' | 'pdf';
 
@@ -17,8 +18,9 @@ export default function SmbDataScreen() {
   const colors = useSmbColors();
   const t = (k: Parameters<typeof smbText>[1]) => smbText(lang, k);
   const [specs, setSpecs] = useState<SmbModuleSpec[]>([]);
-  const [moduleId, setModuleId] = useState('risk');
-  const [mode, setMode] = useState<Mode>('form');
+  const params = useLocalSearchParams<{ module?: string; mode?: string }>();   // deep links from the path screens: /smb-data?module=risk&mode=file
+  const [moduleId, setModuleId] = useState(() => entryModule(params.module));
+  const [mode, setMode] = useState<Mode>(() => entryMode(params.mode, entryModule(params.module)));
   const [forms, setForms] = useState<Record<string, string>[]>([{}]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
