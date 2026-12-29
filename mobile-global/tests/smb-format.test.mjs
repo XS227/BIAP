@@ -111,7 +111,7 @@ test('duplicate rows are reported with their row number; percent/multiple/money 
   assert.deepEqual(F.duplicateRows([{ period: '2025', revenue: '1' }, { period: '2024', revenue: '1' }, { revenue: '1', period: '2025' }]), [3]);
   const s = F.toSections({ module: 'campaign', channels: [{ channel: 'Google Ads', spend: 8000, ctrPct: 2.5, roas: 4.5 }] }, 'NOK');
   const m = Object.fromEntries(s[0].rows.map((r) => [r.label, r.value]));
-  assert.equal(m['Ctr (%)'], '2.5 %'); assert.equal(m['Roas'], '4.50×'); assert.match(m['Spend'], /8.*000.* NOK|8000 NOK/);
+  assert.equal(m['CTR (%)'], '2.5 %'); assert.equal(m['ROAS'], '4.50×'); assert.match(m['Spend'], /8.*000.* NOK|8000 NOK/);
   assert.equal(F.readableList(['current_assets', 'total_equity']), 'Current assets, Total equity');
 });
 
@@ -137,6 +137,6 @@ test('thousands separators while typing; stored text stays plain; improve lines 
   assert.deepEqual(f.improveLines(undefined), []);
   const t = f.suggestionText({ field: 'revenue', value: 180000, from: 'kpi', fromPeriod: '2026-01', how: 'same period', currency: 'NOK' }, () => 'KPI');
   assert.match(t, /Revenue: 180\u00a0000 NOK · from KPI, period 2026-01 \(same period\)/);
-  assert.deepEqual(f.groupColumns('risk', [col0('period'), col0('total_assets'), col0('cash')]).map((g) => g.title), ['Period', 'Balance sheet: short term', 'Balance sheet: totals']);
+  assert.deepEqual(f.groupColumns('risk', [col0('period'), col0('total_assets'), col0('cash')]).map((g) => g.title), ['', 'Balance sheet: short term', 'Balance sheet: totals']);
 });
 function col0(name) { return { name, fa: name, kind: 'number', required: false, description: { en: '', fa: '' }, example: null }; }

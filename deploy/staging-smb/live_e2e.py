@@ -78,5 +78,35 @@ check("Excel export: sheets and charts", ok, st)
 st, cn = call("GET", "/connections"); rows = {c_["provider"]: c_ for c_ in cn.get("connections", [])}
 check("four accounting providers listed", {"tripletex", "fiken", "fortnox", "e-conomic"} <= set(rows) or {"tripletex", "fiken", "fortnox", "economic"} <= set(rows), list(rows))
 print("ACCOUNTING (live connection NOT simulated):", {p: ("connected" if c_["connected"] else "configured" if c_["configured"] else "missing: " + ", ".join(c_.get("credentialsMissing", []))) for p, c_ in rows.items()})
+# ---- Basic Mode, company profile currency, shared data, Improve analysis, sample data kept apart
+BASIC = {"kpi": ["period", "revenue", "costs"], "risk": ["period", "current_assets", "current_liabilities", "retained_earnings", "operating_income", "total_assets", "total_liabilities", "total_equity"],
+         "pricing": ["product", "price", "quantity", "unit_cost"], "unit_economics": ["period", "revenue", "active_customers", "marketing_spend", "new_customers"],
+         "campaign": ["channel", "spend", "revenue"], "governance": ["kpi_name", "current_value", "target"], "journey": ["stage", "users"], "voc": ["theme", "score"],
+         "behavior": ["cohort", "period_offset", "active_users"]}
+for m in MODS: call("DELETE", f"/datasets/{m}")
+check("profile: currency saved", call("PUT", "/profile", {"currency": "NOK", "market": "NO"})[0] == 200 and call("GET", "/profile")[1]["profile"]["currency"] == "NOK")
+check("profile: bad currency refused", call("PUT", "/profile", {"currency": "XXX"})[0] == 422)
+for m in MODS:
+    rows = [{k: v for k, v in r.items() if k in BASIC[m]} for r in csvrows(SRC[m])]
+    st, r = call("PUT", f"/datasets/{m}", {"rows": rows, "source": "manual"}); st2, c = call("POST", f"/compute/{m}")
+    check(f"Basic Mode saves and computes: {m}", st == 200 and r.get("saved") and st2 == 200 and c.get("available", True) is not False and "improve" in c, (r, c))
+st, c = call("POST", "/compute/risk"); check("Basic risk: Z'' 2025 = 3.2133 (currency from profile)", st == 200 and close(next(y for y in c["years"] if y["period"] == "2025")["altman"]["value"], 3.2133, 0.0006))
+st, c = call("POST", "/compute/campaign"); ch = {x["channel"]: x for x in c["channels"]}
+rows_c = csvrows(SRC["campaign"]); g = next(iter(ch)); sp = sum(float(r["spend"]) for r in rows_c if r["channel"] == g); rv = sum(float(r["revenue"]) for r in rows_c if r["channel"] == g)
+check("Basic campaign: ROAS = revenue / spend, no CPC/CTR invented", close(ch[g]["roas"], rv / sp, 0.001) and ch[g]["cpc"] is None and ch[g]["ctrPct"] is None and ch[g]["cpm"] is None)
+check("Basic campaign: Improve analysis names the missing fields", {"clicks", "impressions", "conversions"} <= {i["field"] for i in c["improve"]})
+st, u = call("POST", "/compute/unit_economics"); mm = {x["id"]: x["value"] for x in u["metrics"]}
+check("Basic unit economics: CAC and ARPU only, LTV empty", mm["cac"] is not None and mm["arpu"] is not None and mm["ltv"] is None)
+kr = csvrows(SRC["kpi"])
+st, sg = call("GET", "/suggestions/unit_economics?period=" + kr[0]["period"])
+check("KPI revenue is suggested with its source and period", st == 200 and sg["suggestions"] and sg["suggestions"][0]["from"] == "kpi" and close(sg["suggestions"][0]["value"], float(kr[0]["revenue"]), 0.01) and sg["suggestions"][0]["fromPeriod"] == kr[0]["period"], sg)
+check("no suggestion when no saved value matches", call("GET", "/suggestions/unit_economics?period=1999-01")[1]["suggestions"] == [])
+# sample is refused over real data, and replaces nothing real
+st, r = call("PUT", "/datasets/kpi", {"rows": kr[:2], "source": "demo"}); check("sample over real data refused (409)", st == 409, r)
+call("DELETE", "/datasets/kpi")
+st, r = call("PUT", "/datasets/kpi", {"rows": kr, "source": "demo"}); st2, c = call("POST", "/compute/kpi")
+check("sample data is flagged as sample", st == 200 and r.get("saved") and c.get("sample") is True)
+check("sample is never offered to real data", call("GET", "/suggestions/unit_economics?period=" + kr[0]["period"])[1]["suggestions"] == [])
+
 for m in MODS: call("DELETE", f"/datasets/{m}")
 print(f"{sum(results)}/{len(results)} checks passed"); sys.exit(0 if all(results) else 1)

@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbRow, SmbScreen, SmbText, smbStyles, useSmbLang } from '@/components/smb-ui';
 import { SmbChart } from '@/components/smb-charts';
-import { smbCompute, smbExportXlsx, smbGetDataset, smbList, smbSpec, type DatasetSummary } from '@/lib/smb-api';
+import { smbCompute, smbExportXlsx, smbGetDataset, smbGetProfile, smbList, smbSpec, type DatasetSummary } from '@/lib/smb-api';
 import { formatMetric, improveLines, readableList, toSections, zoneColor, zoneKey, type SmbModuleSpec } from '@/lib/smb-format';
 import { chartsFor, type ChartSpec } from '@/lib/smb-charts-data';
 import { reportHtml } from '@/lib/smb-export';
@@ -30,6 +30,8 @@ export default function SmbResultsScreen() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [improveOpen, setImproveOpen] = useState(false);
+  const [profileCurrency, setProfileCurrency] = useState('');
+  useFocusEffect(useCallback(() => { smbGetProfile().then((r) => setProfileCurrency(r.profile?.currency || '')).catch(() => undefined); }, []));
   const params = useLocalSearchParams<{ view?: string; module?: string }>();   // deep links: /smb-results?module=kpi&view=both
 
   const calc = useCallback(async (id: string, has: boolean) => {
@@ -52,7 +54,7 @@ export default function SmbResultsScreen() {
   }, [lang]));   // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (v: View3) => { setView(v); void AsyncStorage.setItem(VIEW_KEY, v); };
-  const currency = String(rows.find((r) => r.currency)?.currency || '');
+  const currency = String(rows.find((r) => r.currency)?.currency || profileCurrency || '');   // saved rows first, otherwise the company profile
   const charts: ChartSpec[] = useMemo(() => (result && result.available !== false ? chartsFor(moduleId, result, rows) : []), [moduleId, result, rows]);
   const sections = useMemo(() => (result && result.available !== false && result.module !== 'risk' ? toSections(result, currency) : []), [result, currency]);
   const title = specs.find((m) => m.id === moduleId)?.title.en || moduleId;

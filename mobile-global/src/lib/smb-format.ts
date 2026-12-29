@@ -64,7 +64,8 @@ export function formatMetric(value: number | null | undefined, unit?: string): s
 
 export type Section = { title: string; rows: { label: string; value: string }[] };
 const LABEL_KEYS = ['name', 'product', 'channel', 'stage', 'theme', 'cohort', 'period', 'id', 'item', 'title'];
-function label(k: string) { return k.replace(/Pct$/, ' (%)').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim(); }
+const ACRONYMS = /\b(Ctr|Cpc|Cpm|Cpa|Roas|Cac|Arpu|Ltv|Kpi)\b/g;
+function label(k: string) { return k.replace(/Pct$/, ' (%)').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim().replace(ACRONYMS, (m) => m.toUpperCase()); }
 const MONEY_KEYS = /^(revenue|spend|cpa|cpc|cpm|contribution|averagePrice|averageUnitCost|unitMargin|revenuePerCustomer|cac|arpu|ltv|target|current|costs)$/;
 let CURRENCY = '';
 /** Display rules by field name: "...Pct" is a percent, "roas" a multiple, money names carry the currency, everything else a plain number. */
@@ -228,7 +229,7 @@ export const FIELD_HELP: Record<string, string> = {
 };
 /** Groups of the Financial health form (balance sheet short term, balance sheet totals, income). Other modules show one group. */
 export const FIELD_GROUPS: Record<string, [string, string[]][]> = {
-  risk: [['Period', ['period', 'currency']], ['Balance sheet: short term', ['current_assets', 'current_liabilities', 'cash', 'inventory']],
+  risk: [['', ['period', 'currency']], ['Balance sheet: short term', ['current_assets', 'current_liabilities', 'cash', 'inventory']],
     ['Balance sheet: totals', ['total_assets', 'total_liabilities', 'total_equity', 'retained_earnings']],
     ['Income statement', ['revenue', 'gross_profit', 'operating_income', 'net_income', 'interest_expense', 'debt_service']]],
 };

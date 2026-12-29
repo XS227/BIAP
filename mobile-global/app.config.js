@@ -7,10 +7,10 @@ module.exports = () => {
   return {
     ...cfg,
     name: 'BIAP Global Test',
-    version: '0.3.31',                                   // test line only: the main app (app.json) keeps the version the public release manifest names
+    version: '0.3.32',                                   // test line only: the main app (app.json) keeps the version the public release manifest names
 
     scheme: 'biapglobaltest',
     ios: { ...cfg.ios, bundleIdentifier: 'com.biap.global.smbtest' },
-    android: { ...cfg.android, package: 'com.biap.global.smbtest', versionCode: 34 },
+    android: { ...cfg.android, package: 'com.biap.global.smbtest', versionCode: 35 },
   };
 };
