@@ -186,3 +186,51 @@ def evidence_sources_view(company) -> dict:
         "note": ("Exact duplicate records are folded. A cached copy is listed but never counted as independent evidence; "
                  "derived metrics are listed with their formula notes and are not evidence of the underlying figure."),
     }
+
+
+def decision_breakdown(signals) -> dict:
+    """The arithmetic behind the stock's score: each agent's vote, confidence-weight share and contribution, who was left out and why.
+
+    Mirrors ``decision_logic.weighted_score_v2`` (or the v1 formula when v2 is off) and is checked against it in the tests; it never
+    changes a number. Agent weights are not fixed: an agent's weight is its confidence share among the agents with usable data.
+    """
+    from . import decision_logic as dl
+    v2 = dl.is_v2()
+    floor = dl.DATA_MIN_CONFIDENCE if v2 else None
+    rows, total = [], 0.0
+    for s in signals:
+        conf = max(0.0, min(1.0, float(s.confidence)))
+        vote = max(-1.0, min(1.0, float(s.vote)))
+        counted = (conf >= floor) if v2 else True
+        rows.append({"agent": s.agent, "vote": round(vote, 4), "confidence": round(conf, 4), "counted": counted, "_c": conf, "_v": vote})
+        if counted:
+            total += conf
+    score = sum(r["_v"] * r["_c"] for r in rows if r["counted"]) / total if total > 0 else 0.0
+    active = [r for r in rows if r["counted"]]
+    mean_conf = (total / len(active)) if active else 0.0
+    scaled = bool(v2 and active and len(active) < dl.MIN_AGENTS_FULL_CONFIDENCE)
+    if scaled:
+        mean_conf *= len(active) / dl.MIN_AGENTS_FULL_CONFIDENCE
+    out_rows = []
+    for r in rows:
+        share = (r["_c"] / total) if r["counted"] and total > 0 else 0.0
+        out_rows.append({"agent": r["agent"], "vote": r["vote"], "confidence": r["confidence"], "counted": r["counted"],
+                         "weightShare": round(share, 4), "contribution": round(r["_v"] * share, 4),
+                         "excludedBecause": None if r["counted"] else f"confidence {r['confidence']:.2f} is below {floor:.2f}: no usable data, carries no weight"})
+    return {
+        "logic": "v2" if v2 else "v1",
+        "scoreFormula": ("score = sum(vote x confidence) / sum(confidence) over the agents with confidence >= "
+                         f"{floor:.2f}" if v2 else "score = sum(vote x confidence) / sum(confidence) over all agents"),
+        "confidenceFormula": ("decision confidence = mean confidence of the counted agents" + (f", scaled by counted/{dl.MIN_AGENTS_FULL_CONFIDENCE} when fewer than {dl.MIN_AGENTS_FULL_CONFIDENCE} agents have data"
+                              if v2 else "; abstaining agents are not removed in v1")),
+        "agents": out_rows,
+        "score": round(score, 6),
+        "decisionConfidence": round(mean_conf if v2 else (total / max(1, len(rows))), 6),
+        "countedAgents": len(active),
+        "abstainingAgents": [r["agent"] for r in rows if not r["counted"]],
+        "confidenceScaledForFewAgents": scaled,
+        "constants": ({"dataMinConfidence": dl.DATA_MIN_CONFIDENCE, "minAgentsFullConfidence": dl.MIN_AGENTS_FULL_CONFIDENCE,
+                       "buyPoolMinConfidence": dl.BUY_POOL_MIN_CONFIDENCE_V2, "buyMinScore": dl.BUY_MIN_SCORE_V2,
+                       "accumulateMinScore": dl.ACCUMULATE_MIN_SCORE_V2} if v2 else {}),
+        "tierNote": "BUY / ACCUMULATE are rank-based inside the pool of Evidence-PASS stocks (see the investment block for rank and gates); these constants are the floors, not a price target.",
+    }

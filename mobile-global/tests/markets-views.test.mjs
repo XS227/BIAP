@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { freshnessLines, comparisonLines, dividendText, betaText, sourceLines } = await import('../src/lib/markets-views.ts');
+const { freshnessLines, comparisonLines, dividendText, betaText, sourceLines, breakdownLines } = await import('../src/lib/markets-views.ts');
 const PERSIAN = /[؀-ۿ]/;
 
 const views = {
@@ -101,4 +101,18 @@ test('language is chosen in Profile & Settings; agent cards and the track-record
   assert.match(ui, /showLangToggle = false/);
   const track = fs.readFileSync(new URL('../src/app/track-record.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(track, /setLang\(lang === 'fa' \? 'en' : 'fa'\)/);
+});
+
+test('breakdown lines show weights, contributions, abstainers and floors without inventing numbers', () => {
+  const t = breakdownLines({ decisionBreakdown: { scoreFormula: 'score = sum(vote x confidence) / sum(confidence)', confidenceFormula: 'decision confidence = mean', score: 0.39, decisionConfidence: 0.51, countedAgents: 2,
+    confidenceScaledForFewAgents: true, abstainingAgents: ['comparison'], constants: { dataMinConfidence: 0.3, buyPoolMinConfidence: 0.45, buyMinScore: 0.1, accumulateMinScore: 0.05 }, tierNote: 'rank-based',
+    agents: [{ agent: 'fundamental', vote: 0.7, confidence: 0.8, counted: true, weightShare: 0.53, contribution: 0.371 },
+             { agent: 'comparison', vote: -0.5, confidence: 0.25, counted: false, weightShare: 0, contribution: 0, excludedBecause: 'confidence 0.25 is below 0.30: no usable data, carries no weight' }] } }).join('\n');
+  assert.match(t, /fundamental: vote 0\.70, confidence 0\.80, weight 53%, contributes \+0\.371/);
+  assert.match(t, /comparison: not counted\. confidence 0\.25 is below 0\.30/);
+  assert.match(t, /Score 0\.390 from 2 agents; decision confidence 0\.510 \(scaled down because fewer than 4 agents had data\)/);
+  assert.match(t, /Abstaining or without data: comparison\. They carry no weight and are never read as neutral/);
+  assert.match(t, /Floors: agent data confidence 0\.3, BUY pool confidence 0\.45, BUY score 0\.1, ACCUMULATE score 0\.05/);
+  assert.deepEqual(breakdownLines(undefined), []);
+  assert.deepEqual(breakdownLines({ decisionBreakdown: {} }), []);
 });

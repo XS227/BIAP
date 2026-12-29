@@ -30,6 +30,11 @@ export type MarketViews = {
     rows?: Array<{ provider: string; sourceType?: string; sourceId?: string | null; sourceUrl?: string | null; periodEnd?: string | null; retrievedAt?: string | null; quality?: number | null; provenance?: string; auditStatus?: string; notes?: string | null; isCachedCopy?: boolean; derived?: boolean; independent?: boolean; duplicates?: number }>;
     recordCount?: number; distinctCount?: number; independentCount?: number; cachedOnlyOrigins?: number; note?: string;
   };
+  decisionBreakdown?: {
+    logic?: string; scoreFormula?: string; confidenceFormula?: string; score?: number; decisionConfidence?: number; countedAgents?: number;
+    abstainingAgents?: string[]; confidenceScaledForFewAgents?: boolean; tierNote?: string; constants?: Record<string, number>;
+    agents?: Array<{ agent: string; vote: number; confidence: number; counted: boolean; weightShare: number; contribution: number; excludedBecause?: string | null }>;
+  };
   dividend?: { status?: 'UNAVAILABLE' | 'ZERO_REPORTED' | 'PAYS' | string; yieldPct?: number | null; note?: string };
   beta?: { status?: 'UNAVAILABLE' | 'AVAILABLE' | string; value?: number | null; note?: string };
 };
@@ -146,4 +151,22 @@ export function compactAmount(value?: number | null, currency?: string | null): 
   const unit = a >= 1e12 ? ['T', 1e12] : a >= 1e9 ? ['B', 1e9] : a >= 1e6 ? ['M', 1e6] : a >= 1e3 ? ['K', 1e3] : null;
   const text = unit ? `${(value / (unit[1] as number)).toFixed(2)} ${unit[0]}` : value.toFixed(2).replace(/\.00$/, '');
   return currency && /^[A-Z]{3}$/.test(currency) ? `${text} ${currency}` : text;
+}
+
+/** The score arithmetic, agent by agent: weight share and contribution, who was left out and why, the floors that apply. */
+export function breakdownLines(views?: MarketViews): string[] {
+  const b = views?.decisionBreakdown;
+  if (!b || !Array.isArray(b.agents)) return [];
+  const out = [b.scoreFormula || '', b.confidenceFormula || ''].filter(Boolean);
+  for (const a of b.agents) {
+    out.push(a.counted
+      ? `${a.agent}: vote ${a.vote.toFixed(2)}, confidence ${a.confidence.toFixed(2)}, weight ${(a.weightShare * 100).toFixed(0)}%, contributes ${a.contribution >= 0 ? '+' : ''}${a.contribution.toFixed(3)}`
+      : `${a.agent}: not counted. ${a.excludedBecause || 'no usable data'}`);
+  }
+  out.push(`Score ${num(b.score, 3)} from ${b.countedAgents ?? 0} agent${b.countedAgents === 1 ? '' : 's'}; decision confidence ${num(b.decisionConfidence, 3)}${b.confidenceScaledForFewAgents ? ' (scaled down because fewer than 4 agents had data)' : ''}.`);
+  if (b.abstainingAgents?.length) out.push(`Abstaining or without data: ${b.abstainingAgents.join(', ')}. They carry no weight and are never read as neutral.`);
+  const c = b.constants || {};
+  if (c.dataMinConfidence != null) out.push(`Floors: agent data confidence ${c.dataMinConfidence}, BUY pool confidence ${c.buyPoolMinConfidence}, BUY score ${c.buyMinScore}, ACCUMULATE score ${c.accumulateMinScore}.`);
+  if (b.tierNote) out.push(b.tierNote);
+  return out;
 }

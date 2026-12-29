@@ -121,3 +121,41 @@ def test_cache_only_origin_is_reported_and_no_sources_is_empty_not_invented():
     assert v["independentCount"] == 0 and v["cachedOnlyOrigins"] == 1
     empty = mv.evidence_sources_view(co(sources=[]))
     assert empty["rows"] == [] and empty["independentCount"] == 0 and empty["recordCount"] == 0
+
+
+from global_markets import decision_logic as dl
+
+
+def _sig(agent, vote, conf):
+    return AgentSignal(agent, vote, conf, "t")
+
+
+def test_breakdown_reproduces_the_real_score_and_confidence_and_names_the_abstainers(monkeypatch):
+    monkeypatch.setattr(dl, "is_v2", lambda: True)
+    sigs = [_sig("fundamental", 0.7, 0.8), _sig("risk", 0.78, 0.7), _sig("forecast", 0.2, 0.6), _sig("comparison", -0.5, 0.25), _sig("liquidity", 0.0, 0.0)]
+    b = mv.decision_breakdown(sigs)
+    score, conf = dl.weighted_score_v2(sigs)
+    assert b["score"] == pytest.approx(score, abs=1e-6) and b["decisionConfidence"] == pytest.approx(conf, abs=1e-6)
+    assert b["abstainingAgents"] == ["comparison", "liquidity"] and b["countedAgents"] == 3 and b["confidenceScaledForFewAgents"] is True
+    by = {r["agent"]: r for r in b["agents"]}
+    assert by["comparison"]["counted"] is False and by["comparison"]["weightShare"] == 0.0 and "no usable data" in by["comparison"]["excludedBecause"]
+    assert sum(r["weightShare"] for r in b["agents"]) == pytest.approx(1.0, abs=1e-3)
+    assert sum(r["contribution"] for r in b["agents"]) == pytest.approx(score, abs=1e-3)
+    assert b["constants"]["dataMinConfidence"] == 0.30 and "rank-based" in b["tierNote"]
+
+
+def test_breakdown_with_four_active_agents_is_not_scaled_and_all_abstaining_gives_zero(monkeypatch):
+    monkeypatch.setattr(dl, "is_v2", lambda: True)
+    four = [_sig(a, 0.4, 0.7) for a in ("a", "b", "c", "d")]
+    b = mv.decision_breakdown(four)
+    assert b["confidenceScaledForFewAgents"] is False and b["decisionConfidence"] == pytest.approx(0.7)
+    none = mv.decision_breakdown([_sig("a", 0.9, 0.1), _sig("b", -0.9, 0.0)])
+    assert none["score"] == 0.0 and none["decisionConfidence"] == 0.0 and none["countedAgents"] == 0 and none["abstainingAgents"] == ["a", "b"]
+
+
+def test_breakdown_v1_counts_every_agent_like_the_old_formula(monkeypatch):
+    monkeypatch.setattr(dl, "is_v2", lambda: False)
+    sigs = [_sig("a", 0.5, 0.8), _sig("b", -0.5, 0.2)]
+    b = mv.decision_breakdown(sigs)
+    expect = (0.5 * 0.8 + -0.5 * 0.2) / (0.8 + 0.2)
+    assert b["logic"] == "v1" and b["score"] == pytest.approx(expect) and b["abstainingAgents"] == [] and b["constants"] == {}
