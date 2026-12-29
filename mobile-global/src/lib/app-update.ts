@@ -1,41 +1,26 @@
 import { Alert, Linking } from 'react-native';
 import Constants from 'expo-constants';
 import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { channelOf, channelTitle, releasePath, releaseMatchesChannel, updateAvailable as updateAvailableFor, type Channel, type ReleaseInfo } from '@/lib/update-logic';
 
-type GlobalRelease = {
-  version: string;
-  versionCode?: number | null;
-  changes?: string[];
-  apkUrl?: string;
-  apkAvailable?: boolean;
-};
+type GlobalRelease = ReleaseInfo;
 
 const installedVersion = (): string => Constants.expoConfig?.version || '0.0.0';
 const installedVersionCode = (): number | null => {
   const code = Constants.expoConfig?.android?.versionCode;
   return typeof code === 'number' ? code : null;
 };
-
-function isNewer(latest: string, current: string): boolean {
-  const a = latest.split('.').map((p) => Number.parseInt(p, 10) || 0);
-  const b = current.split('.').map((p) => Number.parseInt(p, 10) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
-  }
-  return false;
-}
-
-function updateAvailable(release: GlobalRelease): boolean {
-  const code = installedVersionCode();
-  if (typeof release.versionCode === 'number' && code !== null) return release.versionCode > code;
-  return isNewer(release.version, installedVersion());
-}
+const installedChannel = (): Channel => channelOf((Constants.expoConfig?.extra as { channel?: string } | undefined)?.channel);
+const installed = () => ({ version: installedVersion(), versionCode: installedVersionCode(), channel: installedChannel() });
+const updateAvailable = (release: GlobalRelease): boolean => updateAvailableFor(release, installed());
+const appTitle = (): string => channelTitle(installedChannel());
 
 async function fetchRelease(): Promise<GlobalRelease> {
-  const response = await fetch(`${GLOBAL_API_BASE}/app/release`, { headers: { Accept: 'application/json' } });
+  const response = await fetch(`${GLOBAL_API_BASE}${releasePath(installedChannel())}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const release = (await response.json()) as GlobalRelease;
   if (!release?.version) throw new Error('invalid release manifest');
+  if (!releaseMatchesChannel(release, installedChannel())) throw new Error('release manifest belongs to another channel');
   return release;
 }
 
@@ -43,10 +28,10 @@ function promptDownload(release: GlobalRelease) {
   const notes = release.changes?.length ? `\n\nWhat's new:\n• ${release.changes.slice(0, 5).join('\n• ')}` : '';
   Alert.alert(
     'Update available',
-    `Installed: ${installedVersion()}\nNew version: ${release.version}${notes}`,
+    `${appTitle()}\nInstalled: ${installedVersion()}\nNew version: ${release.version}${notes}`,
     [
       { text: 'Later', style: 'cancel' },
-      { text: 'Download & install', onPress: () => { void Linking.openURL(release.apkUrl || 'https://biap.dadashi.no/global/download/BIAP-Global-latest.apk'); } },
+      { text: 'Download & install', onPress: () => { void Linking.openURL(release.apkUrl || (installedChannel() === 'beta' ? '' : 'https://biap.dadashi.no/global/download/BIAP-Global-latest.apk')); } },
     ],
   );
 }
@@ -55,7 +40,7 @@ function promptDownload(release: GlobalRelease) {
 export async function checkForUpdateSilently(): Promise<void> {
   try {
     const release = await fetchRelease();
-    if (release.apkAvailable !== false && updateAvailable(release)) promptDownload(release);
+    if (release.apkAvailable !== false && release.apkUrl !== null && updateAvailable(release)) promptDownload(release);
   } catch {
     // Offline or server unavailable: stay quiet on startup.
   }
@@ -66,15 +51,15 @@ export async function checkForUpdateInteractive(): Promise<void> {
   try {
     const release = await fetchRelease();
     if (!updateAvailable(release)) {
-      Alert.alert('BIAP Global is up to date', `Installed: ${installedVersion()}\nLatest: ${release.version}`);
+      Alert.alert(`${appTitle()} is up to date`, `Installed: ${installedVersion()}\n${installedChannel() === 'beta' ? 'Latest beta' : 'Latest'}: ${release.version}`);
       return;
     }
-    if (release.apkAvailable === false) {
+    if (release.apkAvailable === false || release.apkUrl === null) {
       Alert.alert('Update coming', `Version ${release.version} is being published. Please check again in a few minutes.`);
       return;
     }
     promptDownload(release);
   } catch {
-    Alert.alert('Update check', 'Could not reach the update server. Please try again later.');
+    Alert.alert('Update check', installedChannel() === 'beta' ? 'No beta release information is available right now. This test build never falls back to the production app.' : 'Could not reach the update server. Please try again later.');
   }
 }

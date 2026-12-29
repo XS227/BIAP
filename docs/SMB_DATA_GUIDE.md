@@ -6,10 +6,12 @@ For a small unlisted company in Norway, Sweden, Denmark or Finland. You enter yo
 ## Rules / قواعد
 * One row per line; the first row holds the column names exactly as written below (English). / هر ردیف یک رکورد؛ ردیف اول نام ستون‌ها دقیقاً به انگلیسی.
 * Periods: `YYYY` or `YYYY-MM`. Numbers: plain numbers; a decimal comma, spaces as thousands separators and (123) for negatives are understood. / دوره: `YYYY` یا `YYYY-MM`.
-* One currency per file (NOK, SEK, DKK or EUR). Revenue without VAT. / یک ارز در هر فایل؛ درآمد بدون مالیات بر ارزش افزوده.
+* One currency per file (NOK, SEK, DKK, EUR, USD, GBP, ISK, CHF and others). Revenue without VAT. / یک ارز در هر فایل؛ درآمد بدون مالیات بر ارزش افزوده.
 * Import by form, CSV, Excel (first sheet) or PDF. For PDF the extracted figures are shown to you first and nothing is calculated until you confirm them. / ورود با فرم، CSV، اکسل یا PDF؛ در PDF ابتدا ارقام استخراج‌شده نشان داده می‌شود و تا تأیید شما محاسبه‌ای انجام نمی‌شود.
 * Missing optional columns only switch off the figures that need them; the answer names exactly what is missing. / نبود ستون اختیاری فقط شاخص‌های وابسته را غیرفعال می‌کند و پاسخ دقیقاً می‌گوید چه چیزی کم است.
 * Results are calculations on your numbers, not advice. / نتایج محاسبه روی ارقام شماست، نه توصیه.
+* Cash Flow (`cashflow`): enter the cash balance and flows per month. Closing cash alone is enough to start; opening cash plus inflows and outflows (or operating, investing and financing cash flow) add the net change and a reconciliation check. Cash flow is never derived from profit, a mismatch is reported and never corrected, and runway is shown only when recent net cash change is negative. / جریان نقد: فقط ارقام واردشده؛ هرگز از سود محاسبه نمی‌شود.
+* Financial Health also accepts optional `depreciation_amortization`, `total_debt` and `market_value_equity` (listed companies only) for EBITDA, interest-bearing debt ratios and the original Altman Z; leave them empty when unknown, nothing is estimated. See `docs/SMB_FINANCIAL_INTELLIGENCE.md`. / سلامت مالی: فیلدهای اختیاری بالا.
 
 Templates / قالب‌ها: `docs/smb/templates/<module>.csv` and `docs/smb/templates/BIAP_SMB_templates.xlsx`.
 
@@ -40,7 +42,7 @@ Minimum rows / حداقل ردیف: 1
 | Column | فارسی | Type | Required | Description | توضیح | Example |
 |---|---|---|---|---|---|---|
 | `period` | سال مالی | period | yes | Fiscal year (YYYY). | سال مالی (YYYY). | 2025 |
-| `currency` | ارز | text | yes | NOK, SEK, DKK or EUR (one currency per file). | NOK، SEK، DKK یا EUR (یک ارز در هر فایل). | NOK |
+| `currency` | ارز | text | yes | A supported currency code, e.g. NOK, SEK, DKK, EUR, USD, GBP, ISK, CHF (one currency per file). | کد یکی از ارزهای پشتیبانی‌شده، مثل NOK، SEK، DKK، EUR، USD، GBP، ISK، CHF (یک ارز در هر فایل). | NOK |
 | `current_assets` | دارایی‌های جاری | number | yes | Current assets. | دارایی‌های جاری. | 950000 |
 | `current_liabilities` | بدهی‌های جاری | number | yes | Current liabilities. | بدهی‌های جاری. | 620000 |
 | `retained_earnings` | سود انباشته | number | yes | Retained earnings (negative if accumulated loss). | سود انباشته (منفی در صورت زیان انباشته). | 410000 |
@@ -55,6 +57,9 @@ Minimum rows / حداقل ردیف: 1
 | `cash` | وجه نقد | number | no | Cash and bank balances. | وجه نقد و موجودی بانک. | 260000 |
 | `inventory` | موجودی کالا | number | no | Inventory. | موجودی کالا. | 180000 |
 | `debt_service` | اقساط بدهی سالانه | number | no | Yearly principal plus interest payments. | اقساط سالانهٔ اصل و فرع بدهی. | 140000 |
+| `depreciation_amortization` | استهلاک | number | no | Depreciation and amortisation (positive number); gives EBITDA = EBIT + this. | استهلاک و مستهلک‌سازی (عدد مثبت)؛ EBITDA = EBIT + این مقدار. | 120000 |
+| `total_debt` | بدهی بهره‌دار | number | no | Interest-bearing debt (loans and credit lines); used for debt-to-equity on interest-bearing debt. | بدهی بهره‌دار (وام و اعتبار). | 700000 |
+| `market_value_equity` | ارزش بازار سهام | number | no | Market value of equity. Only for a company with a market price (listed); leave empty for a private company. Needed for the original Altman Z. | ارزش بازار حقوق صاحبان سهام؛ فقط برای شرکت بورسی. |  |
 
 ## Pricing (`pricing`) / قیمت‌گذاری
 
@@ -170,4 +175,26 @@ Minimum rows / حداقل ردیف: 2
 | `cohort` | گروه | text | yes | Cohort label (for example the sign-up month). | برچسب گروه (مثلاً ماه ثبت‌نام). | 2026-01 |
 | `period_offset` | فاصلهٔ دوره | int | yes | 0 for the first period, 1 for the next, and so on. | ۰ برای دورهٔ اول، ۱ برای بعدی و ... | 0 |
 | `active_users` | مشتریان فعال | int | yes | Customers of the cohort active in that period. | مشتریان فعال گروه در آن دوره. | 100 |
+
+## Cash flow (`cashflow`) / جریان نقدی
+
+Monthly (or yearly) cash balance and flows: net change, a check that opening plus flows equals closing, runway and liquidity warnings. Cash flow is never derived from accounting profit.
+
+موجودی و جریان نقد ماهانه (یا سالانه): تغییر خالص، بررسی تطابق، دورهٔ بقا و هشدارهای نقدینگی. جریان نقد هرگز از سود حسابداری استخراج نمی‌شود.
+
+Minimum rows / حداقل ردیف: 1
+
+At least one of: `closing_cash` or `opening_cash`.
+
+| Column | فارسی | Type | Required | Description | توضیح | Example |
+|---|---|---|---|---|---|---|
+| `period` | دوره | period | yes | Month (YYYY-MM) or year (YYYY). | ماه (YYYY-MM) یا سال (YYYY). | 2026-01 |
+| `currency` | ارز | text | no | Currency code (one currency per file); defaults to the company currency. | کد ارز؛ پیش‌فرض ارز شرکت. | NOK |
+| `opening_cash` | موجودی ابتدای دوره | number | no | Cash and bank balance at the start of the period. | موجودی نقد و بانک در ابتدای دوره. | 260000 |
+| `cash_inflows` | ورودی نقد | number | no | Total cash received in the period. | کل وجه نقد دریافتی دوره. | 190000 |
+| `cash_outflows` | خروجی نقد | number | no | Total cash paid in the period (positive number). | کل وجه نقد پرداختی دوره (عدد مثبت). | 175000 |
+| `operating_cf` | جریان نقد عملیاتی | number | no | Cash flow from operating activities (negative when cash leaves). | جریان نقد عملیاتی. | 21000 |
+| `investing_cf` | جریان نقد سرمایه‌گذاری | number | no | Cash flow from investing activities (usually negative). | جریان نقد سرمایه‌گذاری. | -4000 |
+| `financing_cf` | جریان نقد تأمین مالی | number | no | Cash flow from financing activities (loans, repayments, owner payments). | جریان نقد تأمین مالی. | -2000 |
+| `closing_cash` | موجودی پایان دوره | number | no | Cash and bank balance at the end of the period. | موجودی نقد و بانک در پایان دوره. | 275000 |
 

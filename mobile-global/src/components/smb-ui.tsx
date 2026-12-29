@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -7,6 +7,12 @@ import { smbText, type SmbLang } from '@/lib/smb-i18n';
 
 /** UI language of the Small-business screens. English only for now: the no/sv/da/fi tables in smb-i18n.ts are empty and fall back to English. */
 export function useSmbLang(): SmbLang { return 'en'; }
+
+/** Yes/No confirmation that works on Android and on the web. */
+export function askConfirm(title: string, message: string, okLabel = 'Confirm'): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`));
+  return new Promise((resolve) => Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel', onPress: () => resolve(false) }, { text: okLabel, onPress: () => resolve(true) }], { cancelable: true, onDismiss: () => resolve(false) }));
+}
 
 export function useSmbColors() { return useColorScheme() === 'dark' ? Colors.dark : Colors.light; }
 
@@ -34,6 +40,17 @@ export function SmbText({ children, bold, small, secondary, color }: { children:
 }
 export function SmbButton({ label, onPress, tone = Brand.primary, disabled = false }: { label: string; onPress: () => void; tone?: string; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.btn, { backgroundColor: disabled ? '#94a3b8' : tone }]}><Text style={s.btnText}>{label}</Text></Pressable>;
+}
+/** A labelled on/off switch row (label wraps, switch never shrinks). */
+export function SmbSwitch({ label, value, onChange, disabled, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean; hint?: string }) {
+  const colors = useSmbColors();
+  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value, disabled: !!disabled }} disabled={disabled} onPress={() => onChange(!value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, opacity: disabled ? 0.5 : 1, minHeight: 44 }}>
+    <View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: colors.text, fontFamily: Fonts.sans, fontSize: 12, fontWeight: '700' }}>{label}</Text>{hint ? <Text style={{ color: colors.textSecondary, fontFamily: Fonts.sans, fontSize: 10.5 }}>{hint}</Text> : null}</View>
+    <View style={{ width: 46, height: 26, borderRadius: 13, backgroundColor: value ? Brand.positive : '#94a3b8', padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}><View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' }} /></View>
+  </Pressable>;
+}
+export function SmbBadge({ label, color }: { label: string; color: string }) {
+  return <View style={{ alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: `${color}22`, borderWidth: 1, borderColor: color }}><Text style={{ color, fontFamily: Fonts.sans, fontSize: 10.5, fontWeight: '800' }}>{label}</Text></View>;
 }
 export function SmbChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   const colors = useSmbColors();
@@ -66,9 +83,9 @@ export const smbStyles = StyleSheet.create({
 });
 const s = StyleSheet.create({
   safe: { flex: 1 }, content: { paddingHorizontal: Spacing.three, paddingBottom: BottomTabInset + Spacing.four },
-  max: { maxWidth: Math.max(MaxContentWidth, 1100), width: '100%', alignSelf: 'center', gap: 10 },
+  max: { maxWidth: Math.max(MaxContentWidth, 1100), width: '100%', minWidth: 0, alignSelf: 'center', gap: 10 },
   header: { paddingTop: Spacing.three, gap: 6 }, back: { alignSelf: 'flex-start', borderRadius: Radius.sm, paddingVertical: 6, paddingHorizontal: 12 },
   card: { borderRadius: Radius.md, padding: Spacing.three, gap: 6 },
-  btn: { borderRadius: Radius.sm, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center', flexGrow: 1 }, btnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  btn: { borderRadius: Radius.sm, paddingVertical: 11, paddingHorizontal: 14, alignItems: 'center', flexGrow: 1, minWidth: 140, flexShrink: 1 }, btnText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   chip: { borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12 },
 });

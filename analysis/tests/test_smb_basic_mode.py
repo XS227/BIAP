@@ -132,7 +132,7 @@ def test_currency_comes_from_the_profile_and_is_never_guessed(client):
     assert put(client, "risk", rows).json()["saved"]
     assert {x["currency"] for x in client.get(f"{B}/datasets/risk", headers=A).json()["rows"]} == {"NOK"}
     assert client.put(f"{B}/profile", headers=A, json={"currency": "XXX"}).status_code == 422
-    assert client.get(f"{B}/profile", headers=C).json()["profile"] == {}            # another tenant sees nothing
+    assert client.get(f"{B}/profile", headers=C).json()["profile"] == {"companyType": "smb"}            # another tenant sees nothing (only the default company type)
 
 
 def test_suggestions_same_period_year_sum_currency_and_isolation(client):

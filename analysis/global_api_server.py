@@ -14,6 +14,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from global_release_routes import router as global_release_router
 from global_accounting_routes import router as global_accounting_router
 from global_smb_routes import router as global_smb_router
+from global_smb_listed_routes import router as global_smb_listed_router
+from global_smb_fin_routes import router as global_smb_fin_router
+from global_smb_forecast_routes import router as global_smb_forecast_router
+from global_smb_import_routes import router as global_smb_import_router
 from global_routes import router as global_router
 from global_source_routes import router as global_source_router
 from global_markets.request_mode import StoredListsMiddleware
@@ -41,6 +45,10 @@ app.add_middleware(StoredListsMiddleware)
 app.include_router(global_router)
 app.include_router(global_accounting_router)
 app.include_router(global_smb_router)
+app.include_router(global_smb_listed_router)
+app.include_router(global_smb_fin_router)
+app.include_router(global_smb_forecast_router)
+app.include_router(global_smb_import_router)
 app.include_router(global_source_router)
 app.include_router(global_release_router)
 

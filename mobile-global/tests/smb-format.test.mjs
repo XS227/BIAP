@@ -140,3 +140,47 @@ test('thousands separators while typing; stored text stays plain; improve lines 
   assert.deepEqual(f.groupColumns('risk', [col0('period'), col0('total_assets'), col0('cash')]).map((g) => g.title), ['', 'Balance sheet: short term', 'Balance sheet: totals']);
 });
 function col0(name) { return { name, fa: name, kind: 'number', required: false, description: { en: '', fa: '' }, example: null }; }
+
+// ---- v0.3.33 entry helpers
+test('period parsing and formatting keep the server strings YYYY / YYYY-MM', () => {
+  assert.deepEqual(F.parsePeriod('2025'), { year: 2025, month: null });
+  assert.deepEqual(F.parsePeriod(' 2025-03 '), { year: 2025, month: 3 });
+  assert.equal(F.parsePeriod('2025-13'), null); assert.equal(F.parsePeriod('25-01'), null); assert.equal(F.parsePeriod(''), null);
+  assert.equal(F.formatPeriod(2025, null), '2025'); assert.equal(F.formatPeriod(2025, 3), '2025-03'); assert.equal(F.formatPeriod(2026, 12), '2026-12');
+  assert.equal(F.periodLabel('2025-03'), 'March 2025'); assert.equal(F.periodLabel('2025'), '2025'); assert.equal(F.periodLabel('x'), '');
+  assert.equal(F.periodGranularity('risk'), 'year'); assert.equal(F.periodGranularity('kpi'), 'both'); assert.equal(F.periodGranularity('campaign'), 'month');
+  assert.equal(F.stepPeriodYear('2025-03', 1, 2026), '2026-03'); assert.equal(F.stepPeriodYear('', -1, 2026), '2025');
+});
+test('numeric input sanitising', () => {
+  assert.equal(F.sanitizeNumber('1 234,5'), '1234.5'); assert.equal(F.sanitizeNumber('12abc3'), '123');
+  assert.equal(F.sanitizeNumber('1.2.3'), '1.23'); assert.equal(F.sanitizeNumber('-45'), '-45'); assert.equal(F.sanitizeNumber('4-5'), '45');
+  assert.equal(F.sanitizeNumber('12.9', true), '12'); assert.equal(F.sanitizeNumber('', false), '');
+  assert.equal(F.toggleSign('5'), '-5'); assert.equal(F.toggleSign('-5'), '5'); assert.equal(F.toggleSign(''), '-');
+  assert.equal(F.groupInput('1234567.5'), '1\u00a0234\u00a0567.5'); assert.equal(F.stripInput(F.groupInput('1234567')), '1234567');
+  assert.equal(F.keyboardFor('int'), 'number-pad'); assert.equal(F.keyboardFor('number'), 'decimal-pad'); assert.equal(F.keyboardFor('text'), 'default');
+});
+test('row titles come from the row values, never "Row 1"', () => {
+  assert.equal(F.rowTitle('pricing', { product: 'Sourdough' }), 'Sourdough');
+  assert.equal(F.rowTitle('campaign', { channel: 'Facebook', period: '2026-01' }), 'Facebook · January 2026');
+  assert.equal(F.rowTitle('kpi', { period: '2026-02', revenue: '5' }), 'February 2026');
+  assert.equal(F.rowTitle('governance', { kpi_name: 'NPS' }), 'NPS');
+  assert.equal(F.rowTitle('journey', { stage: 'Checkout' }), 'Checkout');
+  assert.equal(F.rowTitle('voc', { theme: 'Price' }), 'Price');
+  assert.equal(F.rowTitle('behavior', { cohort: '2026-01', period_offset: '2' }), '2026-01 · month 2');
+  assert.equal(F.rowTitle('risk', {}), 'New row'); assert.equal(F.rowTitle('pricing', { product: '  ' }), 'New row');
+});
+test('currency decision logic: relabel/convert only with an explicit choice and a valid rate', () => {
+  assert.ok(F.SMB_CURRENCIES.includes('ISK') && F.SMB_CURRENCIES.includes('CHF') && F.SMB_CURRENCIES.includes('USD') && F.SMB_CURRENCIES.includes('GBP') && F.SMB_CURRENCIES.length === 15);
+  assert.deepEqual(F.currencyPutBody({ companyName: 'A' }, 'EUR'), { body: { companyName: 'A', currency: 'EUR' } });
+  assert.deepEqual(F.currencyPutBody({}, 'EUR', { action: 'relabel' }), { body: { currency: 'EUR', currencyAction: 'relabel' } });
+  assert.deepEqual(F.currencyPutBody({}, 'EUR', { action: 'convert', rate: '0,092' }), { body: { currency: 'EUR', currencyAction: 'convert', rate: 0.092 } });
+  for (const bad of ['', '0', '-1', 'abc']) assert.ok('error' in F.currencyPutBody({}, 'EUR', { action: 'convert', rate: bad }));
+  assert.equal(F.parseRate('1.5'), 1.5); assert.equal(F.parseRate('0'), null);
+  assert.deepEqual(F.currencyConflict(409, { needsDecision: true, datasets: ['kpi', { module: 'risk' }] }), { datasets: ['kpi', 'risk'] });
+  assert.equal(F.currencyConflict(409, { detail: 'x' }), null); assert.equal(F.currencyConflict(422, { needsDecision: true }), null); assert.equal(F.currencyConflict(409, null), null);
+  assert.match(F.describeCurrencyDecision('NOK', 'EUR').relabel, /NOT converted/);
+});
+test('manage data rows list only modules with data and flag samples', () => {
+  const r = F.manageRows({ kpi: { rowCount: 2, source: 'demo', updatedAt: '2026-01-02T10:00:00' }, risk: { rowCount: 0 }, pricing: { rowCount: 1, source: 'manual' } }, (id) => id.toUpperCase());
+  assert.deepEqual(r.map((x) => [x.module, x.title, x.rows, x.sample, x.savedOn]), [['kpi', 'KPI', 2, true, '2026-01-02'], ['pricing', 'PRICING', 1, false, '']]);
+});

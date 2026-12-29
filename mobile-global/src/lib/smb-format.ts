@@ -225,6 +225,13 @@ export const FIELD_HELP: Record<string, string> = {
   period_offset: '0 = the month the group started, 1 = one month later, and so on.',
   active_users: 'How many of the group were still active in that month. Example: 62.',
   scale_max: 'The top of your rating scale (5 if scores run 1 to 5). If empty, 5 is assumed.',
+  opening_cash: 'Cash and bank balances at the start of the period. Example: 250 000.',
+  closing_cash: 'Cash and bank balances at the end of the period. Example: 310 000. If opening, flows and closing do not add up, the app reports the difference and does not correct it.',
+  cash_inflows: 'All money received in the period (customer payments, loans received, other). Example: 480 000.',
+  cash_outflows: 'All money paid out in the period (suppliers, wages, tax, loan instalments). Example: 420 000.',
+  operating_cf: 'Net cash from running the business (not accounting profit). Negative means the business used cash. Example: 55 000.',
+  investing_cf: 'Net cash from buying or selling equipment, property or investments. Usually negative. Example: -20 000.',
+  financing_cf: 'Net cash from loans, repayments, owner contributions and dividends. Example: 15 000.',
   direction: 'higher_better (default) or lower_better, for example no-show rate.',
 };
 /** Groups of the Financial health form (balance sheet short term, balance sheet totals, income). Other modules show one group. */
@@ -240,4 +247,104 @@ export function groupColumns(moduleId: string, cols: SmbColumn[]): { title: stri
   const used = new Set(out.flatMap((g) => g.cols.map((c) => c.name)));
   const rest = cols.filter((c) => !used.has(c.name));
   return rest.length ? [...out, { title: 'Other', cols: rest }] : out;
+}
+
+// ---------------------------------------------------------------- v0.3.33 entry helpers (agent D): period picker, numeric input, row titles, currency decision
+/** Currencies of the BIAP markets (the server list in GET /profile is the source; this is the fallback while it loads). */
+export const SMB_CURRENCIES = ['NOK', 'SEK', 'DKK', 'EUR', 'USD', 'GBP', 'ISK', 'CHF', 'PLN', 'CZK', 'HUF', 'RON', 'BGN', 'CAD', 'JPY'];
+
+export type PeriodParts = { year: number; month: number | null };
+/** "2025" -> {2025, null}; "2025-03" -> {2025, 3}; anything else (or month outside 1..12) -> null. */
+export function parsePeriod(v: string | null | undefined): PeriodParts | null {
+  const m = /^(\d{4})(?:-(\d{2}))?$/.exec(String(v ?? '').trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  if (m[2] === undefined) return { year, month: null };
+  const month = Number(m[2]);
+  return month >= 1 && month <= 12 ? { year, month } : null;
+}
+/** The exact strings the server expects: "YYYY" or "YYYY-MM". */
+export function formatPeriod(year: number, month: number | null): string {
+  const y = String(Math.trunc(year)).padStart(4, '0');
+  return month ? `${y}-${String(month).padStart(2, '0')}` : y;
+}
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export function monthName(month: number): string { return MONTHS[month - 1] || ''; }
+/** "2025-03" -> "March 2025"; "2025" -> "2025"; invalid or empty -> "". */
+export function periodLabel(v: string | null | undefined): string {
+  const p = parsePeriod(v);
+  return !p ? '' : p.month ? `${monthName(p.month)} ${p.year}` : String(p.year);
+}
+/** Which parts a module's period field takes: financial health is a fiscal year; KPI accepts both; the others are months. */
+export function periodGranularity(moduleId: string): 'year' | 'month' | 'both' {
+  return moduleId === 'risk' ? 'year' : moduleId === 'kpi' || moduleId === 'cashflow' ? 'both' : 'month';
+}
+/** Stepping the year in the picker keeps the month; the result is always a valid period string. */
+export function stepPeriodYear(v: string, delta: number, fallbackYear: number): string {
+  const p = parsePeriod(v) || { year: fallbackYear, month: null };
+  return formatPeriod(Math.min(2100, Math.max(1990, p.year + delta)), p.month);
+}
+
+/** Cleans what the user typed in a numeric field: digits, one decimal point, optional leading minus; spaces removed, comma read as the decimal point. Integer fields lose the decimals. */
+export function sanitizeNumber(raw: string, integer = false): string {
+  let v = String(raw ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  const neg = v.startsWith('-');
+  v = v.replace(/[^0-9.]/g, '');
+  const i = v.indexOf('.');
+  if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
+  if (integer && i >= 0) v = v.slice(0, i);
+  return (neg ? '-' : '') + v;
+}
+export function toggleSign(v: string): string { return v.startsWith('-') ? v.slice(1) : v === '' ? '-' : `-${v}`; }
+export function keyboardFor(kind: string): 'decimal-pad' | 'number-pad' | 'default' { return kind === 'int' ? 'number-pad' : kind === 'number' ? 'decimal-pad' : 'default'; }
+
+const TITLE_FIELDS: Record<string, string[]> = {
+  pricing: ['product'], campaign: ['channel'], governance: ['kpi_name'], journey: ['stage'], voc: ['theme'], behavior: ['cohort'], unit_economics: [], kpi: [], risk: [], cashflow: [],
+};
+/** A meaningful row title from the row's own values (product, campaign/channel, KPI name, stage, theme, cohort, period); "New row" when nothing identifies it. Never "Row 1". */
+export function rowTitle(moduleId: string, row: Record<string, string | number | null | undefined>): string {
+  const get = (k: string) => String(row[k] ?? '').trim();
+  const name = (TITLE_FIELDS[moduleId] || ['product', 'channel', 'kpi_name', 'stage', 'theme', 'cohort']).map(get).find((x) => x) || '';
+  const period = get('period');
+  const offset = get('period_offset');
+  if (name && period) return `${name} · ${periodLabel(period) || period}`;
+  if (name && offset && moduleId === 'behavior') return `${name} · month ${offset}`;
+  if (name) return name;
+  if (period) return periodLabel(period) || period;
+  return 'New row';
+}
+
+/** Parses the conversion rate the user typed: a positive finite number (comma or point), else null. Never defaults to 1. */
+export function parseRate(raw: string): number | null {
+  const n = Number(String(raw ?? '').replace(/[\s\u00a0]/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+/** Body for PUT /profile. The currency is only ever relabelled or converted after an explicit user choice. */
+export function currencyPutBody(profile: { companyName?: string; market?: string }, currency: string, decision?: { action: 'relabel' } | { action: 'convert'; rate: string }):
+  { body: Record<string, unknown> } | { error: string } {
+  const body: Record<string, unknown> = { ...profile, currency };
+  if (!decision) return { body };
+  if (decision.action === 'relabel') return { body: { ...body, currencyAction: 'relabel' } };
+  const rate = parseRate(decision.rate);
+  if (rate === null) return { error: 'Type the exchange rate as a positive number, for example 0.092.' };
+  return { body: { ...body, currencyAction: 'convert', rate } };
+}
+/** What the screen must do with a failed PUT /profile: only a 409 with needsDecision opens the confirmation; nothing is relabelled otherwise. */
+export function currencyConflict(status: number, body: any): { datasets: string[] } | null {
+  if (status !== 409 || !body || body.needsDecision !== true) return null;
+  return { datasets: Array.isArray(body.datasets) ? body.datasets.map((d: any) => typeof d === 'string' ? d : String(d?.module ?? d?.id ?? '')).filter(Boolean) : [] };
+}
+export function describeCurrencyDecision(from: string | undefined, to: string): { relabel: string; convert: string } {
+  return {
+    relabel: `Relabel only: figures are NOT converted (${from || 'saved'} amounts will simply be called ${to})`,
+    convert: `Convert with my rate: every saved amount is multiplied by the rate you type (1 ${from || 'old currency'} = ? ${to})`,
+  };
+}
+
+export type ManageRow = { module: string; title: string; rows: number; source: string; savedOn: string; sample: boolean };
+/** Rows of the "Manage data" list from GET /datasets (only modules that hold data). */
+export function manageRows(datasets: Record<string, { rowCount?: number; source?: string; updatedAt?: string; savedAt?: string }> | undefined, titleOf: (id: string) => string): ManageRow[] {
+  return Object.entries(datasets || {}).filter(([, d]) => (d?.rowCount ?? 0) > 0).map(([module, d]) => ({
+    module, title: titleOf(module), rows: d.rowCount ?? 0, source: String(d.source || '—'), savedOn: String(d.updatedAt || d.savedAt || '').slice(0, 10), sample: d.source === 'demo',
+  }));
 }

@@ -19,6 +19,7 @@ import time
 import re
 import tempfile
 from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Optional
 
@@ -65,6 +66,31 @@ def generate_key_text() -> str:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# Monetary fields per module (explicit list). Counts, percentages, scores, periods, quantities and text are never converted.
+# Governance values are monetary only on rows whose own ``unit`` is the old currency code.
+MONETARY_FIELDS: dict[str, tuple] = {
+    "kpi": ("revenue", "costs", "target_revenue"),
+    "risk": ("current_assets", "current_liabilities", "retained_earnings", "operating_income", "total_assets", "total_liabilities", "total_equity",
+             "revenue", "gross_profit", "net_income", "interest_expense", "cash", "inventory", "debt_service"),
+    "pricing": ("price", "unit_cost", "competitor_price"),
+    "unit_economics": ("marketing_spend", "revenue", "variable_cost"),
+    "campaign": ("spend", "revenue"),
+    "governance": (),
+    "journey": (), "voc": (), "behavior": (),
+}
+RATE_MAX = 1e9
+
+
+class CurrencyChangeError(ValueError):
+    """Invalid conversion request (no changes are made)."""
+
+
+def _convert_value(value, rate: Decimal):
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    return float((Decimal(str(value)) * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 class CustomerStore:
@@ -175,6 +201,92 @@ class CustomerStore:
             data["profile"] = dict(profile)
             self._write(user_id, data)
             return dict(profile)
+        finally:
+            lock.close()
+
+    def merge_profile(self, user_id: str, updates: dict, *, remove: tuple = ()) -> dict:
+        """Merges ``updates`` into the stored profile under the company lock (keys not mentioned are kept; ``remove`` drops keys). Returns the new profile."""
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            prof = {**(data.get("profile") or {}), **{k: v for k, v in updates.items() if v is not None}}
+            for k in remove:
+                prof.pop(k, None)
+            data["profile"] = prof
+            self._write(user_id, data)
+            return dict(prof)
+        finally:
+            lock.close()
+
+    # -- public section (listed companies). ONLY official/market/calculated public data lives here, under its own key, never inside ``datasets``.
+    def get_public(self, user_id: str) -> dict:
+        return dict(self.load(user_id).get("public") or {})
+
+    def put_public(self, user_id: str, public: dict, *, profile_updates: Optional[dict] = None) -> dict:
+        """Replaces the company's public section (and, in the same locked write, merges ``profile_updates`` into the profile, e.g. refresh bookkeeping)."""
+        self._check_user(user_id)
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            data["public"] = dict(public)
+            if profile_updates:
+                data["profile"] = {**(data.get("profile") or {}), **profile_updates}
+            self._write(user_id, data)
+            return dict(public)
+        finally:
+            lock.close()
+
+    def change_currency(self, user_id: str, profile: dict, *, action: str, rate: Optional[float] = None) -> dict:
+        """Saves ``profile`` (carrying the new currency) and, in the same locked write, relabels or converts every saved dataset of THIS customer.
+
+        relabel: the currency label of every dataset changes; no figure is changed. convert: monetary fields (``MONETARY_FIELDS``) are multiplied by the
+        rate the user typed and rounded to 2 decimals; the dataset records ``convertedFrom``. Nothing is written if validation fails.
+        """
+        self._check_user(user_id)
+        new = profile.get("currency")
+        if action not in ("relabel", "convert"):
+            raise CurrencyChangeError("unknown currency action")
+        dec = None
+        if action == "convert":
+            if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not (0 < float(rate) <= RATE_MAX) or rate != rate:
+                raise CurrencyChangeError("a positive conversion rate typed by the user is required")
+            dec = Decimal(str(rate))
+        lock = self._locked(user_id)
+        try:
+            data = self.load(user_id)
+            old = (data.get("profile") or {}).get("currency")
+            changed = []
+            for module, ds in (data.get("datasets") or {}).items():
+                prev = ds.get("currency") or old
+                if prev == new:
+                    continue
+                if action == "convert":
+                    rows = []
+                    for r in ds.get("rows") or []:
+                        r = dict(r)
+                        for f in MONETARY_FIELDS.get(module, ()):
+                            if f in r:
+                                r[f] = _convert_value(r[f], dec)
+                        if module == "governance" and str(r.get("unit") or "").upper() == str(prev or "").upper() and prev:
+                            for f in ("target", "current_value"):
+                                r[f] = _convert_value(r.get(f), dec)
+                            r["unit"] = new
+                        if "currency" in r and r["currency"]:
+                            r["currency"] = new
+                        rows.append(r)
+                    ds["rows"] = rows
+                    ds["convertedFrom"] = {"currency": prev, "rate": float(rate), "at": _now()}
+                else:
+                    ds["rows"] = [({**r, "currency": new} if r.get("currency") else r) for r in ds.get("rows") or []]
+                    ds["relabelledFrom"] = {"currency": prev, "at": _now()}
+                ds["currency"] = new
+                changed.append(module)
+            data["profile"] = dict(profile)
+            self._write(user_id, data)
+            return {"profile": dict(profile), "action": action, "datasets": changed, "figuresConverted": action == "convert",
+                    "note": ("Figures were multiplied by the rate you entered; no other rate was used." if action == "convert"
+                             else "Labels changed to the new currency. The figures were NOT converted.")}
         finally:
             lock.close()
 

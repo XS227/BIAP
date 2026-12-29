@@ -2,6 +2,7 @@ import { GLOBAL_API_BASE } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 import { describeNetworkFailure, errorText, type PdfProposal, type SmbModuleSpec } from '@/lib/smb-format';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
+import { activeCompanyHeaders } from '@/lib/smb-company-active';
 import { getSmbTestServer } from '@/lib/smb-test-server';
 
 const BASE = `${GLOBAL_API_BASE}/global/smb`;
@@ -9,14 +10,15 @@ const BASE = `${GLOBAL_API_BASE}/global/smb`;
 /** Normal builds: the signed-in session and the normal server. Test builds with a saved test server: that server and its test token only (the real session is never sent there). */
 async function send(path: string, init: RequestInit): Promise<Response> {
   const t = await getSmbTestServer();
-  if (!t) return authFetch(`${BASE}${path}`, init);
-  return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${t.token}` } });
+  const headers = { ...(await activeCompanyHeaders(path)), ...(init.headers as Record<string, string> | undefined) };   // X-BIAP-Company: the active company's own data only
+  if (!t) return authFetch(`${BASE}${path}`, { ...init, headers });
+  return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${t.token}` } });
 }
 
 /** Thrown for every failed call; ``message`` is already user-readable (English; other languages use smbText keys). */
-export class SmbError extends Error { constructor(message: string, public status: number) { super(message); } }
+export class SmbError extends Error { constructor(message: string, public status: number, public body?: any) { super(message); } }
 
-async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en'): Promise<T> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90000);                      // PDF reading can run OCR; never spin for ever
   let r: Response;
@@ -31,7 +33,8 @@ async function call<T>(path: string, init: RequestInit = {}, lang: SmbLang = 'en
     const e = errorText(r.status, body);
     const t = await getSmbTestServer();
     const tail = t ? ` [HTTP ${r.status} ${t.base}/global/smb${path}${r.url && !r.url.startsWith(`${t.base}/global/smb${path}`) ? ` -> ${r.url}` : ''}]` : '';
-    throw new SmbError((typeof e === 'string' ? smbText(lang, e) : e.detail) + tail, r.status);
+    const plain = typeof e === 'string' && typeof body?.detail === 'string' && [400, 409, 413].includes(r.status) ? body.detail : null;   // the server's own plain-language reason (limits, duplicates, too large)
+    throw new SmbError((plain ?? (typeof e === 'string' ? smbText(lang, e) : e.detail)) + tail, r.status, body);
   }
   return body as T;
 }
@@ -71,7 +74,7 @@ export async function smbAccountingStatus(lang: SmbLang = 'en'): Promise<{ provi
 export type ConnectionRow = { provider: string; label: string; kind: 'oauth2' | 'grant' | 'token'; country: string; configured: boolean; connected: boolean; needsReconnect: boolean; connectedAt?: string | null; expiresAt?: number | null; readOnly: boolean; lastSyncAt?: string | null; company?: { id: string; name?: string } | string | null; sandbox?: { available: boolean; note: string }; credentialsMissing?: string[] };
 export type CompanyChoice = { id: string; name: string; orgNumber?: string | null };
 export type Proposal = { module: string; fields: Record<string, number | string>; stillMissing: string[]; confirmationRequired: boolean; note?: string; provider?: string; accountsRead?: number; balancesRead?: number };
-export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; note: string }>('/connections', {}, lang);
+export const smbConnections = (lang: SmbLang = 'en') => call<{ connections: ConnectionRow[]; notConnectedSystems?: { provider: string; label?: string; status: string; note?: string }[]; note: string }>('/connections', {}, lang);
 export const smbConnectStart = (provider: string, employeeToken?: string, lang: SmbLang = 'en') =>
   call<{ authorizeUrl?: string; connected?: boolean }>(`/connections/${encodeURIComponent(provider)}/start`, { method: 'POST', body: JSON.stringify({ employeeToken: employeeToken || null }) }, lang);
 export const smbImport = (provider: string, module: 'risk' | 'kpi', period: string, company?: string, lang: SmbLang = 'en') =>
@@ -82,9 +85,45 @@ export const smbSaveAccounting = (module: string, rows: Record<string, string>[]
 export const smbCompanies = (provider: string, lang: SmbLang = 'en') => call<{ companies: CompanyChoice[] }>(`/connections/${encodeURIComponent(provider)}/companies`, {}, lang);
 export const smbSelectCompany = (provider: string, company: string, lang: SmbLang = 'en') => call<{ ok?: boolean }>(`/connections/${encodeURIComponent(provider)}/select`, { method: 'POST', body: JSON.stringify({ company }) }, lang);
 export const smbSync = (provider: string, module: 'risk' | 'kpi', period: string, lang: SmbLang = 'en') => call<Proposal>(`/connections/${encodeURIComponent(provider)}/sync`, { method: 'POST', body: JSON.stringify({ module, period }) }, lang);
-export type SmbProfile = { companyName?: string; currency?: string; market?: string };
+export type SmbProfile = { companyName?: string; currency?: string; market?: string; currencyAction?: 'relabel' | 'convert'; rate?: number };
 export const smbGetProfile = (lang: SmbLang = 'en') => call<{ profile: SmbProfile; currencies: string[]; markets: string[] }>('/profile', {}, lang);
-export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLang = 'en') => call<{ profile: SmbProfile }>('/profile', { method: 'PUT', body: JSON.stringify(p) }, lang);
+export const smbPutProfile = (p: SmbProfile & { currency: string }, lang: SmbLang = 'en') => call<{ profile: SmbProfile; note?: string }>('/profile', { method: 'PUT', body: JSON.stringify(p) }, lang);
 /** Values already saved for this company that the module may reuse for a period (same definition, period and currency). Suggestions only: the user applies them. */
 export const smbSuggestions = (module: string, period: string, lang: SmbLang = 'en') =>
   call<{ suggestions: import('@/lib/smb-format').Suggestion[] }>(`/suggestions/${encodeURIComponent(module)}?period=${encodeURIComponent(period)}`, {}, lang);
+/** BIAP Business Advisor: integrated, rule-based reading of the saved modules. Nothing is stored; no AI service is called. */
+export const smbAdvisor = (lang: SmbLang = 'en') => call<Record<string, any>>('/advisor', {}, lang);
+export const smbAdvisorXlsx = (lang: SmbLang = 'en') => call<{ filename: string; contentBase64: string }>('/advisor/export/xlsx', { method: 'POST', body: '{}' }, lang);
+
+// ---- 0.3.35: multiple companies, demo company, central import --------------------------------------------------------
+import { parseCompanies, type CompaniesBody, type CompanyEntry } from '@/lib/smb-company-format';
+import type { ImportCommitResult, ImportPreview } from '@/lib/smb-import-format';
+
+/** Company routes use the real user (no X-BIAP-Company header: see isCompanyScoped). */
+export async function smbListCompanies(lang: SmbLang = 'en'): Promise<CompaniesBody> {
+  const b = parseCompanies(await call<unknown>('/companies', {}, lang));
+  if (!b) throw new SmbError('Unexpected company list from the server.', 0);
+  return b;
+}
+export const smbCreateCompany = (body: Record<string, string>, lang: SmbLang = 'en') => call<CompanyEntry>('/companies', { method: 'POST', body: JSON.stringify(body) }, lang);
+export const smbUpdateCompany = (id: string, body: Record<string, string>, lang: SmbLang = 'en') => call<CompanyEntry>(`/companies/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) }, lang);
+export const smbActivateCompany = (id: string, lang: SmbLang = 'en') => call<{ active: string }>(`/companies/${encodeURIComponent(id)}/activate`, { method: 'POST', body: '{}' }, lang);
+export const smbDeleteCompany = (id: string, lang: SmbLang = 'en') => call<{ deleted: boolean }>(`/companies/${encodeURIComponent(id)}?confirm=true`, { method: 'DELETE' }, lang);
+export const smbDemoCompanyLoad = (lang: SmbLang = 'en') => call<{ company: CompanyEntry; modules: string[]; months: number }>('/demo/company/load', { method: 'POST', body: '{}' }, lang);
+export const smbDemoCompanyReset = (lang: SmbLang = 'en') => call<{ company: CompanyEntry; modules: string[]; months: number }>('/demo/company/reset', { method: 'POST', body: '{}' }, lang);
+export const smbDemoCompanyRemove = (lang: SmbLang = 'en') => call<{ deleted: boolean }>('/demo/company?confirm=true', { method: 'DELETE' }, lang);
+export const smbHistory = (lang: SmbLang = 'en') => call<{ history: { at: string; kind: string; module?: string; summary: string }[] }>('/history', {}, lang);
+
+/** The complete demo workbook as base64 (binary GET with the signed-in session). */
+export async function smbDemoWorkbookBase64(lang: SmbLang = 'en'): Promise<string> {
+  let r: Response;
+  try { r = await send('/demo/workbook.xlsx', { headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' } }); }
+  catch { throw new SmbError(smbText(lang, 'network'), 0); }
+  if (!r.ok) throw new SmbError(r.status === 404 ? 'The demo workbook is not available on this server yet.' : 'Could not download the demo workbook.', r.status);
+  const { bytesToBase64 } = await import('@/lib/smb-import-format');
+  return bytesToBase64(new Uint8Array(await r.arrayBuffer()));
+}
+
+export const smbImportPreview = (filename: string, contentBase64: string, module?: string, lang: SmbLang = 'en') =>
+  call<ImportPreview>('/import/preview', { method: 'POST', body: JSON.stringify(module ? { filename, contentBase64, module } : { filename, contentBase64 }) }, lang);
+export const smbImportCommit = (body: Record<string, unknown>, lang: SmbLang = 'en') => call<ImportCommitResult>('/import/commit', { method: 'POST', body: JSON.stringify(body) }, lang);

@@ -16,6 +16,7 @@ import { tr } from '@/lib/agent-i18n';
 import { smbAvailable } from '@/lib/smb-api';
 import { smbText } from '@/lib/smb-i18n';
 import { SMB_TEST_BUILD } from '@/lib/smb-test-server';
+import { WORKSPACE_TEXT, useWorkspace } from '@/lib/workspace';
 
 type Item = { icon:string; title:string; sub:string; onPress:()=>void; accent?:string };
 
@@ -36,6 +37,7 @@ export default function MoreScreen(){
   const[smbOn,setSmbOn]=useState(false);
   useFocusEffect(useCallback(()=>{smbAvailable().then(setSmbOn);},[]));   // rows appear only when the server has the small-business flag on
   useFocusEffect(useCallback(()=>{sessionGlobalStatus().then(st=>setAccuracyOn(agentFlags(st).accuracy));},[]));
+  const{workspace}=useWorkspace();
   const version=Constants.expoConfig?.version||'0.1.0';
   const items:Item[]=[
     {icon:'📖',title:'How to use BIAP Global',sub:'Step-by-step research workflow, data evidence, agent interpretation and paper portfolios.',onPress:()=>router.push('/how-to' as never),accent:Brand.primary},
@@ -50,13 +52,20 @@ export default function MoreScreen(){
     {icon:'📒',title:'Accounting & ERP Agent',sub:'Scan or upload invoices, check them, and prepare journal entries for your approval. Drafts only; nothing is posted or paid.',onPress:()=>router.push('/accounting' as never),accent:Brand.dataViolet},
     ...(SMB_TEST_BUILD?[{icon:'🧪',title:'My Company: test server',sub:'Test build only. Address and test token of the test backend.',onPress:()=>router.push('/smb-test-server' as never),accent:Brand.warning} as Item]:[]),
     ...(smbOn?[
+      {icon:'🏠',title:'My Company dashboard',sub:'Management dashboard with all analysis modules, including Cash Flow.',onPress:()=>router.push('/smb-home' as never),accent:Brand.primary} as Item,
+      {icon:'📥',title:'My Company: Import Data',sub:'Excel workbook with all modules, CSV, PDF statement or accounting. Preview before saving.',onPress:()=>router.push('/smb-import' as never),accent:Brand.positive} as Item,
+      {icon:'🧩',title:'My Company: Modules',sub:'The analysis modules (KPI to Cash Flow) and their status.',onPress:()=>router.push('/smb-modules' as never),accent:Brand.primary} as Item,
+      {icon:'🏢',title:'My Company: Companies',sub:'Create, select and manage company profiles and the demo company.',onPress:()=>router.push('/smb-companies' as never),accent:Brand.dataViolet} as Item,
+      {icon:'🏛️',title:'My Company: Listed company data',sub:'Official statements, market data and history for a Publicly Listed Company profile.',onPress:()=>router.push('/smb-listed' as never),accent:Brand.dataViolet} as Item,
       {icon:'🏪',title:smbText('en','moreDataTitle'),sub:smbText('en','moreDataSub'),onPress:()=>router.push('/smb-data' as never),accent:Brand.positive} as Item,
       {icon:'📊',title:smbText('en','moreResultsTitle'),sub:smbText('en','moreResultsSub'),onPress:()=>router.push('/smb-results' as never),accent:Brand.primary} as Item,
+      {icon:'🧭',title:smbText('en','moreAdvisorTitle'),sub:smbText('en','moreAdvisorSub'),onPress:()=>router.push('/smb-advisor' as never),accent:Brand.warning} as Item,
       {icon:'🔗',title:smbText('en','moreAccountingTitle'),sub:smbText('en','moreAccountingSub'),onPress:()=>router.push('/smb-accounting' as never),accent:Brand.dataViolet} as Item,
     ]:[]),
     {icon:'🏦',title:'Trade at a Broker',sub:'Open a licensed broker’s official platform. BIAP never receives orders, passwords or funds.',onPress:()=>router.push('/broker' as never),accent:Brand.positive},
     ...(accuracyOn?[{icon:'🎯',title:tr(lang,'trackCardTitle'),sub:tr(lang,'trackCardSub'),onPress:()=>router.push('/track-record' as never),accent:Brand.positive} as Item]:[]),
     {icon:'🧾',title:'Orders / Execution',sub:'Paper-first execution area. Global live brokerage remains disabled until a broker adapter is approved.',onPress:()=>router.push('/orders'),accent:Brand.warning},
+    {icon:WORKSPACE_TEXT[workspace].icon,title:'Workspace',sub:`${WORKSPACE_TEXT[workspace].title}. Tap to switch.`,onPress:()=>router.push('/workspace' as never),accent:Brand.primary},
     {icon:'👤',title:'Profile & Settings',sub:'Account and app settings.',onPress:()=>router.push('/profile'),accent:'#64748b'},
     {icon:'🔄',title:'Check for updates',sub:`Installed version ${version}. Download the newest BIAP Global APK.`,onPress:()=>{void checkForUpdateInteractive();},accent:Brand.primary},
   ];

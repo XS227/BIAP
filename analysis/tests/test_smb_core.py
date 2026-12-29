@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 # ---- contract and generated documents
-def test_nine_modules_with_english_names_and_persian_equivalents():
-    assert set(ORDER) == {"kpi", "risk", "pricing", "unit_economics", "campaign", "governance", "journey", "voc", "behavior"}
+def test_ten_modules_with_english_names_and_persian_equivalents():      # 0.3.36: nine -> ten (Cash Flow added)
+    assert set(ORDER) == {"kpi", "risk", "pricing", "unit_economics", "campaign", "governance", "journey", "voc", "behavior", "cashflow"}
     for m in MODULES.values():
         assert m.fa and m.purpose_fa
         for c in m.columns:
@@ -89,7 +89,7 @@ def test_manual_records_and_unknown_columns_reported():
 
 
 def test_currency_must_be_a_supported_one():
-    rows = templates.csv_template("risk").replace("NOK", "USD").encode()
+    rows = templates.csv_template("risk").replace("NOK", "XXX").encode()
     assert any(i["column"] == "currency" for i in importer.from_csv("risk", rows)["issues"])
 
 

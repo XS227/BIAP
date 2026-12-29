@@ -204,5 +204,8 @@ def compute(module: str, rows: list[dict]) -> dict:
         return short
     if module == "risk":
         return ratios.assess(rows)
+    if module == "cashflow":                          # V2 tenth module: its calculations live in their own file (cashflow.py)
+        from . import cashflow as _cashflow
+        return _cashflow.compute(rows)
     return {"kpi": kpi, "pricing": pricing, "unit_economics": unit_economics, "campaign": campaign, "governance": governance, "journey": journey,
             "voc": voc, "behavior": behavior}[module](rows)

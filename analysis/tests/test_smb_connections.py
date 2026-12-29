@@ -422,3 +422,33 @@ def test_routes_error_mapping_outage_refusal_and_missing_credentials(rapi, monke
         res = getattr(api, method)(base + path, headers=A, **({"json": body} if body is not None else {}))
         assert res.status_code == 503 and res.json()["missingEnv"] == ["BIAP_FIKEN_CLIENT_ID", "BIAP_FIKEN_CLIENT_SECRET"], path
         assert SECRET not in res.text and "fid" not in res.text
+
+
+# ---------------------------------------------------------------- honest rows for systems without a connector (v0.3.33)
+def test_unverified_systems_are_listed_as_not_connected_and_never_simulated(store, env):
+    real = {r["provider"] for r in cn.ConnectionService(store).status("u")}
+    assert real == {"tripletex", "fiken", "fortnox", "e-conomic"}          # the real read-only connectors are unchanged
+    rows = {r["provider"]: r for r in cn.ConnectionService.unverified_status()}
+    assert set(rows) == {"visma", "other", "sipress"}
+    for p, r in rows.items():
+        assert r["connected"] is False and r["configured"] is False and r["status"] == "Not connected" and r["available"] is False
+        assert p not in cn.PROVIDERS                      # no start/import/callback exists for them
+    assert "no verified public API documentation; not built" in rows["sipress"]["note"]
+    assert SECRET not in str(rows)
+
+
+def test_unverified_providers_have_no_endpoints(env, monkeypatch, tmp_path):
+    k = tmp_path / "master.key"
+    k.write_text(st.generate_key_text())
+    os.chmod(k, 0o600)
+    monkeypatch.setenv("BIAP_GLOBAL_DATA_DIR", str(tmp_path / "gdata"))
+    monkeypatch.setenv("SMB_MODULES_ENABLED", "1")
+    monkeypatch.setenv(st.KEY_ENV, str(k))
+    from global_api_server import app
+    c = TestClient(app)
+    h = {"Authorization": "Bearer t"}
+    body = c.get("/global/smb/connections", headers=h).json()
+    assert {x["provider"] for x in body["notConnectedSystems"]} == {"visma", "other", "sipress"}
+    assert all(x["status"] == "Not connected" for x in body["notConnectedSystems"])
+    for p in ("visma", "other", "sipress"):
+        assert c.post(f"/global/smb/connections/{p}/start", headers=h, json={}).status_code == 404

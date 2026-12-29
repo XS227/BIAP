@@ -16,7 +16,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def _proxy(self):
         n = int(self.headers.get("Content-Length") or 0)
         req = urllib.request.Request(UP + self.path, data=self.rfile.read(n) if n else None, method=self.command)
-        for k in ("Content-Type", "Accept"):
+        for k in ("Content-Type", "Accept", "X-BIAP-Company"):
             if self.headers.get(k): req.add_header(k, self.headers[k])
         req.add_header("Authorization", "Bearer " + TOKEN)
         try: r = urllib.request.urlopen(req, timeout=120)

@@ -1,0 +1,807 @@
+{
+ "available": true,
+ "sample": false,
+ "notice": "Decision support from the figures you entered. Rule based, no AI service. Estimates are marked and rest on stated assumptions. Not investment, tax, legal or credit advice; the decision stays with you.",
+ "currency": null,
+ "modulesUsed": [
+  "voc"
+ ],
+ "modulesExcluded": [],
+ "modulesMissing": [
+  {
+   "module": "kpi",
+   "adds": "growth, margin and target attainment over time and the profit forecast"
+  },
+  {
+   "module": "risk",
+   "adds": "financial health (Altman Z″) and liquidity, margin and debt ratios"
+  },
+  {
+   "module": "pricing",
+   "adds": "unit margin and price against competitors"
+  },
+  {
+   "module": "unit_economics",
+   "adds": "customer acquisition cost, lifetime value and payback"
+  },
+  {
+   "module": "campaign",
+   "adds": "return on ad spend checked against your margin"
+  },
+  {
+   "module": "governance",
+   "adds": "whether your targets are on track"
+  },
+  {
+   "module": "journey",
+   "adds": "where customers drop out"
+  },
+  {
+   "module": "behavior",
+   "adds": "retention by cohort"
+  }
+ ],
+ "metrics": [],
+ "findings": [
+  {
+   "id": "voc_low",
+   "severity": "medium",
+   "kind": "risk",
+   "title": "Customers rate \"Price\" lowest (60.0%)",
+   "detail": "The lowest rated theme is the most visible weakness in customer feedback.",
+   "evidence": [
+    {
+     "module": "voc",
+     "metric": "Price score %",
+     "value": 60.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ],
+   "modules": [
+    "voc"
+   ],
+   "action": "Pick one concrete improvement for \"Price\".",
+   "horizon": "medium",
+   "basis": "calculated",
+   "rule": "Score under 70% of the scale.",
+   "domain": "operational"
+  },
+  {
+   "id": "few_modules",
+   "severity": "info",
+   "kind": "data",
+   "title": "Only 1 of 9 modules have data",
+   "detail": "Connections between areas can only be checked where both sides have data.",
+   "evidence": [],
+   "modules": [
+    "voc"
+   ],
+   "action": "Add the modules listed under data gaps.",
+   "horizon": "long",
+   "basis": "calculated",
+   "domain": "operational"
+  }
+ ],
+ "recommendations": [
+  {
+   "priority": 1,
+   "horizon": "medium",
+   "action": "Pick one concrete improvement for \"Price\".",
+   "because": "Customers rate \"Price\" lowest (60.0%)",
+   "severity": "medium",
+   "basedOn": "voc_low",
+   "modules": [
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "voc",
+     "metric": "Price score %",
+     "value": 60.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 2,
+   "horizon": "long",
+   "action": "Add the modules listed under data gaps.",
+   "because": "Only 1 of 9 modules have data",
+   "severity": "info",
+   "basedOn": "few_modules",
+   "modules": [
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": []
+  },
+  {
+   "priority": 3,
+   "horizon": "medium",
+   "action": "Add KPI data: it adds growth, margin and target attainment over time and the profit forecast.",
+   "because": "KPI has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_kpi",
+   "modules": [
+    "kpi"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 4,
+   "horizon": "medium",
+   "action": "Add Financial health (Altman Z'' and ratios) data: it adds financial health (Altman Z″) and liquidity, margin and debt ratios.",
+   "because": "Financial health (Altman Z'' and ratios) has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_risk",
+   "modules": [
+    "risk"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "risk",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 5,
+   "horizon": "medium",
+   "action": "Add Pricing data: it adds unit margin and price against competitors.",
+   "because": "Pricing has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_pricing",
+   "modules": [
+    "pricing"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "plan": {
+  "shortTerm": [],
+  "mediumTerm": [
+   {
+    "priority": 1,
+    "horizon": "medium",
+    "action": "Pick one concrete improvement for \"Price\".",
+    "because": "Customers rate \"Price\" lowest (60.0%)",
+    "severity": "medium",
+    "basedOn": "voc_low",
+    "modules": [
+     "voc"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "voc",
+      "metric": "Price score %",
+      "value": 60.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "average rating / top of scale",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 3,
+    "horizon": "medium",
+    "action": "Add KPI data: it adds growth, margin and target attainment over time and the profit forecast.",
+    "because": "KPI has no saved data, so related checks cannot be made",
+    "severity": "info",
+    "basedOn": "gap_kpi",
+    "modules": [
+     "kpi"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "kpi",
+      "metric": "saved rows",
+      "value": 0,
+      "unit": "rows",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "count of saved confirmed rows",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 4,
+    "horizon": "medium",
+    "action": "Add Financial health (Altman Z'' and ratios) data: it adds financial health (Altman Z″) and liquidity, margin and debt ratios.",
+    "because": "Financial health (Altman Z'' and ratios) has no saved data, so related checks cannot be made",
+    "severity": "info",
+    "basedOn": "gap_risk",
+    "modules": [
+     "risk"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "risk",
+      "metric": "saved rows",
+      "value": 0,
+      "unit": "rows",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "count of saved confirmed rows",
+      "source": "saved data"
+     }
+    ]
+   },
+   {
+    "priority": 5,
+    "horizon": "medium",
+    "action": "Add Pricing data: it adds unit margin and price against competitors.",
+    "because": "Pricing has no saved data, so related checks cannot be made",
+    "severity": "info",
+    "basedOn": "gap_pricing",
+    "modules": [
+     "pricing"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "pricing",
+      "metric": "saved rows",
+      "value": 0,
+      "unit": "rows",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "count of saved confirmed rows",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "longTerm": [
+   {
+    "priority": 2,
+    "horizon": "long",
+    "action": "Add the modules listed under data gaps.",
+    "because": "Only 1 of 9 modules have data",
+    "severity": "info",
+    "basedOn": "few_modules",
+    "modules": [
+     "voc"
+    ],
+    "basis": "calculated",
+    "evidence": []
+   }
+  ]
+ },
+ "planShortTerm": [],
+ "planMedium": [
+  {
+   "priority": 1,
+   "horizon": "medium",
+   "action": "Pick one concrete improvement for \"Price\".",
+   "because": "Customers rate \"Price\" lowest (60.0%)",
+   "severity": "medium",
+   "basedOn": "voc_low",
+   "modules": [
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "voc",
+     "metric": "Price score %",
+     "value": 60.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 3,
+   "horizon": "medium",
+   "action": "Add KPI data: it adds growth, margin and target attainment over time and the profit forecast.",
+   "because": "KPI has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_kpi",
+   "modules": [
+    "kpi"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "kpi",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 4,
+   "horizon": "medium",
+   "action": "Add Financial health (Altman Z'' and ratios) data: it adds financial health (Altman Z″) and liquidity, margin and debt ratios.",
+   "because": "Financial health (Altman Z'' and ratios) has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_risk",
+   "modules": [
+    "risk"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "risk",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  },
+  {
+   "priority": 5,
+   "horizon": "medium",
+   "action": "Add Pricing data: it adds unit margin and price against competitors.",
+   "because": "Pricing has no saved data, so related checks cannot be made",
+   "severity": "info",
+   "basedOn": "gap_pricing",
+   "modules": [
+    "pricing"
+   ],
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "pricing",
+     "metric": "saved rows",
+     "value": 0,
+     "unit": "rows",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "count of saved confirmed rows",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "planLong": [
+  {
+   "priority": 2,
+   "horizon": "long",
+   "action": "Add the modules listed under data gaps.",
+   "because": "Only 1 of 9 modules have data",
+   "severity": "info",
+   "basedOn": "few_modules",
+   "modules": [
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": []
+  }
+ ],
+ "forecast": {
+  "available": false,
+  "reason": "Needs KPI data (at least 6 consecutive months).",
+  "assumptions": [],
+  "limitations": [
+   "Needs KPI data (at least 6 consecutive months)."
+  ]
+ },
+ "cashFlow": {
+  "available": false,
+  "reason": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+ },
+ "dataQuality": [
+  {
+   "module": "voc",
+   "rows": 1,
+   "periods": [],
+   "completenessPct": 50.0,
+   "source": "manual",
+   "savedAt": null,
+   "limitations": [
+    "no values for: responses, scale_max"
+   ],
+   "shares": {
+    "calculated": 100.0,
+    "estimated": 0.0,
+    "assumption": 0.0
+   },
+   "reliability": {
+    "level": "low",
+    "periods": 0,
+    "completenessPct": 50.0,
+    "statements": 1,
+    "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"
+   }
+  }
+ ],
+ "visuals": [
+  {
+   "module": "voc",
+   "chartId": "voc-score",
+   "why": "Scores compared across themes: horizontal bars."
+  }
+ ],
+ "counts": {
+  "high": 0,
+  "medium": 1,
+  "low": 0,
+  "info": 1
+ },
+ "relationships": [
+  {
+   "id": "revenue_profitability",
+   "title": "Revenue and profitability",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs KPI data with revenue, costs and at least two periods. This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "kpi: revenue, costs, two periods"
+   ]
+  },
+  {
+   "id": "pricing_margins",
+   "title": "Pricing and margins",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs Pricing data with unit costs. This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "pricing: unit_cost"
+   ]
+  },
+  {
+   "id": "advertising_cac",
+   "title": "Advertising performance and customer acquisition cost",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs Campaign data with attributed revenue and a contribution margin (Unit economics or Pricing). This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "campaign: revenue per channel",
+    "unit_economics or pricing: costs"
+   ]
+  },
+  {
+   "id": "retention_ltv",
+   "title": "Customer retention and lifetime value",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs Unit economics with customers lost and revenue. This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "unit_economics: customers, churn inputs"
+   ]
+  },
+  {
+   "id": "liquidity_risk",
+   "title": "Liquidity and financial risk",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs Financial Health data. This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "risk: balance sheet figures"
+   ]
+  },
+  {
+   "id": "objectives_actual",
+   "title": "Management objectives and actual performance",
+   "status": "cannot_assess",
+   "assessment": null,
+   "statement": "Cannot assess: needs Governance KPIs with targets or a KPI revenue target. This is not a sign of low risk; the data to judge it is missing.",
+   "evidence": [],
+   "basis": "calculated",
+   "missing": [
+    "governance: target and current values",
+    "kpi: revenue_target"
+   ]
+  }
+ ],
+ "scenarios": [],
+ "missingInformation": [
+  {
+   "module": "kpi",
+   "field": null,
+   "neededFor": "growth, margin and target attainment over time and the profit forecast",
+   "kind": "module"
+  },
+  {
+   "module": "risk",
+   "field": null,
+   "neededFor": "financial health (Altman Z″) and liquidity, margin and debt ratios",
+   "kind": "module"
+  },
+  {
+   "module": "pricing",
+   "field": null,
+   "neededFor": "unit margin and price against competitors",
+   "kind": "module"
+  },
+  {
+   "module": "unit_economics",
+   "field": null,
+   "neededFor": "customer acquisition cost, lifetime value and payback",
+   "kind": "module"
+  },
+  {
+   "module": "campaign",
+   "field": null,
+   "neededFor": "return on ad spend checked against your margin",
+   "kind": "module"
+  },
+  {
+   "module": "governance",
+   "field": null,
+   "neededFor": "whether your targets are on track",
+   "kind": "module"
+  },
+  {
+   "module": "journey",
+   "field": null,
+   "neededFor": "where customers drop out",
+   "kind": "module"
+  },
+  {
+   "module": "behavior",
+   "field": null,
+   "neededFor": "retention by cohort",
+   "kind": "module"
+  },
+  {
+   "module": "voc",
+   "field": "responses, scale_max",
+   "neededFor": "fuller analysis of this module",
+   "kind": "field"
+  },
+  {
+   "module": null,
+   "field": "Revenue and profitability",
+   "neededFor": "Cannot assess: needs KPI data with revenue, costs and at least two periods. This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  },
+  {
+   "module": null,
+   "field": "Pricing and margins",
+   "neededFor": "Cannot assess: needs Pricing data with unit costs. This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  },
+  {
+   "module": null,
+   "field": "Advertising performance and customer acquisition cost",
+   "neededFor": "Cannot assess: needs Campaign data with attributed revenue and a contribution margin (Unit economics or Pricing). This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  },
+  {
+   "module": null,
+   "field": "Customer retention and lifetime value",
+   "neededFor": "Cannot assess: needs Unit economics with customers lost and revenue. This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  },
+  {
+   "module": null,
+   "field": "Liquidity and financial risk",
+   "neededFor": "Cannot assess: needs Financial Health data. This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  },
+  {
+   "module": null,
+   "field": "Management objectives and actual performance",
+   "neededFor": "Cannot assess: needs Governance KPIs with targets or a KPI revenue target. This is not a sign of low risk; the data to judge it is missing.",
+   "kind": "relationship"
+  }
+ ],
+ "keyFindings": [
+  {
+   "id": "voc_low",
+   "severity": "medium",
+   "text": "Customers rate \"Price\" lowest (60.0%)",
+   "detail": "The lowest rated theme is the most visible weakness in customer feedback.",
+   "basis": "calculated",
+   "evidence": [
+    {
+     "module": "voc",
+     "metric": "Price score %",
+     "value": 60.0,
+     "unit": "%",
+     "period": null,
+     "basis": "calculated",
+     "calculation": "average rating / top of scale",
+     "source": "saved data"
+    }
+   ]
+  }
+ ],
+ "riskAlerts": {
+  "financial": [],
+  "operational": [
+   {
+    "id": "voc_low",
+    "severity": "medium",
+    "kind": "risk",
+    "title": "Customers rate \"Price\" lowest (60.0%)",
+    "detail": "The lowest rated theme is the most visible weakness in customer feedback.",
+    "modules": [
+     "voc"
+    ],
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "voc",
+      "metric": "Price score %",
+      "value": 60.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "average rating / top of scale",
+      "source": "saved data"
+     }
+    ],
+    "domain": "operational"
+   }
+  ],
+  "cannotAssess": [
+   {
+    "area": "Revenue and profitability",
+    "text": "Cannot assess: needs KPI data with revenue, costs and at least two periods. This is not a sign of low risk; the data to judge it is missing."
+   },
+   {
+    "area": "Pricing and margins",
+    "text": "Cannot assess: needs Pricing data with unit costs. This is not a sign of low risk; the data to judge it is missing."
+   },
+   {
+    "area": "Advertising performance and customer acquisition cost",
+    "text": "Cannot assess: needs Campaign data with attributed revenue and a contribution margin (Unit economics or Pricing). This is not a sign of low risk; the data to judge it is missing."
+   },
+   {
+    "area": "Customer retention and lifetime value",
+    "text": "Cannot assess: needs Unit economics with customers lost and revenue. This is not a sign of low risk; the data to judge it is missing."
+   },
+   {
+    "area": "Liquidity and financial risk",
+    "text": "Cannot assess: needs Financial Health data. This is not a sign of low risk; the data to judge it is missing."
+   },
+   {
+    "area": "Management objectives and actual performance",
+    "text": "Cannot assess: needs Governance KPIs with targets or a KPI revenue target. This is not a sign of low risk; the data to judge it is missing."
+   }
+  ]
+ },
+ "conflicts": [
+  {
+   "id": "few_modules",
+   "severity": "info",
+   "kind": "data",
+   "title": "Only 1 of 9 modules have data",
+   "detail": "Connections between areas can only be checked where both sides have data.",
+   "modules": [
+    "voc"
+   ],
+   "basis": "calculated",
+   "evidence": [],
+   "domain": "operational"
+  }
+ ],
+ "forecasts": {
+  "revenueProfit": {
+   "available": false,
+   "reason": "Needs KPI data (at least 6 consecutive months).",
+   "assumptions": [],
+   "limitations": [
+    "Needs KPI data (at least 6 consecutive months)."
+   ]
+  },
+  "cashFlow": {
+   "available": false,
+   "reason": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+  },
+  "assumptions": [],
+  "limitations": [
+   "Needs KPI data (at least 6 consecutive months)."
+  ]
+ },
+ "overall": {
+  "modules": 1,
+  "of": 9,
+  "level": "limited"
+ },
+ "withheld": [
+  {
+   "what": "forecast",
+   "why": "Needs KPI data (at least 6 consecutive months)."
+  },
+  {
+   "what": "cash-flow forecast",
+   "why": "A cash-flow forecast needs monthly cash in and out, which My Company does not collect. A revenue and profit forecast is given instead when the KPI data allows it."
+  }
+ ],
+ "executiveSummary": {
+  "headline": "1 of 9 modules analysed: some points to watch (0 high, 1 medium).",
+  "basis": "calculated",
+  "attention": [
+   {
+    "text": "Customers rate \"Price\" lowest (60.0%)",
+    "severity": "medium",
+    "basis": "calculated",
+    "evidence": [
+     {
+      "module": "voc",
+      "metric": "Price score %",
+      "value": 60.0,
+      "unit": "%",
+      "period": null,
+      "basis": "calculated",
+      "calculation": "average rating / top of scale",
+      "source": "saved data"
+     }
+    ]
+   }
+  ],
+  "positive": [],
+  "cannotAssess": [
+   "Revenue and profitability",
+   "Pricing and margins",
+   "Advertising performance and customer acquisition cost",
+   "Customer retention and lifetime value",
+   "Liquidity and financial risk",
+   "Management objectives and actual performance"
+  ],
+  "scenarioNote": "No simulation is possible with the saved inputs.",
+  "text": "1 of 9 modules analysed: some points to watch (0 high, 1 medium). Cannot assess: Revenue and profitability, Pricing and margins, Advertising performance and customer acquisition cost, Customer retention and lifetime value, Liquidity and financial risk, Management objectives and actual performance."
+ }
+}

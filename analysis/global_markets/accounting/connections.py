@@ -33,6 +33,14 @@ PROVIDERS: dict[str, dict] = {
 }
 ORDER = ("tripletex", "fiken", "fortnox", "e-conomic")
 
+# Systems BIAP can list but has NOT built a connector for. They are status rows only (not in PROVIDERS): no start/import endpoint exists for them, they are
+# always "Not connected", and nothing is simulated. No endpoint or API detail is invented.
+UNVERIFIED: tuple = (
+    {"provider": "visma", "label": "Visma", "country": "NO/SE", "note": "Not connected: no verified API integration for Visma products in this build (e-conomic, above, is the only Visma-family connector with code)."},
+    {"provider": "other", "label": "Other accounting systems", "country": None, "note": "Not connected: no connector built. Export a CSV or Excel file from your system and import it instead."},
+    {"provider": "sipress", "label": "SIpress API", "country": None, "note": "Not connected: no verified public API documentation; not built."},
+)
+
 # Factual, short notes on test access. Where BIAP has not verified something it says so; no URL is invented.
 SANDBOX: dict[str, dict] = {
     "fiken": {"available": True, "note": "Fiken lets an account create a test company. BIAP only reads companies listed in BIAP_FIKEN_TEST_COMPANY_SLUGS. App credentials need Fiken approval."},
@@ -76,6 +84,12 @@ class ConnectionService:
                         "lastSyncAt": (rec or {}).get("lastSyncAt"), "company": (rec or {}).get("company"),
                         "sandbox": dict(SANDBOX[p]), "credentialsMissing": missing_env(p)})
         return out
+
+    @staticmethod
+    def unverified_status() -> list[dict]:
+        """Rows for systems with no connector in this build. Always "Not connected"; there is no start/import endpoint behind them."""
+        return [{"provider": u["provider"], "label": u["label"], "country": u["country"], "connected": False, "configured": False, "available": False,
+                 "status": "Not connected", "note": u["note"], "readOnly": True} for u in UNVERIFIED]
 
     # ------------------------------------------------------------------ connect
     def start(self, user: str, provider: str, *, employee_token: Optional[str] = None) -> dict:
