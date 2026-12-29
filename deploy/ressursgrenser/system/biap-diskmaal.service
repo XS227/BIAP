@@ -1,0 +1,9 @@
+[Unit]
+Description=BIAP: mål diskbruk
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/biap-diskmaal
+StateDirectory=biap-grenser
+Slice=biap.slice
+Nice=19
+IOSchedulingClass=idle
