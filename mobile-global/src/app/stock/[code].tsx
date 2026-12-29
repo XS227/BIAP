@@ -1,6 +1,6 @@
 import { LIVE_ANALYSIS_LABEL, LIVE_MAY_DIFFER, scoreScanSuffix, sourceTag } from '@/lib/scan-display';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -12,7 +12,7 @@ import { reportingCurrencyNote, reportingSuffix } from '@/lib/reporting-currency
 import { AgentSections } from '@/components/agent-sections';
 import { statementStatus } from '@/lib/statement-status';
 import { dataLimitationLines, fundamentalFreshnessLines, governanceReasonLines } from '@/lib/freshness-labels';
-import { betaText, comparisonLines, dividendText, freshnessLines } from '@/lib/markets-views';
+import { betaText, comparisonLines, dividendText, freshnessLines, sourceLines } from '@/lib/markets-views';
 
 function n(value: number | null | undefined, digits = 2) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -371,7 +371,14 @@ export default function GlobalStockDetailScreen() {
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{financialRows.map(([label, value]) => <View key={label} style={[styles.dataRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.dataLabel, { color: colors.textSecondary }]}>{label}</Text><Text style={[styles.dataValue, { color: colors.text }]}>{value}</Text></View>)}{reportingCurrencyNote(company, analysis?.currency) ? <Text style={[styles.body, { color: colors.textSecondary }]}>{reportingCurrencyNote(company, analysis?.currency)}</Text> : null}{fundamentalsMissing ? <Text style={[styles.body, { color: colors.textSecondary }]}>{sourcePlan?.status === 'market-ready' ? `Official filing adapter not connected yet. Planned source: ${sourcePlan.filings || 'issuer/regulator filings'}. Market data can still be analyzed, but Evidence remains blocked without verified fundamentals.` : sourcePlan?.runtimeConfigured === false ? (sourcePlan.runtimeNote || `Official connector exists for ${sourcePlan.filings || 'regulatory filings'}, but it is not configured on this server yet.`) : sourcePlan?.status === 'connected' ? `Official source is connected (${sourcePlan.filings || 'regulatory filings'}), but no verified filing matched this listing yet. Evidence may BLOCK until issuer identity/filing coverage is available.` : 'No verified filing was matched for this listing. Evidence may BLOCK the decision until official fundamentals are available.'}</Text> : null}</View>
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Evidence sources</Text>
-        <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{sources.length ? sources.map((source, index) => <View key={`${source.provider}-${index}`} style={[styles.sourceRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.sourceProvider, { color: colors.text }]}>{sourceName(source.provider)}</Text><Text style={[styles.sourceMeta, { color: colors.textSecondary }]}>{sourceTypeName(source.source_type)} • quality {source.quality == null ? '—' : n(source.quality, 2)}{source.observed_at ? ` • ${source.observed_at}` : ''}</Text></View>) : <Text style={[styles.body, { color: colors.textSecondary }]}>No verified provenance records were returned. Evidence Agent should block a directional recommendation.</Text>}</View>
+        {sourceLines(analysis.marketViews) ? <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>
+          <Text style={[styles.body, { color: colors.textSecondary, marginBottom: 6 }]}>{sourceLines(analysis.marketViews)!.summary}</Text>
+          {sourceLines(analysis.marketViews)!.rows.map((row) => <View key={row.key} style={[styles.sourceRow, { borderBottomColor: colors.backgroundSelected }]}>
+            <Text style={[styles.sourceProvider, { color: colors.text }]}>{sourceName(row.title)}</Text>
+            <Text style={[styles.sourceMeta, { color: colors.textSecondary }]}>{row.meta}</Text>
+            {row.url ? <Pressable onPress={() => { void Linking.openURL(row.url!); }} accessibilityRole="link"><Text style={[styles.sourceMeta, { color: Brand.primary }]}>Open official filing</Text></Pressable> : null}
+          </View>)}
+        </View> : <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}>{sources.length ? sources.map((source, index) => <View key={`${source.provider}-${index}`} style={[styles.sourceRow, { borderBottomColor: colors.backgroundSelected }]}><Text style={[styles.sourceProvider, { color: colors.text }]}>{sourceName(source.provider)}</Text><Text style={[styles.sourceMeta, { color: colors.textSecondary }]}>{sourceTypeName(source.source_type)} • quality {source.quality == null ? '—' : n(source.quality, 2)}{source.observed_at ? ` • ${source.observed_at}` : ''}</Text></View>) : <Text style={[styles.body, { color: colors.textSecondary }]}>No verified provenance records were returned. Evidence Agent should block a directional recommendation.</Text>}</View>}
 
         <View style={[styles.card, { backgroundColor: colors.backgroundElement }]}><Text style={[styles.cardTitle, { color: colors.text }]}>Portfolio Agent</Text><Text style={[styles.body, { color: colors.textSecondary }]}>Portfolio construction is intentionally separate from single-stock analysis. Open the Portfolio tab to combine qualified candidates using capital, base currency, risk tolerance, concentration caps, FX and cash reserve.</Text><Pressable onPress={() => router.push('/portfolio')} style={[styles.action, { backgroundColor: Brand.primary }]}><Text style={styles.actionText}>Open Portfolio Agent</Text></Pressable></View>
 

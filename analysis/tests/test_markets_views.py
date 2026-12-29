@@ -92,3 +92,32 @@ def test_live_freshness_separates_price_statements_and_peers():
     assert v["evidenceScore"] == 1.0 and "450" in v["evidenceScoreNote"]
     empty = mv.live_freshness_view(co(), _Ev(), None, now=NOW)
     assert empty["price"]["ageDays"] is None and empty["statements"]["periodAgeDays"] is None
+
+
+def _src(provider, stype="official_financial_statement", **kw):
+    from global_markets.models import SourceEvidence
+    return SourceEvidence(provider=provider, source_type=stype, **kw)
+
+
+def test_duplicate_sources_fold_and_cached_copies_are_not_independent():
+    live = dict(source_id="0001018724-26-000012", source_url="https://www.sec.gov/Archives/edgar/data/1018724/000101872426000012/",
+                period_end="2025-12-31", observed_at="2026-12-28T10:00:00+00:00")
+    c = co(sources=[_src("sec-edgar-xbrl", **live), _src("sec-edgar-xbrl", **live), _src("sec-edgar-xbrl-cached", **live),
+                    _src("nasdaq-screener", "market_data"), _src("biap-derived-metrics", "derived_valuation_metric", notes="pe=price/eps")])
+    v = mv.evidence_sources_view(c)
+    assert v["recordCount"] == 5 and v["distinctCount"] == 4
+    live_row = next(r for r in v["rows"] if r["provider"] == "sec-edgar-xbrl")
+    assert live_row["duplicates"] == 1 and live_row["independent"] is True and live_row["sourceUrl"].startswith("https://www.sec.gov/")
+    assert live_row["periodEnd"] == "2025-12-31" and live_row["retrievedAt"].startswith("2026-12-28")
+    cached = next(r for r in v["rows"] if r["provider"].endswith("-cached"))
+    assert cached["isCachedCopy"] is True and cached["independent"] is False and cached["sharesOriginWith"] == 1
+    derived = next(r for r in v["rows"] if r["derived"])
+    assert derived["independent"] is False and derived["notes"] == "pe=price/eps"
+    assert v["independentCount"] == 2           # SEC filing + exchange screener; the cache and the derived row add nothing
+
+
+def test_cache_only_origin_is_reported_and_no_sources_is_empty_not_invented():
+    v = mv.evidence_sources_view(co(sources=[_src("sec-edgar-xbrl-cached", period_end="2025-12-31")]))
+    assert v["independentCount"] == 0 and v["cachedOnlyOrigins"] == 1
+    empty = mv.evidence_sources_view(co(sources=[]))
+    assert empty["rows"] == [] and empty["independentCount"] == 0 and empty["recordCount"] == 0

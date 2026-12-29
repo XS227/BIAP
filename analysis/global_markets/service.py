@@ -915,6 +915,7 @@ def _analysis_payload(
             "comparison": markets_views.comparison_view(enriched, signals),
             "dividend": markets_views.dividend_view(enriched),
             "beta": markets_views.beta_view(enriched),
+            "sources": markets_views.evidence_sources_view(enriched),
         },
         "distress": asdict(distress),
         "creditScoring": credit_scoring,

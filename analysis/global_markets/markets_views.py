@@ -129,3 +129,60 @@ def live_freshness_view(company, evidence, fundamental_evidence: Optional[dict],
         "evidenceScore": getattr(evidence, "freshness_score", None),
         "evidenceScoreNote": "Evidence freshness score = the lower of the price and statement scores; a statement scores 1.0 for any annual period up to 450 days old.",
     }
+
+
+_CACHE_TOKENS = ("-cached", "_cached", "cached-", "cached_", "-cache", "_cache", " cache")
+
+
+def _underlying(provider: str) -> str:
+    """Provider name with any cache marker removed: a cached copy and its origin are one underlying source."""
+    text = (provider or "").lower()
+    for token in _CACHE_TOKENS:
+        text = text.replace(token, "")
+    return text.strip(" -_") or (provider or "").lower()
+
+
+def evidence_sources_view(company) -> dict:
+    """One row per distinct source record (exact duplicates folded, with a count) and an honest independent-source count.
+
+    A cached copy is shown, but it is never counted as independent evidence: it shares its origin with the live record, or stands for
+    one origin only. Links, periods, retrieval dates and quality are passed through as stored; none is invented.
+    """
+    rows: dict[tuple, dict] = {}
+    for s in company.sources or []:
+        provider = getattr(s, "provider", None) or ""
+        stype = getattr(s, "source_type", None) or ""
+        key = (provider, stype, getattr(s, "source_id", None), getattr(s, "source_url", None), getattr(s, "period_end", None))
+        if key in rows:
+            rows[key]["duplicates"] += 1
+            continue
+        blob = " ".join(str(x or "").lower() for x in (provider, stype))
+        rows[key] = {
+            "provider": provider, "sourceType": stype, "sourceId": getattr(s, "source_id", None), "sourceUrl": getattr(s, "source_url", None),
+            "periodEnd": getattr(s, "period_end", None), "retrievedAt": getattr(s, "observed_at", None),
+            "quality": getattr(s, "quality", None), "provenance": getattr(s, "provenance_status", "unknown"),
+            "auditStatus": getattr(s, "audit_status", "unknown"), "notes": getattr(s, "notes", None),
+            "isCachedCopy": "cache" in blob, "derived": "derived" in blob, "duplicates": 0,
+            "_origin": (_underlying(provider), stype.lower().replace("cached", "").strip(" -_")),
+        }
+    origins: dict[tuple, int] = {}
+    for r in rows.values():
+        if not r["derived"]:
+            origins[r["_origin"]] = origins.get(r["_origin"], 0) + 1
+    out = []
+    for r in rows.values():
+        origin = r.pop("_origin")
+        r["independent"] = (not r["isCachedCopy"]) and not r["derived"]
+        r["sharesOriginWith"] = origins.get(origin, 1) - 1 if not r["derived"] else 0
+        out.append(r)
+    independent_origins = {(_underlying(r["provider"]), r["sourceType"].lower()) for r in out if r["independent"]}
+    cached_only = {(_underlying(r["provider"]), r["sourceType"].lower()) for r in out if r["isCachedCopy"]} - independent_origins
+    return {
+        "rows": out,
+        "recordCount": sum(r["duplicates"] + 1 for r in out),
+        "distinctCount": len(out),
+        "independentCount": len(independent_origins),
+        "cachedOnlyOrigins": len(cached_only),
+        "note": ("Exact duplicate records are folded. A cached copy is listed but never counted as independent evidence; "
+                 "derived metrics are listed with their formula notes and are not evidence of the underlying figure."),
+    }

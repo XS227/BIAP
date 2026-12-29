@@ -26,6 +26,10 @@ export type MarketViews = {
     peerNamesNote?: string;
     agentReasoning?: string | null;
   };
+  sources?: {
+    rows?: Array<{ provider: string; sourceType?: string; sourceId?: string | null; sourceUrl?: string | null; periodEnd?: string | null; retrievedAt?: string | null; quality?: number | null; provenance?: string; auditStatus?: string; notes?: string | null; isCachedCopy?: boolean; derived?: boolean; independent?: boolean; duplicates?: number }>;
+    recordCount?: number; distinctCount?: number; independentCount?: number; cachedOnlyOrigins?: number; note?: string;
+  };
   dividend?: { status?: 'UNAVAILABLE' | 'ZERO_REPORTED' | 'PAYS' | string; yieldPct?: number | null; note?: string };
   beta?: { status?: 'UNAVAILABLE' | 'AVAILABLE' | string; value?: number | null; note?: string };
 };
@@ -99,4 +103,27 @@ export function betaText(views?: MarketViews, fallback?: number | null): string 
   const b = views?.beta;
   if (!b) return fallback == null ? 'not available' : fallback.toFixed(2);
   return b.status === 'AVAILABLE' && b.value != null ? b.value.toFixed(2) : 'not available (no index series stored)';
+}
+
+export type SourceLine = { key: string; title: string; meta: string; url: string | null };
+
+/** Evidence source rows for display: duplicates already folded by the server; cached copies and derived rows are labelled, links passed through. */
+export function sourceLines(views?: MarketViews): { summary: string; rows: SourceLine[] } | null {
+  const s = views?.sources;
+  if (!s || !Array.isArray(s.rows)) return null;
+  const rows = s.rows.map((r, i) => {
+    const kind = r.derived ? 'derived metric (not evidence of the underlying figure)' : r.isCachedCopy ? 'cached copy (not independent evidence)' : 'independent source';
+    const parts = [
+      String(r.sourceType || 'source').replace(/[_-]/g, ' '),
+      kind,
+      r.periodEnd ? `period end ${r.periodEnd}` : null,
+      r.retrievedAt ? `retrieved ${String(r.retrievedAt).slice(0, 10)}` : null,
+      r.quality == null ? null : `quality ${r.quality.toFixed(2)}`,
+      r.duplicates ? `${r.duplicates + 1} identical records folded` : null,
+      r.derived && r.notes ? `formula: ${r.notes}` : null,
+    ].filter(Boolean);
+    return { key: `${r.provider}-${i}`, title: r.provider, meta: parts.join(' • '), url: r.sourceUrl || null };
+  });
+  const n = s.independentCount ?? 0;
+  return { summary: `${n} independent source${n === 1 ? '' : 's'} among ${s.recordCount ?? rows.length} record${(s.recordCount ?? rows.length) === 1 ? '' : 's'}${s.cachedOnlyOrigins ? `; ${s.cachedOnlyOrigins} origin(s) seen only as a cached copy` : ''}.`, rows };
 }

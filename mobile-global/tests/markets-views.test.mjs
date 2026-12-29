@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { freshnessLines, comparisonLines, dividendText, betaText } = await import('../src/lib/markets-views.ts');
+const { freshnessLines, comparisonLines, dividendText, betaText, sourceLines } = await import('../src/lib/markets-views.ts');
 const PERSIAN = /[؀-ۿ]/;
 
 const views = {
@@ -48,4 +48,21 @@ test('missing server fields are never turned into numbers', () => {
   const t = freshnessLines({ freshness: {} }, undefined).join('\n');
   assert.match(t, /not available old|not available/);
   assert.doesNotMatch(t, /NaN|undefined|null/);
+});
+
+test('source rows label cached copies and derived metrics, fold duplicates and keep links', () => {
+  const r = sourceLines({ sources: { independentCount: 2, recordCount: 5, cachedOnlyOrigins: 0, rows: [
+    { provider: 'sec-edgar-xbrl', sourceType: 'official_financial_statement', sourceUrl: 'https://www.sec.gov/x', periodEnd: '2025-12-31', retrievedAt: '2026-12-28T10:00:00+00:00', quality: 0.9, duplicates: 1, independent: true },
+    { provider: 'sec-edgar-xbrl-cached', sourceType: 'official_financial_statement', isCachedCopy: true, independent: false },
+    { provider: 'biap-derived-metrics', sourceType: 'derived_valuation_metric', derived: true, notes: 'pe=price/eps' },
+  ] } });
+  assert.equal(r.summary, '2 independent sources among 5 records.');
+  assert.equal(r.rows[0].url, 'https://www.sec.gov/x');
+  assert.match(r.rows[0].meta, /independent source • period end 2025-12-31 • retrieved 2026-12-28 • quality 0\.90 • 2 identical records folded/);
+  assert.match(r.rows[1].meta, /cached copy \(not independent evidence\)/);
+  assert.match(r.rows[2].meta, /derived metric.*formula: pe=price\/eps/);
+  assert.equal(r.rows[1].url, null);
+  assert.equal(sourceLines(undefined), null);
+  assert.equal(sourceLines({}), null);
+  for (const row of r.rows) assert.doesNotMatch(row.title + row.meta, PERSIAN);
 });
