@@ -109,3 +109,20 @@ test('provenance source: the server may send an object (provider, type, document
   assert.equal(L.sourceLabel(null), undefined);
   assert.match(L.provLine(L.provOf({ kind: 'official', source: { provider: 'x' }, period: '2025-12-27', retrievedAt: '2026-10-28T10:00:00Z', currency: 'USD' }, 'official')), /Source: x · Period: 2025-12-27 · Retrieved: 2026-10-28 · Currency: USD/);
 });
+
+test('per-customer amounts keep two decimals at any size (Issue #187)', async () => {
+  const F = await import('../src/lib/smb-format.ts');
+  assert.equal(F.fmtPerUnit(433.4065934), '433.41');
+  assert.equal(F.fmtPerUnit(1234.5678), '1,234.57');
+  const s = F.toSections({ module: 'kpi', periods: [{ period: '2026-11', revenue: 197200, revenuePerCustomer: 1234.5678 }] }, 'NOK');
+  assert.ok(JSON.stringify(s).includes('1,234.57 NOK'));
+});
+
+import * as an from '../src/lib/smb-analytics-format.ts';
+test('analytics text: missing is a dash, never zero; correlation not computed says why', () => {
+  assert.equal(an.cell(null), '—'); assert.equal(an.cell(''), '—'); assert.equal(an.cell(0), '0'); assert.equal(an.cell(12.5), '12.5');
+  assert.match(an.corrLine({ a: 'revenue', b: 'costs', n: 4, correlation: null }), /not computed/);
+  assert.match(an.corrLine({ a: 'revenue', b: 'costs', n: 12, correlation: 0.98, note: 'Association between the two columns over the saved periods, not a cause.' }), /not a cause/);
+  assert.equal(an.isKind('sql'), true); assert.equal(an.isKind('x'), false);
+  assert.match(an.anomalyLine({ severity: 'high', text: 'Revenue moved +40%' }), /^High/);
+});

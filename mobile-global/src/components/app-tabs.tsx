@@ -62,6 +62,7 @@ export default function AppTabs({ onLogout }: Props) {
         <Tabs.Screen name="smb-module" options={{ href: null }} />
         <Tabs.Screen name="smb-scenario" options={{ href: null }} />
         <Tabs.Screen name="smb-listed" options={{ href: null }} />
+        <Tabs.Screen name="smb-analytics" options={{ href: null }} />
         <Tabs.Screen name="workspace" options={{ href: null }} />
         <Tabs.Screen name="favorites" options={{ href: null }} />
         <Tabs.Screen name="data-connect" options={{ href: null }} />

@@ -27,8 +27,11 @@ test('module plan: saved data opens, missing data asks only for that module, iss
   const ctx = resolveContext('company', amzn, demo);
   assert.deepEqual(modulePlan('pricing', ctx, ['pricing', 'kpi']), { mode: 'company-open', companyModule: 'pricing' });
   assert.deepEqual(modulePlan('pricing', ctx, ['kpi']), { mode: 'company-enter', companyModule: 'pricing' });
-  assert.deepEqual(modulePlan('sql', ctx, ['kpi']), { mode: 'company-unsupported' });
-  assert.deepEqual(modulePlan('eda', ctx, []), { mode: 'company-unsupported' });
+  assert.deepEqual(modulePlan('sql', ctx, ['kpi']), { mode: 'company-analytics', kind: 'sql' });
+  assert.deepEqual(modulePlan('eda', ctx, []), { mode: 'company-enter', companyModule: 'kpi' });
+  for (const [k, kind] of [['anomaly', 'anomaly'], ['swot', 'strategy'], ['market-entry', 'strategy'], ['plan', 'strategy'], ['forecast', 'forecast'], ['eda', 'eda']]) assert.deepEqual(modulePlan(k, ctx, ['kpi']), { mode: 'company-analytics', kind }, k);
+  assert.deepEqual(modulePlan('governance', ctx, ['governance']), { mode: 'company-open', companyModule: 'governance' });
+  assert.deepEqual(modulePlan('crm', ctx, ['kpi']), { mode: 'company-unsupported' });
   assert.deepEqual(modulePlan('pricing', resolveContext('listed', amzn, demo), ['pricing']), { mode: 'issuer' });
 });
 test('every mapped module id exists on the server', async () => {
@@ -37,5 +40,5 @@ test('every mapped module id exists on the server', async () => {
 });
 test('texts never promise estimates', () => {
   const ctx = resolveContext('company', amzn, demo);
-  for (const p of [{ mode: 'company-open', companyModule: 'kpi' }, { mode: 'company-enter', companyModule: 'kpi' }, { mode: 'company-unsupported' }]) assert.doesNotMatch(planText(p, ctx), /estimat|assum/i);
+  for (const p of [{ mode: 'company-open', companyModule: 'kpi' }, { mode: 'company-enter', companyModule: 'kpi' }, { mode: 'company-analytics', kind: 'sql' }, { mode: 'company-unsupported' }]) assert.doesNotMatch(planText(p, ctx), /estimat|assum/i);
 });

@@ -20,6 +20,8 @@ const Bullets = ({ items, color }: { items: Item[]; color?: string }) => <>{item
 </View>)}</>;
 
 /** Management Intelligence: the eleven interpretation sections of one module (insights v2), parsed defensively by smb-insights-model. Confirmed calculations and possible explanations are visibly separate. Rule based; nothing here is invented. */
+const NOT_ENOUGH = 'Not enough data to assess this yet (for example only one period or too few fields are saved). This is not the same as "no risk found": add more periods or fields.';
+
 export function SmbInsights({ insight, title }: { insight: Insight | null; title?: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ summary: true, findings: true, positive: true, risks: true, early: true, possible: true, compare: true, actions: true, missing: false, quality: true, limits: false });
   const tog = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));

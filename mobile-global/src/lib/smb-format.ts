@@ -67,12 +67,16 @@ const LABEL_KEYS = ['name', 'product', 'channel', 'stage', 'theme', 'cohort', 'p
 const ACRONYMS = /\b(Ctr|Cpc|Cpm|Cpa|Roas|Cac|Arpu|Ltv|Kpi)\b/g;
 function label(k: string) { return k.replace(/Pct$/, ' (%)').replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()).replace(/\s+/g, ' ').trim().replace(ACRONYMS, (m) => m.toUpperCase()); }
 const MONEY_KEYS = /^(revenue|spend|cpa|cpc|cpm|contribution|averagePrice|averageUnitCost|unitMargin|revenuePerCustomer|cac|arpu|ltv|target|current|costs)$/;
+/** Per-customer / per-unit amounts keep two decimals at any size (a revenue per customer of 1 234.56 must not show as 1 235). */
+const PER_UNIT = /^(revenuePerCustomer|cac|arpu|ltv|averagePrice|averageUnitCost|unitMargin|cpa|cpc|cpm)$/;
+export const fmtPerUnit = (v: number): string => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let CURRENCY = '';
 /** Display rules by field name: "...Pct" is a percent, "roas" a multiple, money names carry the currency, everything else a plain number. */
 function scalar(v: unknown, key = ''): string | null {
   if (v === null || v === undefined) return 'N/A';
   if (typeof v === 'number' && /Pct$/.test(key)) return formatMetric(v, '%');
   if (typeof v === 'number' && /^(roas|elasticity)$/.test(key)) return formatMetric(v, 'x');
+  if (typeof v === 'number' && PER_UNIT.test(key) && CURRENCY) return `${fmtPerUnit(v)} ${CURRENCY}`;
   if (typeof v === 'number' && MONEY_KEYS.test(key) && CURRENCY) return `${formatMetric(v, '')} ${CURRENCY}`;
   if (typeof v === 'number') return formatMetric(v, '');
   if (typeof v === 'string' || typeof v === 'boolean') return String(v);

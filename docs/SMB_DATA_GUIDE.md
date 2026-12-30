@@ -198,3 +198,9 @@ At least one of: `closing_cash` or `opening_cash`.
 | `financing_cf` | جریان نقد تأمین مالی | number | no | Cash flow from financing activities (loans, repayments, owner payments). | جریان نقد تأمین مالی. | -2000 |
 | `closing_cash` | موجودی پایان دوره | number | no | Cash and bank balance at the end of the period. | موجودی نقد و بانک در پایان دوره. | 275000 |
 
+
+### Reusing annual revenue across modules
+
+For a single company with a calendar financial year, set the company currency before entering data. Save 12 distinct monthly revenue figures excluding VAT in KPI or Unit economics. In Financial health, use Advanced and enter the year. Review the source and period, then tap the suggestion if the definition matches your accounts. A company with a different fiscal year should use its own annual statement.
+
+An incomplete year, unconfirmed data, a sample or a currency mismatch cannot supply an annual total. If two eligible totals disagree, reconcile them before reuse. Earlier KPI and Unit economics datasets without a recorded currency must be checked and saved again for suggestions. No automatic currency conversion or cross-company consolidation occurs.

@@ -23,7 +23,7 @@ from global_markets.accounting import connections as conn
 from global_markets.accounting.readers import AuthRefused, ConnectorError, NotConnected, Transient
 from global_markets.smb import NOTICE_EN, NOTICE_FA, advisor, financial_intel, companies, demo, demo_company, enabled, export, importer, modules, shared, templates
 from global_markets.smb.history import get_history, record_history
-from global_markets.smb import dashboard as _dash, insights as _ins, scenario as _scn
+from global_markets.smb import company_analytics as _ca, dashboard as _dash, insights as _ins, scenario as _scn
 from global_markets.smb.fields import CURRENCIES, MARKETS, MODULES, ORDER, spec
 from global_markets.smb.store import CurrencyChangeError, CustomerStore, StoreCorrupt, StoreUnavailable
 from global_markets.source_cache import data_root
@@ -471,6 +471,48 @@ def compute(module: str, user: str = Depends(scoped_user)) -> dict:
         full = _guard(lambda: _store().load(user))
         financial_intel.attach(out, full.get("datasets", {}), full.get("profile"), full.get("public"))
     return out
+
+
+# ---------------------------------------------------------------------- company twins of the Markets-side modules (SQL, EDA, anomaly, strategy); read only
+class QueryRequest(BaseModel):
+    sql: str = Field(max_length=600)
+
+
+@router.get("/analytics/catalog")
+def analytics_catalog(user: str = Depends(scoped_user)) -> dict:
+    """SQL / Data Query for a company without an issuer: the saved tables, their columns and example queries."""
+    _gate()
+    return _ca.catalog(_guard(lambda: _store().load(user)).get("datasets", {}))
+
+
+@router.post("/analytics/query")
+def analytics_query(req: QueryRequest, user: str = Depends(scoped_user)) -> dict:
+    """Runs one read-only SELECT over the saved rows in Python (the text never reaches a database)."""
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    try:
+        return _ca.run_query(data.get("datasets", {}), req.sql)
+    except _ca.QueryError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.get("/analytics/eda")
+def analytics_eda(user: str = Depends(scoped_user)) -> dict:
+    _gate()
+    return _ca.eda(_guard(lambda: _store().load(user)).get("datasets", {}))
+
+
+@router.get("/analytics/anomalies")
+def analytics_anomalies(user: str = Depends(scoped_user)) -> dict:
+    _gate()
+    return _ca.anomalies(_guard(lambda: _store().load(user)).get("datasets", {}))
+
+
+@router.get("/analytics/strategy")
+def analytics_strategy(user: str = Depends(scoped_user)) -> dict:
+    _gate()
+    data = _guard(lambda: _store().load(user))
+    return _ca.strategy(data.get("datasets", {}), data.get("profile"), data.get("public"))
 
 
 # ---------------------------------------------------------------------- accounting connections (read only)

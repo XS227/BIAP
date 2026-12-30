@@ -1,0 +1,9 @@
+[Unit]
+Description=BIAP: tester og forskning
+[Slice]
+MemoryHigh=1200M
+MemoryMax=1536M
+MemorySwapMax=256M
+CPUWeight=20
+CPUQuota=150%
+TasksMax=512

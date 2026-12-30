@@ -37,6 +37,20 @@ def test_generation_is_deterministic_and_the_workbook_is_byte_stable():
     assert D.csv_text("kpi") == D.csv_text("kpi")
 
 
+def test_workbook_bytes_do_not_depend_on_the_clock(monkeypatch):
+    """Regression: openpyxl writes dcterms:modified=now() on save, so two builds in different seconds differed."""
+    import datetime as dt
+    first = D.build_workbook()
+    real = dt.datetime
+
+    class Later(real):
+        @classmethod
+        def now(cls, tz=None):
+            return real(2031, 1, 1, 12, 0, 7, tzinfo=tz)
+    monkeypatch.setattr(dt, "datetime", Later)
+    assert D.build_workbook() == first
+
+
 def test_figures_agree_across_modules():
     r = D.validated_rows()
     kpi = {x["period"]: x for x in r["kpi"]}

@@ -21,3 +21,10 @@ export const smbListedPopulate = (body: { modules?: string[]; replace?: string[]
 export const smbListedSettings = (autoRefresh: 'off' | 'daily' | 'weekly', lang: SmbLang = 'en') =>
   call<{ autoRefresh: string }>('/listed/settings', { method: 'PUT', body: JSON.stringify({ autoRefresh }) }, lang);
 export const smbForecast = (horizon: 3 | 6 | 12, lang: SmbLang = 'en') => call<Record<string, any>>(`/forecast?horizon=${horizon}`, {}, lang);
+
+/** Company twins of the Markets-side modules (SQL / EDA / anomaly / strategy), read only, on the active company's saved data. */
+export const smbAnalyticsCatalog = (lang: SmbLang = 'en') => call<Record<string, any>>('/analytics/catalog', {}, lang);
+export const smbAnalyticsQuery = (sql: string, lang: SmbLang = 'en') => call<Record<string, any>>('/analytics/query', { method: 'POST', body: JSON.stringify({ sql }) }, lang);
+export const smbAnalyticsEda = (lang: SmbLang = 'en') => call<Record<string, any>>('/analytics/eda', {}, lang);
+export const smbAnalyticsAnomalies = (lang: SmbLang = 'en') => call<Record<string, any>>('/analytics/anomalies', {}, lang);
+export const smbAnalyticsStrategy = (lang: SmbLang = 'en') => call<Record<string, any>>('/analytics/strategy', {}, lang);

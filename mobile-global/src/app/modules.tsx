@@ -7,6 +7,10 @@ import { getBusinessDataset } from '@/lib/business-data';
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
 import { getGlobalMarketSelection, type GlobalMarketSelection } from '@/lib/global-market-selection';
 import type { GlobalInstrument } from '@/lib/global-api';
+import { SmbCompanyBar } from '@/components/smb-company-bar';
+import { useCompanies } from '@/lib/smb-company';
+import { getContextChoice } from '@/lib/company-context-store';
+import { LEGACY_TO_ANALYTICS, LEGACY_TO_COMPANY_MODULE } from '@/lib/company-context';
 
 type ModuleItem = { key: string; title: string; subtitle: string; icon: string; href?: '/market' | '/portfolio' | '/kiasha' | '/credit-lab'; privateData?: boolean };
 type ModuleGroup = { key: string; title: string; accent: string; items: ModuleItem[] };
@@ -60,7 +64,7 @@ function ModuleCard({ item, colors, accent, state }: { item: ModuleItem; colors:
     <View style={[styles.moduleIcon, { backgroundColor: `${accent}22` }]}><Text style={styles.moduleEmoji}>{item.icon}</Text></View>
     <Text style={[styles.moduleTitle, { color: colors.text }]}>{item.title}</Text>
     <Text style={[styles.moduleSubtitle, { color: colors.textSecondary }]}>{item.subtitle}</Text>
-    <Text style={[styles.state, { color: state.startsWith('LIVE') || state.startsWith('SELECTED') ? Brand.positive : state === 'PRIVATE DATA' ? Brand.dataViolet : colors.textSecondary }]}>{state}</Text>
+    <Text style={[styles.state, { color: state.startsWith('LIVE') || state.startsWith('SELECTED') || state.startsWith('MY COMPANY') ? Brand.positive : state === 'PRIVATE DATA' ? Brand.dataViolet : colors.textSecondary }]}>{state}</Text>
   </Pressable>;
 }
 
@@ -69,14 +73,17 @@ export default function ModulesScreen() {
   const [selected, setSelected] = useState<GlobalInstrument | null>(null);
   const [market, setMarket] = useState<GlobalMarketSelection | null>(null);
   const [hasPrivateData, setHasPrivateData] = useState(false);
+  const [useMine, setUseMine] = useState(false);
+  const my = useCompanies();
 
   const refresh = useCallback(async () => {
     const [company, marketSelection, dataset] = await Promise.all([getSelectedGlobalCompany(), getGlobalMarketSelection(), getBusinessDataset()]);
-    setSelected(company); setMarket(marketSelection); setHasPrivateData(Boolean(dataset?.rows?.length));
+    setSelected(company); setMarket(marketSelection); setUseMine((await getContextChoice()) === 'company'); setHasPrivateData(Boolean(dataset?.rows?.length));
   }, []);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   const stateFor = (item: ModuleItem, group: string) => {
+    if (useMine && my.active && (LEGACY_TO_ANALYTICS[item.key] || LEGACY_TO_COMPANY_MODULE[item.key])) return `MY COMPANY • ${my.active.name}`;
     if (group === 'investment') return 'LIVE GLOBAL';
     if (group === 'credit' && item.key === 'corporate-credit') return selected ? `SELECTED • ${selected.ticker}` : 'SELECT A STOCK';
     if (group === 'credit') return 'TRAINING • NO CREDIT DECISION';
@@ -91,7 +98,7 @@ export default function ModulesScreen() {
 
     <View style={[styles.hero, { backgroundColor: colors.backgroundElement }]}><Text style={styles.heroMark}>GLOBAL MODULE ENGINE</Text><Text style={[styles.heroTitle, { color: colors.text }]}>One module layer for every connected exchange</Text><Text style={[styles.heroBody, { color: colors.textSecondary }]}>Public modules consume the normalized issuer schema, so SEC, ESEF, EDINET, OpenDART, CODAL and other providers feed the same analysis code. Customer/CRM/product modules still require private company data.</Text></View>
 
-    <View style={[styles.context, { backgroundColor: colors.backgroundElement }]}><View style={{ flex: 1 }}><Text style={[styles.contextLabel, { color: colors.textSecondary }]}>MARKET</Text><Text style={[styles.contextValue, { color: colors.text }]}>{market ? `${market.countryName} • ${market.exchangeLabel}` : 'Loading…'}</Text><Text style={[styles.contextLabel, { color: colors.textSecondary, marginTop: 8 }]}>SELECTED COMPANY</Text><Text style={[styles.contextValue, { color: selected ? colors.text : colors.textSecondary }]}>{selected ? `${selected.ticker} • ${selected.name}` : 'Open Market and select a stock'}</Text></View><View style={styles.contextActions}><Pressable onPress={() => router.push('/global')} style={[styles.smallButton, { borderColor: Brand.primary }]}><Text style={styles.smallButtonText}>Market</Text></Pressable><Pressable onPress={() => router.push('/market')} style={[styles.smallButton, { borderColor: Brand.positive }]}><Text style={[styles.smallButtonText, { color: Brand.positive }]}>Stock</Text></Pressable></View></View>
+    <View style={[styles.context, { backgroundColor: colors.backgroundElement }]}><View style={{ flex: 1 }}><Text style={[styles.contextLabel, { color: colors.textSecondary }]}>MARKET</Text><Text style={[styles.contextValue, { color: colors.text }]}>{market ? `${market.countryName} • ${market.exchangeLabel}` : 'Loading…'}</Text><Text style={[styles.contextLabel, { color: colors.textSecondary, marginTop: 8 }]}>MY COMPANY (no stock needed)</Text><View style={{ marginTop: 4 }}><SmbCompanyBar /></View><Text style={[styles.contextLabel, { color: colors.textSecondary, marginTop: 8 }]}>SELECTED COMPANY</Text><Text style={[styles.contextValue, { color: selected ? colors.text : colors.textSecondary }]}>{selected ? `${selected.ticker} • ${selected.name}` : 'Open Market and select a stock'}</Text></View><View style={styles.contextActions}><Pressable onPress={() => router.push('/global')} style={[styles.smallButton, { borderColor: Brand.primary }]}><Text style={styles.smallButtonText}>Market</Text></Pressable><Pressable onPress={() => router.push('/market')} style={[styles.smallButton, { borderColor: Brand.positive }]}><Text style={[styles.smallButtonText, { color: Brand.positive }]}>Stock</Text></Pressable></View></View>
 
     {GROUPS.map((group) => <View key={group.key} style={styles.group}><View style={styles.groupHead}><View style={[styles.dot, { backgroundColor: group.accent }]} /><Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text></View><View style={styles.grid}>{group.items.map((item) => <ModuleCard key={item.key} item={item} colors={colors} accent={group.accent} state={stateFor(item, group.key)} />)}</View></View>)}
 

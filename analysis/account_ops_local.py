@@ -5,6 +5,8 @@ This module extends the existing SQLite-backed ``local_auth`` database used by
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 import hashlib
@@ -39,11 +41,17 @@ def _db_path() -> str:
     return os.environ.get("BIAP_AUTH_DB") or os.path.join(os.path.dirname(__file__), "biap_auth.sqlite3")
 
 
-def _connect() -> sqlite3.Connection:
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
+    """Commit or roll back like sqlite3, and always close: sqlite3's own ``with`` leaves the file open."""
     conn = sqlite3.connect(_db_path(), timeout=30)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    return conn
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def _now() -> str:
