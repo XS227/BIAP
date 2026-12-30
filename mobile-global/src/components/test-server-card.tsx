@@ -51,9 +51,9 @@ export function TestServerCard() {
   return <View style={[s.card, { backgroundColor: colors.backgroundElement }]}>
     <Text style={[s.title, { color: colors.text }]}>Test server</Text>
     <Text style={[s.sub, { color: colors.textSecondary }]}>Accounts, Kiasha and company data use this test server only, never production.{'\n'}Now: {maskBase(current)}{current === BUILD_API_BASE ? ' (built-in)' : ' (set on this phone)'}</Text>
-    <TextInput value={draft} onChangeText={setDraft} placeholder="https://host[:port]/path  (empty = built-in)" placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false}
+    <TextInput value={draft} onChangeText={setDraft} placeholder="https://host[:port]/path  (empty = built-in)" placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false} autoComplete="off" importantForAutofill="no" textContentType="none" spellCheck={false} keyboardType="url"
       style={[s.input, { color: colors.text, borderColor: colors.backgroundSelected }]} />
-    <TextInput value={keyDraft} onChangeText={setKeyDraft} placeholder={keySet ? 'Access key saved (type a new one to replace)' : 'Access key'} placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false} secureTextEntry
+    <TextInput value={keyDraft} onChangeText={setKeyDraft} placeholder={keySet ? 'Access key saved (type a new one to replace)' : 'Access key'} placeholderTextColor={colors.textSecondary} autoCapitalize="none" autoCorrect={false} autoComplete="off" importantForAutofill="no" textContentType="none" spellCheck={false}
       style={[s.input, { color: colors.text, borderColor: colors.backgroundSelected }]} />
     <View style={s.row}>
       <Pressable onPress={() => { void save(); }} style={[s.btn, { borderColor: Brand.primary }]}><Text style={{ color: Brand.primary, fontWeight: '700' }}>Save</Text></Pressable>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveFinBase, shouldAttachKey, withKeyHeader, cleanKey } from '../src/lib/test-server.ts';
+import { deriveFinBase, shouldAttachKey, withKeyHeader, cleanKey, gatewayFailure } from '../src/lib/test-server.ts';
 
 test('FIN base follows the test address and never points at production', () => {
   assert.equal(deriveFinBase('https://t.example/stg2-abc/'), 'https://t.example/stg2-abc/fin');
@@ -26,4 +26,14 @@ test('only a plausible key is stored', () => {
   assert.equal(cleanKey(' 0123456789abcdef0123 '), '0123456789abcdef0123');
   assert.equal(cleanKey('https://x.example/path'), '');
   assert.equal(cleanKey('short'), '');
+});
+test('gateway replies without JSON are explained, API JSON errors are left to the account messages', () => {
+  assert.match(gatewayFailure(401, 'text/html') || '', /access key/);
+  assert.match(gatewayFailure(401, null) || '', /not your account password/);
+  assert.equal(gatewayFailure(401, 'application/json'), null);
+  assert.equal(gatewayFailure(400, 'application/json; charset=utf-8'), null);
+  assert.match(gatewayFailure(404, 'text/html') || '', /address/);
+  assert.match(gatewayFailure(410, 'text/html') || '', /expired/);
+  assert.match(gatewayFailure(502, 'text/html') || '', /unavailable/);
+  assert.equal(gatewayFailure(200, 'text/html'), null);
 });

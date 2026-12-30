@@ -27,3 +27,18 @@ export function cleanKey(raw: string): string {
   const k = String(raw || '').trim();
   return /^[A-Za-z0-9_-]{16,128}$/.test(k) ? k : '';
 }
+
+/**
+ * A reply that did not come from the account API itself (no JSON body) means the gateway answered, not the account service.
+ * Returns a message to show, or null when the body is the API's own JSON (then the normal account error applies).
+ * This keeps a missing/wrong test key from being shown as "wrong password" or "could not connect".
+ */
+export function gatewayFailure(status: number, contentType: string | null | undefined): string | null {
+  if (/json/i.test(String(contentType || ''))) return null;
+  if (status === 401 || status === 403) return 'The test server refused the request: the access key is missing or wrong. Open "Test server" below, type the access key (not your account password) and tap Save.';
+  if (status === 404) return 'The test server address is wrong or no longer valid. Open "Test server" below and check the address.';
+  if (status === 410) return 'This test link has expired. Ask for a new test build or address.';
+  if (status === 429) return 'Too many requests. Wait a minute and try again.';
+  if (status >= 500) return `The test server is temporarily unavailable (HTTP ${status}). Try again shortly.`;
+  return null;
+}
