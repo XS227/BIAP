@@ -1,0 +1,7 @@
+#!/bin/bash
+# Kjør BIAP-tester, forskning og bygg med tak for minne og CPU:  biap-kjor python -m pytest ...
+[ $# -gt 0 ] || { echo "bruk: biap-kjor <kommando>"; exit 2; }
+/usr/local/bin/biap-diskvakt forskning || exit 75
+export TMPDIR=${BIAP_TMPDIR:-$HOME/.cache/biap-tmp}; mkdir -p "$TMPDIR"
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+exec systemd-run --user --scope --quiet --slice=biapforskning.slice nice -n 15 ionice -c3 "$@"

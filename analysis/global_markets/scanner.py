@@ -566,7 +566,15 @@ class GlobalMarketScanner:
         elif self.bist_official.supported(country.upper(), spec.code):
             quotes, screening_errors, market_source = self.bist_official.batch_quotes(selected_universe, country.upper(), spec)
         elif self.us_screener.supported(country.upper(), spec.code):
-            quotes, screening_errors, market_source = self.us_screener.batch_quotes(selected_universe, country.upper(), spec)
+            try:
+                quotes, screening_errors, market_source = self.us_screener.batch_quotes(selected_universe, country.upper(), spec)
+            except GlobalProviderError as exc:
+                # Nasdaq refuses this host (since 2026-12-17). One licensed bulk request covers the whole exchange;
+                # without that key the scan still fails closed and the stored calls stay capped as stale.
+                if self.eodhd_bulk is None:
+                    raise
+                quotes, screening_errors, source = self.eodhd_bulk.batch_quotes(selected_universe, country.upper(), spec)
+                market_source = f"{source} (fallback after Nasdaq screener outage: {str(exc)[:120]})"
         elif self.xetra_delayed.supported(country.upper(), spec.code):
             try:
                 quotes, screening_errors, market_source = self.xetra_delayed.batch_quotes(

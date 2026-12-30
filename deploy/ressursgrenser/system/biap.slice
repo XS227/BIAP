@@ -1,0 +1,10 @@
+[Unit]
+Description=BIAP: felles tak for minne, CPU og prosesser
+[Slice]
+# Serveren har 7,9 GB minne og 4 kjerner. Resten er til SIpress, SOMI, SETAEI og de andre.
+MemoryHigh=2G
+MemoryMax=2560M
+MemorySwapMax=512M
+CPUWeight=30
+CPUQuota=200%
+TasksMax=512
