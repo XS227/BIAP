@@ -36,7 +36,7 @@ export function groupDigits(n: number, decimals = 0): string {
   return `${n < 0 ? '−' : ''}${i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}${d ? `,${d}` : ''}`;
 }
 export function formatValue(v: number | null | undefined, unit: Unit, currency?: string, short = false): string {
-  if (v === null || v === undefined || Number.isNaN(v)) return '—';
+  if (v === null || v === undefined || Number.isNaN(v)) return 'N/A';
   if (unit === 'pct') return `${groupDigits(v, 1)} %`;
   if (unit === 'pp') return `${v > 0 ? '+' : ''}${groupDigits(v, 1)} pp`;
   if (unit === 'x') return `${groupDigits(v, 2)}×`;
@@ -156,7 +156,7 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: Char
     const st: Row[] = result.stages || [];
     out.push({ kind: 'funnel', id: 'journey-funnel', title: 'Customer journey funnel', labels: st.map((s) => String(s.stage)), values: st.map((s) => num(s.users) || 0),
       missing: st.map((s) => num(s.users) === null),
-      notes: st.map((s, i) => (num(s.users) === null ? 'No data' : i === 0 ? 'Start' : `${s.stepConversionPct ?? '—'} % continue · ${s.dropOffPct ?? '—'} % drop off${s.fromFirstPct != null ? ` · ${s.fromFirstPct} % of first stage` : ''}`)) });
+      notes: st.map((s, i) => (num(s.users) === null ? 'No data' : i === 0 ? 'Start' : `${s.stepConversionPct ?? 'N/A'} % continue · ${s.dropOffPct ?? 'N/A'} % drop off${s.fromFirstPct != null ? ` · ${s.fromFirstPct} % of first stage` : ''}`)) });
   }
   if (moduleId === 'behavior') {
     const cs: Row[] = result.cohorts || [];

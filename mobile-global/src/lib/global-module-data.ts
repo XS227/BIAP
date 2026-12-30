@@ -1,5 +1,6 @@
 import type { GlobalAnalysis, GlobalCompanyData, GlobalInstrument } from '@/lib/global-api';
-import { analyzeGlobalInstrument } from '@/lib/global-api';
+import { analyzeGlobalInstrument, isTransportError } from '@/lib/global-api';
+import { classifyFailure, failureMessage } from './net-failure.ts';
 import { getBusinessDataset, summarizeBusinessDataset, type BusinessDataset } from '@/lib/business-data';
 
 export type GlobalModuleMetric = {
@@ -17,7 +18,14 @@ export type GlobalModulePayload = {
   note?: string;
   evidenceStatus?: string;
   analysis?: GlobalAnalysis;
+  /** 'network' = the connection failed (retry; never ask for private data). 'ok' / undefined = a normal answer, possibly with missing data. */
+  state?: 'ok' | 'network';
 };
+
+/** A failed connection is shown as a connection problem with a retry, not as "connect your private data". */
+function networkPayload(error: unknown, what: string): GlobalModulePayload {
+  return { available: false, state: 'network', sourceLabel: 'Connection problem', summary: `${what} could not be loaded.`, metrics: [], bullets: [], note: failureMessage(classifyFailure(error, (error as { code?: string } | null)?.code)) };
+}
 
 const TITLES: Record<string, string> = {
   eda: 'EDA Explorer', sql: 'SQL / Data Query', anomaly: 'Anomaly Detection', forecast: 'Statistical Forecast',
@@ -246,6 +254,7 @@ export async function fetchGlobalModuleData(key: string, instrument: GlobalInstr
           analysis,
         };
       } catch (error) {
+        if (isTransportError(error)) return networkPayload(error, `The public baseline for ${TITLES[key] || 'this module'}`);
         return {
           available: false,
           sourceLabel: 'Private company data required',
@@ -288,6 +297,7 @@ export async function fetchGlobalModuleData(key: string, instrument: GlobalInstr
     }
     return result;
   } catch (error) {
+    if (isTransportError(error)) return networkPayload(error, TITLES[key] || 'The module');
     return {
       available: false,
       sourceLabel: 'BIAP Global provider layer',

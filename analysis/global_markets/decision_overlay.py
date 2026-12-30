@@ -89,7 +89,7 @@ def payload(decision: im.InvestmentDecision) -> dict:
 
 
 def cap_for_evidence(item: Optional[dict], evidence_status: Optional[str], confidence: Optional[float],
-                     cfg: Optional[im.InvestmentConfig] = None) -> Optional[dict]:
+                     cfg: Optional[im.InvestmentConfig] = None, *, block_reason: Optional[str] = None) -> Optional[dict]:
     """Fresh-analysis guard: Evidence BLOCK or confidence under the threshold never keeps BUY / ACCUMULATE.
 
     The ranked tier comes from the stored ledger row, which can be older than the analysis shown next to it (a price
@@ -106,7 +106,10 @@ def cap_for_evidence(item: Optional[dict], evidence_status: Optional[str], confi
     if "insufficient_evidence" not in flags:
         flags.append("insufficient_evidence")
     code = "EVIDENCE_BLOCK" if str(evidence_status or "").upper() == "BLOCK" else "CONFIDENCE_FLOOR"
-    gate = decision_logic.make_gate(code, f"capped at HOLD (confidence {confidence}, floor {floor})", **{"from": item["tier"], "to": "HOLD"})
+    # An Evidence BLOCK is caused by the evidence, not by the confidence value: say which limit was crossed when it is known.
+    detail = (f"capped at HOLD: {block_reason}" if code == "EVIDENCE_BLOCK" and block_reason
+              else f"capped at HOLD (confidence {confidence}, floor {floor})")
+    gate = decision_logic.make_gate(code, detail, **{"from": item["tier"], "to": "HOLD"})
     return {**item, "tier": "HOLD", "label": TIER_LABEL["HOLD"], "tierBeforeEvidenceCap": item["tier"], "blockingGate": gate,
             "positionSizeHint": None, "flags": flags, "insufficientEvidence": True, "notice": INSUFFICIENT_NOTICE}
 
@@ -153,6 +156,64 @@ def effective_evidence_status(status: Optional[str], reasoning: Optional[str], a
         if found and float(found.group(1)) + elapsed > limit:
             return "BLOCK"
     return str(status or "PASS").upper()
+
+
+def _age_days(pattern: "re.Pattern", text: str) -> Optional[float]:
+    found = pattern.search(text or "")
+    return float(found.group(1)) if found else None
+
+
+def evidence_freshness_view(status: Optional[str], reasoning: Optional[str], analyzed_at: Optional[str],
+                            now: Optional[datetime] = None, quote_observed: Optional[str] = None) -> dict:
+    """Separate, labelled freshness facts for one STORED scan row (additive display payload; no decision is changed).
+
+    The stored ``freshness_score`` is ``min(price, statements)`` and the statement score is 1.0 for any annual period up to
+    450 days old, so it can read 100% while the annual statement is nearly a year old. This view states each component
+    on its own: price age, statement (annual) period age, the scan snapshot time, the stored vs the effective Evidence
+    status and, when they differ, exactly which limit was crossed since the scan.
+    """
+    stored = str(status or "PASS").upper()
+    effective = effective_evidence_status(status, reasoning, analyzed_at, now, quote_observed)
+    when = now or datetime.now(timezone.utc)
+    text = str(reasoning or "")
+
+    def parse(value):
+        try:
+            t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+            return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            return None
+    scanned, seen = parse(analyzed_at), parse(quote_observed)
+    elapsed = max(0.0, (when - scanned).total_seconds() / 86400.0) if scanned else None
+    price_scan, fund_scan = _age_days(_PRICE_AGE, text), _age_days(_FUND_AGE, text)
+    price_now = max(0.0, (when - seen).total_seconds() / 86400.0) if seen else (None if price_scan is None or elapsed is None else price_scan + elapsed)
+    fund_now = None if fund_scan is None or elapsed is None else fund_scan + elapsed
+    crossed = []
+    if price_now is not None and price_now > MAX_PRICE_AGE_DAYS:
+        crossed.append(f"price is {price_now:.0f} days old (limit {MAX_PRICE_AGE_DAYS:.0f})")
+    if fund_now is not None and fund_now > MAX_FUNDAMENTAL_AGE_DAYS:
+        crossed.append(f"financial statements are {fund_now:.0f} days old (limit {MAX_FUNDAMENTAL_AGE_DAYS:.0f})")
+    if effective == "BLOCK" and stored != "BLOCK":
+        reason = "; ".join(crossed) or "stored evidence aged past a gate limit since the scan"
+    elif stored == "BLOCK":
+        reason = "stored Evidence BLOCK stays until the next scan re-analyses the stock"
+    else:
+        reason = None
+    return {
+        "basis": "stored_scan",
+        "scanSnapshotAt": str(analyzed_at) if analyzed_at else None,
+        "storedEvidenceStatus": stored,
+        "effectiveEvidenceStatus": effective,
+        "statusChangedSinceScan": effective != stored,
+        "blockReason": reason,
+        "price": {"ageDaysAtScan": price_scan, "ageDaysNow": None if price_now is None else round(price_now, 1),
+                  "limitDays": MAX_PRICE_AGE_DAYS, "quoteObservedAt": str(quote_observed) if quote_observed else None},
+        "statements": {"kind": "annual", "periodAgeDaysAtScan": fund_scan,
+                       "periodAgeDaysNow": None if fund_now is None else round(fund_now, 1), "limitDays": MAX_FUNDAMENTAL_AGE_DAYS,
+                       "fullScoreUntilDays": 450.0},
+        "note": ("The stored freshness score is the lower of the price and statement scores; a statement scores 1.0 for any annual "
+                 "period up to 450 days old. Read the two ages above, not the single score."),
+    }
 
 
 def analysis_staleness(analyzed_at: Optional[str], quote_observed: Optional[str]) -> Optional[dict]:
@@ -202,8 +263,10 @@ def market_view(country: str, exchange: str) -> Dict[str, dict]:
     view = {k[len(prefix):] if k.startswith(prefix) else k: payload(d) for k, d in decisions.items()}
     for ticker, item in view.items():
         analyzed_at, status, why, quote_date = evidence.get(ticker, (None, None, None, None))
-        capped = cap_for_evidence(
-            item, effective_evidence_status(status, why, analyzed_at, quote_observed=quote_date or stage1), item.get("confidence"))
+        fresh = evidence_freshness_view(status, why, analyzed_at, quote_observed=quote_date or stage1)
+        capped = cap_for_evidence(item, fresh["effectiveEvidenceStatus"], item.get("confidence"), block_reason=fresh["blockReason"])
+        if capped is not None:
+            capped = {**capped, "evidenceView": fresh}
         stale = analysis_staleness(analyzed_at, quote_date) if flag_enabled("BIAP_ANALYSIS_STALE_LABEL") else None       # only a dated stage-1 quote; the sync time is not a trade date
         view[ticker] = {**capped, **stale} if stale else capped
         if analyzed_at and decision_logic.is_v2():

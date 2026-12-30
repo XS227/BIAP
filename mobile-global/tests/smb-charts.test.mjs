@@ -81,7 +81,7 @@ test('nothing is hard-coded: changing the saved rows changes the chart; no data 
 test('value formatting: currency, percent, compact axis', () => {
   assert.equal(C.formatValue(3400000, 'money', 'NOK'), '3\u00a0400\u00a0000\u00a0NOK');
   assert.equal(C.formatValue(44.1176, 'pct'), '44,1 %'); assert.equal(C.formatValue(1.532, 'x'), '1,53×');
-  assert.equal(C.compact(3400000), '3.4M'); assert.equal(C.compact(180000), '180k'); assert.equal(C.formatValue(null, 'pct'), '—');
+  assert.equal(C.compact(3400000), '3.4M'); assert.equal(C.compact(180000), '180k'); assert.equal(C.formatValue(null, 'pct'), 'N/A');
 });
 
 test('PDF report contains every chart title and its values, and escapes text', () => {
@@ -188,7 +188,7 @@ test('governance and KPI: actual vs target bullets with exact values and directi
   const rows = [{ kpi_name: 'No-show', direction: 'lower_better' }, { kpi_name: 'Rating', direction: 'higher_better' }];
   const b = mid(mc('governance', res, rows, undefined), 'governance-bullet');
   assert.equal(b.items[0].actual, 7.5); assert.equal(b.items[0].target, 5); assert.equal(b.items[0].lowerBetter, true); assert.equal(b.items[0].unit, 'pct'); assert.equal(b.items[1].actual, null);
-  assert.match(C.chartSummary(b), /actual — against target/); 
+  assert.match(C.chartSummary(b), /actual N\/A against target/); 
   const k = mid(mc('kpi', kpiRes, kpiRows(3), undefined, 'NOK'), 'kpi-bullet'); assert.equal(k.items[0].actual, 110000); assert.equal(k.items[0].target, 105000); assert.equal(k.items[0].status, 'on_track');
 });
 

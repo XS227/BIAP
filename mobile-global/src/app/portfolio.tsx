@@ -1,7 +1,10 @@
+import { exposureLines, portfolioExposure, type ExposureLimits } from '@/lib/portfolio-exposure';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
+import { dataAgeNote } from '@/lib/markets-views';
+import { contentMaxWidth, layoutClass, responsiveStyles } from '@/lib/layout-class';
 import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import {
   buildGlobalPortfolio,
@@ -165,6 +168,9 @@ function stat(scope: Scope, r: ScanWithMode): MarketStat {
 }
 
 export default function GlobalPortfolioScreen() {
+  const winWidth = useWindowDimensions().width;
+  const cls = layoutClass(winWidth);
+  const s = useMemo(() => ({ ...responsiveStyles(s0, cls), max: { ...s0.max, maxWidth: contentMaxWidth(cls) } }), [cls]);
   const colors = useColorScheme() === 'dark' ? Colors.dark : Colors.light;
   const [current, setCurrent] = useState<GlobalMarketSelection | null>(null);
   const [countries, setCountries] = useState<GlobalCountry[]>([]);
@@ -177,6 +183,7 @@ export default function GlobalPortfolioScreen() {
   const [liquidityNeed, setLiquidityNeed] = useState<LiquidityNeed>('medium');
   const [drawdownComfort, setDrawdownComfort] = useState('25');
   const [maxPositions, setMaxPositions] = useState('10');
+  const [appliedLimits, setAppliedLimits] = useState<ExposureLimits | null>(null);
   const [cashReserve, setCashReserve] = useState('15');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -378,6 +385,7 @@ export default function GlobalPortfolioScreen() {
       }
 
       const countryCap = scopes.length <= 1 ? 100 : Math.max(30, Math.min(60, Math.ceil(140 / scopes.length)));
+      setAppliedLimits({ maxPositionPct: Math.min(25, Math.max(3, 150 / positions)), maxCountryPct: countryCap, maxSectorPct: 35 });
       setResult(
         await buildGlobalPortfolio(
           {
@@ -409,6 +417,7 @@ export default function GlobalPortfolioScreen() {
 
   const proposal = result?.proposal;
   const allocations = proposal?.allocations || [];
+  const exposure = useMemo(() => portfolioExposure(allocations.map((a) => ({ ...a, sector: ((result?.analyses || []).find((x) => analysisKey(x) === `${a.country || ''}:${a.exchange || ''}:${a.ticker || ''}`) as { company?: { sector?: string | null } } | undefined)?.company?.sector ?? null })), proposal?.cash_pct, appliedLimits ?? {}), [allocations, result, proposal, appliedLimits]);
   const analysisMap = useMemo(() => new Map((result?.analyses || []).map((analysis) => [analysisKey(analysis), analysis])), [result]);
   const candidateEvidence = useMemo(() => {
     const analyses = result?.analyses || [];
@@ -538,6 +547,7 @@ export default function GlobalPortfolioScreen() {
             <Text style={[s.cardTitle, { color: colors.text }]}>{String(result.profileAssessment.label || 'BALANCED').replace(/_/g, ' ')}</Text>
             <Text style={[s.body, { color: colors.textSecondary }]}>Horizon {result.profileAssessment.horizon || horizon} • Liquidity need {result.profileAssessment.liquidityNeed || liquidityNeed} • Drawdown comfort {result.profileAssessment.maxDrawdownComfortPct ?? drawdownComfort}%</Text>
             <Text style={[s.body, { color: colors.textSecondary }]}>Priorities: {(result.profileAssessment.objectives || objectives).join(' • ') || 'general'}</Text>
+            {result.profileAssessment.drawdownNote ? <Text style={[s.tiny, { color: colors.textSecondary, marginTop: 4 }]}>{result.profileAssessment.drawdownNote}</Text> : null}
           </View> : null}
           {notes.length ? <View style={[s.card, { backgroundColor: colors.backgroundElement, marginTop: 8 }]}>{notes.map((note) => <Text key={note} style={[s.tiny, { color: colors.textSecondary }]}>• {note}</Text>)}</View> : null}
           {error ? <Text style={[s.error, { color: Brand.warning }]}>{error}</Text> : null}
@@ -602,12 +612,18 @@ export default function GlobalPortfolioScreen() {
                     <Text style={[s.weight, { color: Brand.primary }]}>{n(allocation.weight_pct, 1)}%</Text>
                   </View>
                   <Text style={[s.tiny, { color: colors.textSecondary }]}>Amount {n(allocation.amount_base_currency)} {baseCurrency.toUpperCase()} • Score {n(allocation.score, 3)} • Confidence {pc(allocation.confidence)}</Text>
+                  {(() => { const age = dataAgeNote(analysis?.marketViews); return <Text style={[s.tiny, { color: age.level === 'ok' ? colors.textSecondary : Brand.warning, marginTop: 2 }]}>{age.text}</Text>; })()}
                   <Text style={[s.why, { color: Brand.positive }]}>Why selected: {factors.why}</Text>
                   <Text style={[s.caution, { color: factors.caution.startsWith('No material') ? colors.textSecondary : Brand.warning }]}>Remaining cautions: {factors.caution}</Text>
                 </View>
               );
             })}
 
+            {exposure ? <View style={[s.card, { backgroundColor: colors.backgroundElement, marginTop: 10 }]}>
+              <Text style={[s.cardTitle, { color: colors.text }]}>Exposure and concentration</Text>
+              {exposureLines(exposure).map((line, i) => <Text key={`${i}-${line}`} style={[s.body, { color: line.includes('above') || line.includes('no sector') ? Brand.warning : colors.textSecondary, marginTop: 3 }]}>{line}</Text>)}
+              <Text style={[s.tiny, { color: colors.textSecondary, marginTop: 4 }]}>Computed from the proposed weights only. It does not change the proposal.</Text>
+            </View> : null}
             {allocations.length ? <>
               <Text style={[s.section, { color: colors.text }]}>Final analytical summary</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -645,13 +661,13 @@ export default function GlobalPortfolioScreen() {
 }
 
 function Field({ label, value, onChange, colors }: { label: string; value: string; onChange: (v: string) => void; colors: typeof Colors.light | typeof Colors.dark }) {
-  return <View style={{ flex: 1 }}><Text style={[s.label, { color: colors.textSecondary }]}>{label}</Text><TextInput value={value} onChangeText={onChange} autoCapitalize="characters" style={[s.input, { color: colors.text, borderColor: colors.backgroundSelected }]} /></View>;
+  return <View style={{ flex: 1 }}><Text style={[s0.label, { color: colors.textSecondary }]}>{label}</Text><TextInput value={value} onChangeText={onChange} autoCapitalize="characters" style={[s0.input, { color: colors.text, borderColor: colors.backgroundSelected }]} /></View>;
 }
 function Cell({ children, w = 62, color }: { children: React.ReactNode; w?: number; color?: string }) {
-  return <Text style={[s.cell, { width: w, color: color || '#9aa4b2' }]}>{children}</Text>;
+  return <Text style={[s0.cell, { width: w, color: color || '#9aa4b2' }]}>{children}</Text>;
 }
 
-const s = StyleSheet.create({
+const s0 = StyleSheet.create({
   safe: { flex: 1 },
   content: { paddingHorizontal: Spacing.three, paddingBottom: BottomTabInset + Spacing.six },
   max: { maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },

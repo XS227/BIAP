@@ -55,3 +55,20 @@ export function sourceTag(analysis: Labelled, field: string): string {
   }
   return '';
 }
+
+export type ScanAgeNotice = { level: 'stale' | 'unknown'; text: string };
+
+/**
+ * Warning for a ranked list whose stored scan is old. Uses the newest scan time among the rows (a list is as fresh as its newest row, and
+ * mixed ages are all shown per row). A price limit of 7 days is the same one the server applies: past it the stored Evidence gate turns a
+ * PASS into BLOCK, and a stored BLOCK stays BLOCK until the next scan. No age at all is "unknown", never "fresh". Returns null when fresh.
+ */
+export function staleScanNotice(times: ReadonlyArray<string | null | undefined>, now: number = Date.now(), limitDays = 7): ScanAgeNotice | null {
+  if (!times.length) return null;
+  const ms = times.map((t) => (t ? new Date(String(t)).getTime() : Number.NaN)).filter((t) => Number.isFinite(t));
+  if (!ms.length) return { level: 'unknown', text: 'The scan date of this list is not available, so its freshness is unconfirmed.' };
+  const newest = Math.max(...ms);
+  const ageDays = Math.floor((now - newest) / 86_400_000);
+  if (ageDays <= limitDays) return null;
+  return { level: 'stale', text: `Stale data: the newest scan in this list is ${scanTimeLabel(new Date(newest).toISOString())} (${ageDays} days old, limit ${limitDays}). Prices and scores are not current; a stored BLOCK stays BLOCK until the next scan.` };
+}

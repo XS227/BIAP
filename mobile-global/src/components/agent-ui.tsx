@@ -20,13 +20,13 @@ export function Tag({ text, color = Brand.warning }: { text: string; color?: str
   return <View style={[s.tag, { borderColor: color }]}><Text style={[s.tagText, { color }]}>{text}</Text></View>;
 }
 
-/** Card with a title, the language toggle and the fixed advisory line. */
-export function AgentCard({ title, lang, onLang, colors, children, right }: { title: string; lang: Lang; onLang: (l: Lang) => void; colors: ThemeColors; children: ReactNode; right?: ReactNode }) {
+/** Card with a title and the fixed advisory line. The language is chosen once in Profile & Settings; the inline toggle is off unless a caller asks for it. */
+export function AgentCard({ title, lang, onLang, colors, children, right, showLangToggle = false }: { title: string; lang: Lang; onLang: (l: Lang) => void; colors: ThemeColors; children: ReactNode; right?: ReactNode; showLangToggle?: boolean }) {
   return <View style={[s.card, { backgroundColor: colors.backgroundElement, borderColor: colors.backgroundSelected }]}>
     <View style={s.head}>
       <Text style={[s.title, { color: colors.text }, rtl(lang)]}>{title}</Text>
       {right}
-      <Pressable onPress={() => onLang(lang === 'fa' ? 'en' : 'fa')} accessibilityRole="button" style={[s.lang, { borderColor: colors.backgroundSelected }]}><Text style={[s.langText, { color: colors.textSecondary }]}>{tr(lang, 'language')}</Text></Pressable>
+      {showLangToggle ? <Pressable onPress={() => onLang(lang === 'fa' ? 'en' : 'fa')} accessibilityRole="button" style={[s.lang, { borderColor: colors.backgroundSelected }]}><Text style={[s.langText, { color: colors.textSecondary }]}>{tr(lang, 'language')}</Text></Pressable> : null}
     </View>
     <Text style={[s.advisory, { color: colors.textSecondary }, rtl(lang)]}>{tr(lang, 'advisory')}</Text>
     {children}

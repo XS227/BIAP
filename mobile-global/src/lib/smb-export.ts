@@ -1,7 +1,7 @@
 import { advisorViewModel, BASIS_COLOR, BASIS_LABEL, RELIABILITY_COLOR, RELIABILITY_LABEL } from './smb-advisor-format.ts';
 import { directionColor, directionWord, formatValue, type ChartSpec, type Insight } from './smb-charts-data.ts';
 import { axisScale, legendFlags } from './smb-semantics.ts';
-import { CONFIRMED_LABEL, POSSIBLE_LABEL, insightView, rowChange, rowValue, type Item } from './smb-insights-model.ts';
+import { CONFIRMED_LABEL, POSSIBLE_LABEL, insightView, riskEmptyText, rowChange, rowValue, type Item } from './smb-insights-model.ts';
 
 /** A printable report (HTML) of the results and charts, for "Export PDF". Pure: it only formats what it is given. */
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
@@ -93,7 +93,7 @@ export function insightHtml(ins: Insight | null | undefined, opts: { withSummary
   const q = v.quality ? `<p>Quality: <b>${esc(v.quality.level || 'not stated')}</b>${v.quality.confidence ? ` · Confidence: <b>${esc(v.quality.confidence)}</b>` : ''}</p>${v.quality.factors.length ? list(v.quality.factors.map(esc)) : ''}` : '';
   const miss = (v.missing.length ? list(v.missing.map((m) => `${esc(m.text)}${m.detail ? ` <span class="n">${esc(m.detail)}</span>` : ''}`)) : '') + (v.improve.length ? `<p class="n"><b>Improve Analysis</b></p>${list(v.improve.map((m) => `${esc(m.text)}${m.detail ? ` <span class="n">unlocks ${esc(m.detail)}</span>` : ''}`))}` : '');
   return h + (opts.withSummary && v.executiveSummary ? `<div class="sec"><h3>Executive Summary</h3><p>${esc(v.executiveSummary)}</p></div>` : '')
-    + sec('Key Findings', conf + ul(v.keyFindings)) + sec('Positive Indicators', ul(v.positive).replace(/<li>/g, '<li class="good">')) + sec('Risk Indicators', ul(v.risks) || '<p class="n">No risk flagged by the rules. Not a guarantee: the rules only see what was entered.</p>')
+    + sec('Key Findings', conf + ul(v.keyFindings)) + sec('Positive Indicators', ul(v.positive).replace(/<li>/g, '<li class="good">')) + sec('Risk Indicators', ul(v.risks) || `<p class="n">${esc(riskEmptyText(v).text)}</p>`)
     + sec('Early Warning Signals', ul(v.early)) + sec(POSSIBLE_LABEL, v.possible.length ? ul(v.possible) + '<p class="n">Hypotheses to check, not findings: a pattern in the numbers does not show its cause.</p>' : '', 'possible')
     + sec('Period Comparison', cmp) + sec('Recommended Actions', hz ? hz + '<p class="n">Options to weigh, not instructions.</p>' : '') + sec('Missing Information', miss)
     + sec('Data Quality and Confidence', q) + sec('Analysis Limitations', v.limitations.length ? list(v.limitations.map(esc)) : '');

@@ -1,4 +1,4 @@
-import { formatMetric, toSections } from './smb-format.ts';
+import { formatMetric, readableList, toSections } from './smb-format.ts';
 import { managementChartsV2 } from './smb-charts-v2.ts';
 import type { Insight } from './smb-charts-data.ts';
 import type { ReportInput, ReportKind, ReportModule } from './smb-report-v2.ts';
@@ -8,8 +8,8 @@ const zoneText = (z: unknown) => (z === 'safe' ? 'safe zone: a screening signal,
 /** Tables for the PDF: the same figures the Results screen shows. */
 export function reportSections(result: Any | null, currency: string) {
   if (!result || result.available === false) return [];
-  if (result.module === 'risk') return (result.years || []).map((y: any) => ({ title: `${y.period} · ${y.currency}`, rows: [{ label: 'Altman Z″ (screening signal)', value: y.altman?.available ? `${formatMetric(y.altman.value, '')} (${zoneText(y.altman.zone)})` : '—' },
-    ...(y.ratios || []).filter((r: any) => r.available).map((r: any) => ({ label: r.name?.en || r.id, value: formatMetric(r.value, r.unit) }))] }));
+  if (result.module === 'risk') return (result.years || []).map((y: any) => ({ title: `${y.period} · ${y.currency}`, rows: [{ label: 'Altman Z″ (screening signal)', value: y.altman?.available ? `${formatMetric(y.altman.value, '')} (${zoneText(y.altman.zone)})` : `N/A${y.altman?.missing?.length ? ` (needs: ${readableList(y.altman.missing)})` : ''}` },
+    ...(y.ratios || []).map((r: any) => ({ label: r.name?.en || r.id, value: r.available === false ? `N/A${r.missing?.length ? ` (needs: ${readableList(r.missing)})` : ''}` : formatMetric(r.value, r.unit) }))] }));
   return toSections(result, currency);
 }
 const EMPTY = (id: string): Insight => ({ module: id, available: false, reason: 'No saved data for this module.', sample: false, currency: null, period: null, source: '', executiveSummary: '', keyFindings: [], positive: [], risks: [], periodComparison: { available: false, rows: [] }, actions: [], missingInformation: [], improve: [], limits: [] });

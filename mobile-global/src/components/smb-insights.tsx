@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbGrid, SmbRow, SmbText } from '@/components/smb-ui';
 import { directionColor, directionWord, type Insight } from '@/lib/smb-charts-data';
-import { CONFIRMED_LABEL, POSSIBLE_LABEL, insightView, rowChange, rowValue, type Item } from '@/lib/smb-insights-model';
+import { CONFIRMED_LABEL, POSSIBLE_LABEL, earlyEmptyText, insightView, riskEmptyText, rowChange, rowValue, type Item } from '@/lib/smb-insights-model';
 export { rowChange, rowValue };
 
 const SEV: Record<string, string> = { high: '#dc2626', medium: '#d97706', low: '#0ea5e9' };
@@ -41,9 +41,9 @@ export function SmbInsights({ insight, title }: { insight: Insight | null; title
       <SmbText small secondary>{[v.periodLabel ? `Period: ${v.periodLabel}` : '', cur ? `Currency: ${cur}` : '', v.source ? `Source: ${v.source}` : ''].filter(Boolean).join(' · ')}</SmbText></> : null}</SmbCard>
     <SmbGrid>{[
       <SmbCard key="f" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('findings', '2. Key Findings', v.keyFindings.length)}{open.findings ? (v.keyFindings.length ? <Bullets items={v.keyFindings} /> : none('No findings from the saved data.')) : null}</SmbCard>,
-      <SmbCard key="p" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('positive', '3. Positive Indicators', v.positive.length)}{open.positive ? (v.positive.length ? <Bullets items={v.positive} /> : none(v.status.positiveIndicators === 'not_enough_data' ? NOT_ENOUGH : 'None found by the rules in the saved data.')) : null}</SmbCard>,
-      <SmbCard key="r" tone={v.risks.length ? SEV.medium : undefined}>{badge(CONFIRMED_LABEL, GREEN)}{head('risks', '4. Risk Indicators', v.risks.length)}{open.risks ? (v.risks.length ? <Bullets items={v.risks} /> : none(v.status.riskIndicators === 'not_enough_data' ? NOT_ENOUGH : 'No risk flagged by the rules. This is not a guarantee: the rules only see what you entered.')) : null}</SmbCard>,
-      <SmbCard key="e">{badge(CONFIRMED_LABEL, GREEN)}{head('early', '5. Early Warning Signals', v.early.length)}{open.early ? (v.early.length ? <Bullets items={v.early} /> : none(v.status.earlyWarnings === 'not_enough_data' ? NOT_ENOUGH : 'No early warning signal found in the saved data.')) : null}</SmbCard>,
+      <SmbCard key="p" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('positive', '3. Positive Indicators', v.positive.length)}{open.positive ? (v.positive.length ? <Bullets items={v.positive} /> : none('None found by the rules in the saved data.')) : null}</SmbCard>,
+      <SmbCard key="r" tone={v.risks.length ? SEV.medium : riskEmptyText(v).level === 'insufficient' ? SEV.low : undefined}>{badge(CONFIRMED_LABEL, GREEN)}{head('risks', '4. Risk Indicators', v.risks.length)}{open.risks ? (v.risks.length ? <Bullets items={v.risks} /> : none(riskEmptyText(v).text)) : null}</SmbCard>,
+      <SmbCard key="e">{badge(CONFIRMED_LABEL, GREEN)}{head('early', '5. Early Warning Signals', v.early.length)}{open.early ? (v.early.length ? <Bullets items={v.early} /> : none(earlyEmptyText(v))) : null}</SmbCard>,
     ]}</SmbGrid>
     <SmbCard tone={VIOLET}>{badge(POSSIBLE_LABEL, VIOLET)}{head('possible', '6. Possible Explanations', v.possible.length)}{open.possible ? (v.possible.length ? <>
       <Bullets items={v.possible} color={undefined} />

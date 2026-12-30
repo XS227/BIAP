@@ -1,4 +1,4 @@
-import { GLOBAL_API_BASE, type GlobalInstrument } from '@/lib/global-api';
+import { GLOBAL_API_BASE, globalBaseReady, type GlobalInstrument } from '@/lib/global-api';
 
 export type AiStatus = 'OK' | 'INSUFFICIENT_DATA' | 'AI_UNAVAILABLE' | 'RATE_LIMITED';
 export type AiReport = { summary: string; strengths: string[]; weaknesses: string[]; risks: string[]; missingData: string[] };
@@ -14,6 +14,7 @@ export const AI_STATUS_EN: Record<Exclude<AiStatus, 'OK'>, string> = {
 export async function fetchAiCompanyAnalysis(instrument: GlobalInstrument, timeoutMs = 150_000): Promise<AiAnalysis | { error: string }> {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), timeoutMs);
   try {
+    await globalBaseReady;
     const r = await fetch(`${GLOBAL_API_BASE}/global/ai-analysis?lang=en`, {
       method: 'POST', signal: c.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ country: instrument.country, exchange: instrument.exchange, ticker: instrument.ticker, name: instrument.name, currency: instrument.currency, isin: instrument.isin || undefined, lei: instrument.lei || undefined }),

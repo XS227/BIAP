@@ -401,9 +401,17 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         current_liabilities = self._latest(gaap, ("LiabilitiesCurrent",))
         cash = self._latest(gaap, ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"))
         ocf = self._latest(gaap, ("NetCashProvidedByUsedInOperatingActivities",))
-        capex = self._latest(gaap, ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsForAdditionsToPropertyPlantAndEquipment"))
-        debt_current = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent"))
-        debt_noncurrent = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent"))
+        # PaymentsToAcquireProductiveAssets is the us-gaap capex line some large filers use instead of the PP&E tags (Amazon FY2025 reports
+        # CapEx only under it; its PP&E tag stopped in 2016). ``_annual_series`` takes the tag with the newest period, so it is used only
+        # when it is the current one; FCF still needs a verified OCF and CapEx for the same fiscal period.
+        capex = self._latest(gaap, ("PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsForAdditionsToPropertyPlantAndEquipment",
+                                    "PaymentsToAcquireProductiveAssets"))
+        # DebtCurrent / ...CapitalLeaseObligationsCurrent and LongTermDebtAndCapitalLeaseObligations are the concepts XOM and KO use for FY2025
+        # (their older LongTermDebt* tags stop in 2017 / 2023); ``_annual_series`` still takes the newest period, so older filers are unchanged.
+        debt_current = self._latest(gaap, ("DebtCurrent", "LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtCurrent",
+                                           "LongTermDebtAndCapitalLeaseObligationsCurrent"))     # DebtCurrent also holds short-term notes: first on ties
+        debt_noncurrent = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtNoncurrent",
+                                              "LongTermDebtAndCapitalLeaseObligations"))
         debt_total = self._latest(gaap, ("LongTermDebtAndFinanceLeaseObligations", "LongTermDebt"))
         dna_candidates = {tag: self._latest(gaap, (tag,)) for tag in DNA_TAGS_COMPLETE + DNA_TAGS_PARTIAL}
         interest = self._latest(gaap, ("InterestExpenseNonOperating", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestExpense"))
@@ -570,6 +578,19 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         ebitda = None
         if operating_income_value is not None and dna_value is not None and dna_value >= 0:
             ebitda = operating_income_value + dna_value
+        # FFO for the report-only Agent 10, by the same definition the ESEF adapter uses: EBITDA - cash interest paid - cash income taxes
+        # paid, all of the SAME fiscal period. Never estimated: a missing cash-paid fact, an EBITDA built from partial D&A (a lower
+        # bound) or a different period leaves FFO unavailable.
+        ffo_value = None
+        ffo_inputs = None
+        if ebitda is not None and dna_tag not in DNA_TAGS_PARTIAL:
+            interest_paid = current_period_row(self._latest(gaap, ("InterestPaidNet", "InterestPaid")))
+            taxes_paid = current_period_row(self._latest(gaap, ("IncomeTaxesPaidNet", "IncomeTaxesPaid")))
+            if interest_paid is not None and taxes_paid is not None:
+                paid_i, paid_t = self._value(interest_paid), self._value(taxes_paid)
+                if paid_i is not None and paid_t is not None:
+                    ffo_value = ebitda - abs(paid_i) - paid_t
+                    ffo_inputs = {"ebitda": ebitda, "interest_paid": abs(paid_i), "income_taxes_paid": paid_t, "period_end": period_end}
         eps = current_period_row(eps)
         dividend_per_share = current_period_row(dividend_per_share)
 
@@ -582,12 +603,16 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
         fcf = None if ocf_value is None or capex_value is None else ocf_value - abs(capex_value)
         total_debt = self._value(debt_total)
         if total_debt is None:
-            parts = [
-                value
-                for value in (self._value(debt_current), self._value(debt_noncurrent))
-                if value is not None
-            ]
-            total_debt = sum(parts) if parts else None
+            # A current portion alone is never total debt (XOM FY2025 showed 6.2 B instead of about 43 B): without the non-current
+            # part of the same period the value stays unavailable and EV/EBITDA is withheld rather than understated.
+            same_period = (debt_current is not None and debt_noncurrent is not None
+                           and str(debt_current.get("end")) == str(debt_noncurrent.get("end")))
+            if same_period:
+                total_debt = (self._value(debt_current) or 0.0) + (self._value(debt_noncurrent) or 0.0)
+            elif debt_noncurrent is not None and debt_current is None:
+                total_debt = self._value(debt_noncurrent)          # no current portion reported at all
+            else:
+                total_debt = None
 
         # SEC companyfacts often omits the standalone Liabilities tag.
         # Derive it only from same-period assets and consolidated equity.
@@ -682,6 +707,8 @@ class SECEdgarFundamentalsProvider(FundamentalsProvider):
                 **({"eps_derived": eps_derivation} if eps_derivation is not None else {}),
                 **({"sec_predecessor_cik": predecessor_cik} if predecessor_cik else {}),
                 **({"sec_interim": interim} if interim else {}),
+                **({"agent10_ffo": ffo_value, "agent10_ffo_method": "ebitda_minus_interest_paid_minus_income_taxes_paid",
+                    "agent10_ffo_inputs": ffo_inputs} if ffo_value is not None else {}),
             },
         )
         if not enriched.sector:

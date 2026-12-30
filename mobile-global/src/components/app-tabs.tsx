@@ -57,6 +57,7 @@ export default function AppTabs({ onLogout }: Props) {
         <Tabs.Screen name="smb-companies" options={{ href: null }} />
         <Tabs.Screen name="smb-accounting" options={{ href: null }} />
         <Tabs.Screen name="smb-test-server" options={{ href: null }} />
+        <Tabs.Screen name="analysis-path" options={{ href: null }} />
         {/* Workspaces: the bottom tabs follow the chosen workspace (lib/workspace.ts). */}
         <Tabs.Screen name="smb-module" options={{ href: null }} />
         <Tabs.Screen name="smb-scenario" options={{ href: null }} />

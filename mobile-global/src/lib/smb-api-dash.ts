@@ -1,4 +1,4 @@
-import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { GLOBAL_API_BASE, globalBaseReady } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 import { describeNetworkFailure, errorText } from '@/lib/smb-format';
 import { smbText, type SmbLang } from '@/lib/smb-i18n';
@@ -6,11 +6,12 @@ import { activeCompanyHeaders } from '@/lib/smb-company-active';
 import { getSmbTestServer } from '@/lib/smb-test-server';
 import { parseWorkspaceList, type WorkspaceInfo } from '@/lib/workspace';
 
-const BASE = `${GLOBAL_API_BASE}/global/smb`;
+const base = () => `${GLOBAL_API_BASE}/global/smb`;   // read at call time: a test build may switch the server
 async function send(path: string, init: RequestInit): Promise<Response> {
+  await globalBaseReady;
   const t = await getSmbTestServer();
   const headers = { ...(await activeCompanyHeaders(path)), ...(init.headers as Record<string, string> | undefined) };   // X-BIAP-Company: the active company's own data only
-  if (!t) return authFetch(`${BASE}${path}`, { ...init, headers });
+  if (!t) return authFetch(`${base()}${path}`, { ...init, headers });
   return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${t.token}` } });
 }
 export class DashError extends Error { constructor(message: string, public status: number) { super(message); } }

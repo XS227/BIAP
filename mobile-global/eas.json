@@ -23,7 +23,8 @@
       "env": {
         "EXPO_PUBLIC_SMB_TEST_BUILD": "1",
         "APP_VARIANT": "smbtest"
-      }
+      },
+      "environment": "preview"
     }
   },
   "submit": {

@@ -90,7 +90,7 @@ const EN = {
   altmanNote: 'Uses book equity instead of market value. A screening signal about the figures you entered; not calibrated on small Nordic companies.',
   missingInputs: 'Missing inputs',
   ratiosTitle: 'Ratios',
-  notAvailable: 'Not available',
+  notAvailable: 'N/A',
   trend: 'Change since previous year',
   rowsUsed: 'Rows used',
   source: 'Source',

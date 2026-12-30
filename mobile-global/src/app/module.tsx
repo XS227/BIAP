@@ -6,6 +6,10 @@ import { BottomTabInset, Brand, Colors, Fonts, MaxContentWidth, Radius, Spacing 
 import { fetchGlobalModuleData, type GlobalModulePayload } from '@/lib/global-module-data';
 import { getSelectedGlobalCompany } from '@/lib/global-company-selection';
 import type { GlobalInstrument } from '@/lib/global-api';
+import { useCompanies } from '@/lib/smb-company';
+import { smbList } from '@/lib/smb-api';
+import { getContextChoice, setContextChoice } from '@/lib/company-context-store';
+import { modulePlan, planText, resolveContext, type ContextChoice } from '@/lib/company-context';
 
 const META: Record<string, { title: string; icon: string; description: string }> = {
   eda:{title:'EDA Explorer',icon:'🔬',description:'Exploratory analysis over normalized issuer facts and connected private data.'},
@@ -47,20 +51,42 @@ export default function ModuleDetailScreen() {
   const [company, setCompany] = useState<GlobalInstrument | null>(null);
   const [payload, setPayload] = useState<GlobalModulePayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [choice, setChoice] = useState<ContextChoice>('listed');
+  const [saved, setSaved] = useState<string[]>([]);
+  const my = useCompanies();          // My Company: the active company (SMB / private / listed-linked / demo); switching it reloads this screen
+  const myPick = my.active ? { id: my.active.id, name: my.active.name, companyType: my.active.companyType, currency: my.active.currency, demo: my.active.demo, listing: my.active.listing } : null;
+  const ctx = resolveContext(choice, company, myPick);
+  const plan = modulePlan(key, ctx, saved);
 
   const load = useCallback(async () => {
     setLoading(true);
     const selected = await getSelectedGlobalCompany();
     setCompany(selected);
-    setPayload(await fetchGlobalModuleData(key, selected));
+    const stored = await getContextChoice();
+    const next: ContextChoice = stored || (selected ? 'listed' : my.active ? 'company' : 'listed');
+    setChoice(next);
+    let modules: string[] = [];
+    try { const r = await smbList(); modules = Object.entries(r.datasets || {}).filter(([, d]) => d && (d as { confirmed?: boolean }).confirmed !== false).map(([id]) => id); } catch { /* My Company is not switched on for this server, or offline: only the issuer path is offered */ }
+    setSaved(modules);
+    const c = resolveContext(next, selected, my.active ? { id: my.active.id, name: my.active.name, companyType: my.active.companyType, currency: my.active.currency, demo: my.active.demo, listing: my.active.listing } : null);
+    setPayload(c.kind === 'listed' ? await fetchGlobalModuleData(key, c.instrument) : null);
     setLoading(false);
-  }, [key]);
+  }, [key, my.active?.id, my.version]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (v: ContextChoice) => { setChoice(v); void setContextChoice(v).then(() => load()); };
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   return <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}><ScrollView contentContainerStyle={styles.content}><View style={styles.maxWidth}>
     <View style={styles.header}><Pressable onPress={() => router.back()} style={[styles.back,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.backText,{color:colors.text}]}>← Back</Text></Pressable><View style={styles.headerText}><Text style={[styles.title,{color:colors.text}]}>{info.icon} {info.title}</Text><Text style={[styles.subtitle,{color:colors.textSecondary}]}>{info.description}</Text></View></View>
 
-    <View style={[styles.context,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.contextLabel,{color:Brand.primary}]}>ANALYSIS CONTEXT</Text><Text style={[styles.contextValue,{color:colors.text}]}>{company ? `${company.ticker} • ${company.name}` : 'No listed company selected'}</Text><Text style={[styles.contextSub,{color:colors.textSecondary}]}>{company ? `${company.country} • ${company.exchange} • ${company.currency}` : 'Select a stock from Market, or connect private company data for modules that require it.'}</Text><View style={styles.actions}><Pressable onPress={() => router.push('/market')} style={[styles.smallButton,{borderColor:Brand.positive}]}><Text style={[styles.smallButtonText,{color:Brand.positive}]}>Select stock</Text></Pressable><Pressable onPress={() => router.push({pathname:'/data-connect',params:{key}} as never)} style={[styles.smallButton,{borderColor:Brand.dataViolet}]}><Text style={[styles.smallButtonText,{color:Brand.dataViolet}]}>Connect private data</Text></Pressable></View></View>
+    <View style={[styles.context,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.contextLabel,{color:Brand.primary}]}>ANALYSIS CONTEXT</Text>
+      <View style={styles.actions}>
+        <Pressable onPress={() => pick('listed')} style={[styles.smallButton,{borderColor:choice==='listed'?Brand.positive:colors.backgroundSelected}]}><Text style={[styles.smallButtonText,{color:choice==='listed'?Brand.positive:colors.textSecondary}]}>{company ? `Listed: ${company.ticker}` : 'Listed issuer'}</Text></Pressable>
+        <Pressable onPress={() => pick('company')} style={[styles.smallButton,{borderColor:choice==='company'?Brand.dataViolet:colors.backgroundSelected}]}><Text style={[styles.smallButtonText,{color:choice==='company'?Brand.dataViolet:colors.textSecondary}]}>{my.active ? `My company: ${my.active.name}` : 'My company'}</Text></Pressable>
+      </View>
+      <Text style={[styles.contextValue,{color:colors.text}]}>{ctx.label}</Text><Text style={[styles.contextSub,{color:colors.textSecondary}]}>{ctx.kind==='none' ? 'Select a stock from Market, or open My Company to create or pick a company.' : ctx.source}</Text>
+      <View style={styles.actions}><Pressable onPress={() => router.push('/market')} style={[styles.smallButton,{borderColor:Brand.positive}]}><Text style={[styles.smallButtonText,{color:Brand.positive}]}>Select stock</Text></Pressable><Pressable onPress={() => router.push({pathname:'/analysis-path',params:{path:'smb'}} as never)} style={[styles.smallButton,{borderColor:Brand.dataViolet}]}><Text style={[styles.smallButtonText,{color:Brand.dataViolet}]}>My Company</Text></Pressable></View></View>
+
+    {ctx.kind==='company' ? <View style={[styles.note,{borderColor:Brand.dataViolet}]}><Text style={[styles.noteText,{color:colors.textSecondary}]}>{planText(plan, ctx)}</Text>{plan.mode==='company-open' ? <Pressable onPress={() => router.push({pathname:'/smb-results',params:{module:plan.companyModule}} as never)} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Open analysis</Text></Pressable> : plan.mode==='company-enter' ? <Pressable onPress={() => router.push({pathname:'/smb-data',params:{module:plan.companyModule}} as never)} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Enter or import data</Text></Pressable> : null}</View> : null}
 
     {loading ? <ActivityIndicator color={Brand.primary} style={{marginTop:40}}/> : payload ? <>
       <View style={[styles.sourceCard,{backgroundColor:colors.backgroundElement,borderColor:payload.evidenceStatus==='PASS'?Brand.positive:colors.backgroundSelected}]}><View style={styles.sourceHead}><Text style={[styles.sourceTitle,{color:colors.text}]}>{payload.available ? 'LIVE / VERIFIED INPUT' : payload.analysis ? 'PUBLIC BASELINE • PRIVATE INPUT REQUIRED' : 'INPUT REQUIRED'}</Text>{payload.evidenceStatus?<Text style={[styles.evidence,{color:payload.evidenceStatus==='PASS'?Brand.positive:payload.evidenceStatus==='WARN'?Brand.warning:Brand.negative}]}>{payload.evidenceStatus}</Text>:null}</View><Text style={[styles.sourceLabel,{color:colors.textSecondary}]}>{payload.sourceLabel}</Text><Text style={[styles.summary,{color:colors.textSecondary}]}>{payload.summary}</Text></View>
@@ -71,7 +97,9 @@ export default function ModuleDetailScreen() {
 
       {payload.note ? <View style={[styles.note,{borderColor:payload.available?colors.backgroundSelected:Brand.warning}]}><Text style={[styles.noteText,{color:colors.textSecondary}]}>{payload.note}</Text></View> : null}
 
-      {!payload.available ? <Pressable onPress={() => router.push({pathname:'/data-connect',params:{key}} as never)} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Connect required data</Text></Pressable> : null}
+      {payload.state==='network' ? <Pressable onPress={() => { void load(); }} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Try again</Text></Pressable> : null}
+
+      {!payload.available && payload.state!=='network' ? <Pressable onPress={() => router.push({pathname:'/data-connect',params:{key}} as never)} style={[styles.primary,{backgroundColor:Brand.primary}]}><Text style={styles.primaryText}>Connect required data</Text></Pressable> : null}
 
       {payload.analysis ? <View style={[styles.card,{backgroundColor:colors.backgroundElement}]}><Text style={[styles.cardTitle,{color:colors.text}]}>Shared investment context</Text><Text style={[styles.summary,{color:colors.textSecondary}]}>This business/data module reads the same normalized issuer evidence as the investment engine. It does not silently write its private-company inputs back into Kiasha stock recommendations.</Text><Pressable onPress={() => router.push({pathname:'/stock/[code]',params:{code:payload.analysis?.ticker||company?.ticker||'',country:payload.analysis?.country||company?.country||'',exchange:payload.analysis?.exchange||company?.exchange||'',currency:payload.analysis?.currency||company?.currency||'',name:payload.analysis?.name||company?.name||''}} as never)} style={[styles.linkButton,{borderColor:Brand.primary}]}><Text style={styles.linkText}>Open full stock analysis</Text></Pressable></View> : null}
     </> : null}

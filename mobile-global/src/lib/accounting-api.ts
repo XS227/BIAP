@@ -1,4 +1,4 @@
-import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { GLOBAL_API_BASE, globalBaseReady } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 import { errorMessage } from '@/lib/accounting-format';
 
@@ -13,16 +13,17 @@ export type Advice = { answer: string; citations: { standard: string; ref: strin
 const ACCOUNTING_BASE = (process.env.EXPO_PUBLIC_ACCOUNTING_API_BASE || '').replace(/\/$/, '');
 const TEST_TOKEN = process.env.EXPO_PUBLIC_ACCOUNTING_TEST_TOKEN || '';
 export const ACCOUNTING_TEST_BUILD = Boolean(ACCOUNTING_BASE && TEST_TOKEN);
-const BASE = `${ACCOUNTING_BASE || GLOBAL_API_BASE}/global/accounting`;
+const base = () => `${ACCOUNTING_BASE || GLOBAL_API_BASE}/global/accounting`;
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  await globalBaseReady;
   const headers = { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers || {}) };
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 90000);                       // uploads run OCR; never spin for ever
   let r: Response;
   try {
     const req = { ...init, signal: stop.signal };
-    r = ACCOUNTING_TEST_BUILD ? await fetch(`${BASE}${path}`, { ...req, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${BASE}${path}`, { ...req, headers });
+    r = ACCOUNTING_TEST_BUILD ? await fetch(`${base()}${path}`, { ...req, headers: { ...headers, Authorization: `Bearer ${TEST_TOKEN}` } }) : await authFetch(`${base()}${path}`, { ...req, headers });
   } catch {
     throw new Error(stop.signal.aborted ? 'The accounting server did not answer in time. Try again.' : 'Could not reach the accounting server. Check the connection and try again.');
   } finally { clearTimeout(timer); }

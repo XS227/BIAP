@@ -107,6 +107,9 @@ export default function AppTabs() {
           <TabTrigger name="smb-test-server" href={'/smb-test-server' as never} asChild>
             <HiddenTab />
           </TabTrigger>
+          <TabTrigger name="analysis-path" href={'/analysis-path' as never} asChild>
+            <HiddenTab />
+          </TabTrigger>
           <TabTrigger name="global" href="/global" asChild>
             <HiddenTab />
           </TabTrigger>

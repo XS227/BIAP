@@ -119,6 +119,15 @@ def test_recommendations_endpoint_and_ledger_rows_carry_investment_block(ledger)
     assert c.get(f"{prefix}/recommendations", params={"country": "SE", "exchange": "NASDAQ_STOCKHOLM", "tier": "MAYBE"}).status_code == 400
 
 
+def test_every_ranked_row_carries_a_stored_scan_evidence_view(ledger):
+    """Markets: the ledger rows and the overlay expose the stored scan's freshness facts next to the tier (additive)."""
+    view = ov.market_view("SE", "NASDAQ_STOCKHOLM")
+    assert view and all(item["evidenceView"]["basis"] == "stored_scan" for item in view.values())
+    assert all(item["evidenceView"]["storedEvidenceStatus"] in ("PASS", "WARN", "BLOCK") for item in view.values())
+    led = _client().get(f"{_prefix()}/analysis-ledger", params={"country": "SE", "exchange": "NASDAQ_STOCKHOLM"}).json()
+    assert any(r.get("investment", {}).get("evidenceView") for r in led["rows"])
+
+
 def test_endpoints_unchanged_in_conservative_mode(ledger, monkeypatch):
     monkeypatch.setenv("DECISION_MODE", "conservative")
     c = _client()

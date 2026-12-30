@@ -9,6 +9,7 @@ import { SmbButton, SmbCard, SmbChip, SmbGrid, SmbScreen, SmbText, smbStyles, us
 import { SmbError, smbDelete, smbDemo, smbExtractPdf, smbGetDataset, smbGetProfile, smbList, type DatasetSummary, smbPutFile, smbPutProfile, smbPutRows, smbSpec, smbSuggestions, type PutResult, type SavedDataset, type SmbProfile } from '@/lib/smb-api';
 import { advancedColumns, buildRows, confirmedPdfRow, currencyConflict, currencyPutBody, describeCurrencyDecision, keyboardFor, manageRows, periodGranularity, rowTitle, sanitizeNumber, SMB_CURRENCIES, toggleSign, FIELD_HELP, groupColumns, groupInput, isNumericKind, localProblems, pdfCanSave, pdfToDraft, readableField, stripInput, suggestionText, visibleColumns, type PdfProposal, type SmbModuleSpec, type Suggestion } from '@/lib/smb-format';
 import { smbText } from '@/lib/smb-i18n';
+import { entryMode, entryModule } from '@/lib/analysis-paths';
 import { useCompanyVersion } from '@/lib/smb-company';
 import { SmbCompanyBar } from '@/components/smb-company-bar';
 
@@ -20,9 +21,9 @@ export default function SmbDataScreen() {
   const colors = useSmbColors();
   const t = (k: Parameters<typeof smbText>[1]) => smbText(lang, k);
   const [specs, setSpecs] = useState<SmbModuleSpec[]>([]);
-  const params = useLocalSearchParams<{ module?: string }>();
-  const [moduleId, setModuleId] = useState(typeof params.module === 'string' && params.module ? params.module : 'risk');   // ?module= from the module pages
-  const [mode, setMode] = useState<Mode>('form');
+  const params = useLocalSearchParams<{ module?: string; mode?: string }>();   // ?module= from the module pages; &mode= from the path screens
+  const [moduleId, setModuleId] = useState(() => (typeof params.module === 'string' && params.module ? params.module : entryModule(params.module)));
+  const [mode, setMode] = useState<Mode>(() => entryMode(params.mode, typeof params.module === 'string' && params.module ? params.module : entryModule(params.module)));
   const [forms, setForms] = useState<Record<string, string>[]>([{}]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');

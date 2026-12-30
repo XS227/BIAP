@@ -53,21 +53,26 @@ def pricing(rows: list[dict]) -> dict:
         by_product[r["product"]].append(r)
     products = []
     for name, rs in by_product.items():
-        qty = sum(r["quantity"] for r in rs)
-        revenue = sum(r["price"] * r["quantity"] for r in rs)
+        # Quantity is optional: without it for every observation of this product, prices and margins are simple averages of the entered rows and
+        # nothing that needs units (revenue, contribution, elasticity) is calculated. Mixed rows are not blended: either all have a quantity or none is used.
+        weighted = all(r.get("quantity") is not None for r in rs)
+        w = (lambda r: r["quantity"]) if weighted else (lambda r: 1.0)
+        qty = sum(w(r) for r in rs)
+        revenue = sum(r["price"] * w(r) for r in rs)
         avg_price = _div(revenue, qty)
         costed = [r for r in rs if r.get("unit_cost") is not None]
-        cost_qty = sum(r["quantity"] for r in costed)
-        avg_cost = _div(sum(r["unit_cost"] * r["quantity"] for r in costed), cost_qty)
+        cost_qty = sum(w(r) for r in costed)
+        avg_cost = _div(sum(r["unit_cost"] * w(r) for r in costed), cost_qty)
         unit_margin = None if avg_price is None or avg_cost is None else avg_price - avg_cost
         comp = [r["competitor_price"] for r in rs if r.get("competitor_price") is not None]
-        item = {"product": name, "observations": len(rs), "unitsSold": qty, "revenue": round(revenue, 2), "averagePrice": _r(avg_price),
+        item = {"product": name, "observations": len(rs), "unitsSold": qty if weighted else None, "revenue": round(revenue, 2) if weighted else None, "averagePrice": _r(avg_price),
                 "averageUnitCost": _r(avg_cost), "unitMargin": _r(unit_margin), "marginPct": _pct(_div(unit_margin, avg_price)),
-                "contribution": _r(None if unit_margin is None else unit_margin * cost_qty),
+                "contribution": _r(None if unit_margin is None or not weighted else unit_margin * cost_qty),
                 "priceVsCompetitorPct": _pct(None if not comp or avg_price is None else avg_price / (sum(comp) / len(comp)) - 1),
-                "elasticity": None, "elasticityNote": None}
+                "elasticity": None, "elasticityNote": None,
+                "quantityNote": None if weighted else "No quantity entered for this product: prices and margins are simple averages of your rows; revenue, units, contribution and elasticity are not calculated."}
         distinct = {r["price"] for r in rs}
-        if len(rs) >= 6 and len(distinct) >= 4 and all(r["price"] > 0 and r["quantity"] > 0 for r in rs):
+        if weighted and len(rs) >= 6 and len(distinct) >= 4 and all(r["price"] > 0 and r["quantity"] > 0 for r in rs):
             xs, ys = [math.log(r["price"]) for r in rs], [math.log(r["quantity"]) for r in rs]
             mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
             sxx = sum((x - mx) ** 2 for x in xs)
@@ -78,6 +83,8 @@ def pricing(rows: list[dict]) -> dict:
                 item["elasticity"] = round(slope, 3)
                 item["elasticityR2"] = round(1 - ss_res / ss_tot, 3) if ss_tot > 0 else None
                 item["elasticityNote"] = "Log-log fit on your own price changes; other things that changed at the same time are not controlled for."
+        elif not weighted:
+            item["elasticityNote"] = "Needs the quantity sold at each price."
         else:
             item["elasticityNote"] = "Needs at least 6 observations with at least 4 different prices for this product."
         products.append(item)

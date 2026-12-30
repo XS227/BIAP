@@ -73,7 +73,7 @@ Minimum rows / حداقل ردیف: 1
 |---|---|---|---|---|---|---|
 | `product` | محصول/خدمت | text | yes | Product or service name. | نام محصول یا خدمت. | Haircut |
 | `price` | قیمت فروش | number | yes | Selling price per unit. | قیمت فروش هر واحد. | 650 |
-| `quantity` | تعداد فروش | number | yes | Units sold at that price. | تعداد واحد فروخته‌شده با آن قیمت. | 120 |
+| `quantity` | تعداد فروش | number | no | Units sold at that price. | تعداد واحد فروخته‌شده با آن قیمت. | 120 |
 | `unit_cost` | هزینهٔ هر واحد | number | no | Variable cost per unit. | هزینهٔ متغیر هر واحد. | 210 |
 | `competitor_price` | قیمت رقیب | number | no | Typical competitor price. | قیمت معمول رقیب. | 690 |
 
