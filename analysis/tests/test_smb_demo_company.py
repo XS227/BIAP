@@ -183,3 +183,21 @@ def test_workbook_round_trips_through_the_importer_and_matches_the_stored_rows(c
     client.put(B + "/profile", headers=A, json={"currency": "NOK"})
     out = client.put(B + "/datasets/kpi", headers=A, json={"filename": "demo.xlsx", "contentBase64": __import__("base64").b64encode(resp.content).decode()}).json()
     assert out["saved"] and out["source"] == "xlsx" and out["rowCount"] == 12
+
+
+def test_workbook_bytes_do_not_depend_on_the_clock(monkeypatch):
+    """Regression for the intermittent failure: openpyxl stamps core.xml `modified` with the save time, so two builds
+    straddling a second boundary differed. The build must be identical whatever the clock says."""
+    import datetime as _dt
+    import openpyxl.writer.excel as _ex
+
+    class _Clock(_dt.datetime):
+        _n = 0
+
+        @classmethod
+        def now(cls, tz=None):
+            cls._n += 1
+            return _dt.datetime(2030, 1, 1, 0, 0, cls._n % 59, tzinfo=tz)
+
+    monkeypatch.setattr(_ex.datetime, "datetime", _Clock)
+    assert D.build_workbook() == D.build_workbook()
