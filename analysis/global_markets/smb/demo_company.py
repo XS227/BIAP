@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from datetime import datetime, timezone
 
@@ -260,7 +261,10 @@ def build_workbook() -> bytes:
             zi = zipfile.ZipInfo(info.filename, date_time=(2025, 12, 31, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o600 << 16
-            zout.writestr(zi, zin.read(info.filename))
+            body = zin.read(info.filename)
+            if info.filename == "docProps/core.xml":          # openpyxl stamps dcterms:modified with now() inside save(): pin it too
+                body = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)", rb"\g<1>2025-12-31T00:00:00Z\g<2>", body)
+            zout.writestr(zi, body)
     return out.getvalue()
 
 
