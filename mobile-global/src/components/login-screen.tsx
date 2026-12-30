@@ -5,6 +5,7 @@ import { API_BASE } from '@/lib/api';
 import { setDemoMode } from '@/lib/demo-mode';
 import { storeAuthPayload } from '@/lib/auth-session';
 import { getClientContext } from '@/lib/activity';
+import { TestServerCard } from '@/components/test-server-card';
 
 type Props={onLogin:()=>void;onRegister:()=>void};type Mode='login'|'forgot'|'reset';const DEMO_EMAIL='demo@biap.app';
 
@@ -21,6 +22,6 @@ export default function LoginScreen({onLogin,onRegister}:Props){
     {errorMsg?<Text style={styles.error}>{errorMsg}</Text>:null}{infoMsg?<Text style={[styles.info,{color:Brand.positive}]}>{infoMsg}</Text>:null}
     <Pressable style={[styles.button,{backgroundColor:Brand.primary,opacity:loading?0.7:1}]} onPress={mode==='login'?handleLogin:mode==='forgot'?requestReset:submitReset} disabled={loading}>{loading?<ActivityIndicator color="#fff"/>:<Text style={styles.buttonText}>{mode==='login'?'Sign in':mode==='forgot'?'Send recovery code':'Change password'}</Text>}</Pressable>
     {mode==='login'?<><Pressable onPress={()=>{setMode('forgot');setErrorMsg('');setInfoMsg('')}} style={styles.linkButton}><Text style={[styles.linkText,{color:Brand.primary}]}>Forgot password?</Text></Pressable><Pressable onPress={onRegister} style={[styles.buttonOutline,{borderColor:colors.backgroundSelected}]}><Text style={[styles.buttonOutlineText,{color:colors.text}]}>Create account</Text></Pressable></>:<Pressable onPress={()=>{setMode('login');setErrorMsg('')}} style={styles.linkButton}><Text style={[styles.linkText,{color:colors.textSecondary}]}>Back to sign in</Text></Pressable>}
-  </KeyboardAvoidingView>;
+  <TestServerCard /></KeyboardAvoidingView>;
 }
 const styles=StyleSheet.create({container:{flex:1,alignItems:'center',justifyContent:'center',paddingHorizontal:Spacing.four},logo:{width:140,height:46},title:{fontSize:22,fontFamily:Fonts.sans,fontWeight:'800',marginTop:Spacing.three,textAlign:'center'},subtitle:{fontSize:13,marginTop:8,textAlign:'center',fontFamily:Fonts.sans},input:{width:'100%',borderWidth:1,borderRadius:Radius.md,paddingHorizontal:Spacing.three,paddingVertical:14,marginBottom:14,fontSize:15,fontFamily:Fonts.sans},button:{width:'100%',borderRadius:Radius.md,paddingVertical:16,alignItems:'center',marginTop:8},buttonText:{color:'#fff',fontSize:15,fontWeight:'800',fontFamily:Fonts.sans},buttonOutline:{width:'100%',borderRadius:Radius.md,paddingVertical:16,alignItems:'center',marginTop:Spacing.two,borderWidth:1},buttonOutlineText:{fontSize:15,fontWeight:'800',fontFamily:Fonts.sans},linkButton:{paddingVertical:12},linkText:{fontSize:12,fontFamily:Fonts.sans},error:{color:'#E15B5B',fontSize:12,marginBottom:8,textAlign:'center',fontFamily:Fonts.sans},info:{fontSize:12,marginBottom:8,textAlign:'center',fontFamily:Fonts.sans,lineHeight:19}});

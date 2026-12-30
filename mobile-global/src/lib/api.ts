@@ -1,7 +1,13 @@
 import { authFetch, authHeaders } from '@/lib/auth-session';
 
-export const API_BASE = 'https://biap.dadashi.no/api';
-export const KIASHA_API_BASE = process.env.EXPO_PUBLIC_KIASHA_API_BASE || API_BASE;
+import { deriveFinBase } from '@/lib/test-server';
+import { isTestBuild, onGlobalBaseChange } from '@/lib/global-api';
+
+const PROD_API_BASE = 'https://biap.dadashi.no/api';
+/** Production FIN in normal builds. A TEST build talks only to the isolated FIN staging service under its own test address and never to production. */
+export let API_BASE = PROD_API_BASE;
+export let KIASHA_API_BASE = process.env.EXPO_PUBLIC_KIASHA_API_BASE || API_BASE;
+if (isTestBuild()) onGlobalBaseChange((b) => { API_BASE = deriveFinBase(b); KIASHA_API_BASE = API_BASE; });
 export type StockItem={name:string;code:string;lastPrice?:number;closingPrice?:number;yesterdayPrice?:number;change?:number;changePercent?:string|number;error?:boolean};export type WatchlistResponse={symbols:StockItem[]};
 async function getHeaders():Promise<Record<string,string>>{return authHeaders()}
 export async function fetchWatchlist(timeoutMs=10_000):Promise<StockItem[]>{const c=new AbortController(),t=setTimeout(()=>c.abort(),timeoutMs);try{const headers=await getHeaders();const r=await authFetch(`${API_BASE}/stock/watchlist`,{headers,signal:c.signal});if(!r.ok)throw new Error(`HTTP ${r.status}`);const j:WatchlistResponse=await r.json();return j.symbols??[]}finally{clearTimeout(t)}}

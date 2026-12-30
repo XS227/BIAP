@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const AUTH_API_BASE = 'https://biap.dadashi.no/api';
+import { deriveFinBase } from '@/lib/test-server';
+import { isTestBuild, onGlobalBaseChange } from '@/lib/global-api';
+
+/** Production in normal builds; in a TEST build the sign-in service is the isolated staging FIN under the test address. */
+export let AUTH_API_BASE = 'https://biap.dadashi.no/api';
+if (isTestBuild()) onGlobalBaseChange((b) => { AUTH_API_BASE = deriveFinBase(b); });
 
 export type AuthPayload = {
   accessToken: string;

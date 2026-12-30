@@ -3,6 +3,7 @@ import type { MarketViews, StoredScanEvidence } from '@/lib/markets-views';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cleanBase } from './smb-format.ts';
+import { cleanKey, shouldAttachKey, withKeyHeader } from './test-server.ts';
 
 /** The build's API address (EAS env or the production default). Test builds only (EXPO_PUBLIC_SMB_TEST_BUILD=1) may override it at runtime from the "Test server" card;
  *  the override lives in the app's private storage, is never part of the APK or the repository, and "Reset" returns to the build address. Certificate checks are never touched. */
@@ -10,19 +11,46 @@ export const BUILD_API_BASE = (process.env.EXPO_PUBLIC_BIAP_GLOBAL_API_BASE || '
 export let GLOBAL_API_BASE = BUILD_API_BASE;
 const TEST_BUILD = process.env.EXPO_PUBLIC_SMB_TEST_BUILD === '1';
 const BASE_OVERRIDE_KEY = 'biap:test-api-base:v1';
-/** Resolves once the stored override (if any) is applied. Every API call awaits it, so no request goes to the wrong address after a restart. */
+const TEST_KEY_STORE = 'biap:test-api-key:v1';
+let TEST_KEY = '';
+const baseListeners: Array<(base: string) => void> = [];
+/** api.ts and auth-session.ts register here so the account/Kiasha address follows the test address (never production in a test build). */
+export function onGlobalBaseChange(fn: (base: string) => void): void { baseListeners.push(fn); fn(GLOBAL_API_BASE); }
+const setBase = (b: string) => { GLOBAL_API_BASE = b; for (const fn of baseListeners) { try { fn(b); } catch { /* a listener must not break the rest */ } } };
+/** Resolves once the stored override and access key (if any) are applied. Every API call awaits it, so no request goes to the wrong address after a restart. */
 export const globalBaseReady: Promise<void> = (async () => {
   if (!TEST_BUILD) return;
-  try { const b = cleanBase((await AsyncStorage.getItem(BASE_OVERRIDE_KEY)) || ''); if (b) GLOBAL_API_BASE = b; } catch { /* keep the build address */ }
+  try { const b = cleanBase((await AsyncStorage.getItem(BASE_OVERRIDE_KEY)) || ''); if (b) setBase(b); } catch { /* keep the build address */ }
+  try { TEST_KEY = cleanKey((await AsyncStorage.getItem(TEST_KEY_STORE)) || ''); } catch { /* no key */ }
 })();
 export const isTestBuild = () => TEST_BUILD;
+export const hasTestKey = () => !!TEST_KEY;
+/** Test builds only: attach the access key to every request sent to the test server (and only to it). */
+if (TEST_BUILD && typeof globalThis.fetch === 'function') {
+  const nativeFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (async (input: any, init?: any) => {
+    await globalBaseReady;
+    const url = typeof input === 'string' ? input : String(input?.url ?? '');
+    if (shouldAttachKey(url, GLOBAL_API_BASE, TEST_KEY)) return nativeFetch(input, { ...(init || {}), headers: withKeyHeader(init?.headers, TEST_KEY) });
+    return nativeFetch(input, init);
+  }) as typeof fetch;
+}
+/** Save (or clear with '') the access key for the test server. Returns false for an implausible key. */
+export async function setTestAccessKey(raw: string | null): Promise<boolean> {
+  if (!TEST_BUILD) return false;
+  if (!raw || !raw.trim()) { TEST_KEY = ''; try { await AsyncStorage.removeItem(TEST_KEY_STORE); } catch { /* ignore */ } return true; }
+  const k = cleanKey(raw);
+  if (!k) return false;
+  TEST_KEY = k; try { await AsyncStorage.setItem(TEST_KEY_STORE, k); } catch { /* applies for this session */ }
+  return true;
+}
 /** null or '' resets to the build address. Returns false when the address is not acceptable (https://host[:port][/path]) or this is not a test build. */
 export async function setGlobalApiBaseOverride(raw: string | null): Promise<boolean> {
   if (!TEST_BUILD) return false;
-  if (!raw || !raw.trim()) { GLOBAL_API_BASE = BUILD_API_BASE; try { await AsyncStorage.removeItem(BASE_OVERRIDE_KEY); } catch { /* ignore */ } return true; }
+  if (!raw || !raw.trim()) { setBase(BUILD_API_BASE); try { await AsyncStorage.removeItem(BASE_OVERRIDE_KEY); } catch { /* ignore */ } return true; }
   const b = cleanBase(raw);
   if (!b || !b.startsWith('https://')) return false;
-  GLOBAL_API_BASE = b; try { await AsyncStorage.setItem(BASE_OVERRIDE_KEY, b); } catch { /* applies for this session */ }
+  setBase(b); try { await AsyncStorage.setItem(BASE_OVERRIDE_KEY, b); } catch { /* applies for this session */ }
   return true;
 }
 
