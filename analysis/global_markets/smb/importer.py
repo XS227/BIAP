@@ -348,6 +348,8 @@ def extract_pdf(content: bytes) -> dict:
         text = docextract.pdf_text(content)
     except ValueError as exc:
         raise ImportRejected(str(exc)) from exc
+    except Exception as exc:                                                    # noqa: BLE001 - a damaged, truncated or encrypted PDF is the customer's file, not a server fault
+        raise ImportRejected("This PDF could not be read (it may be damaged, truncated or password-protected). Export it again or use Excel/CSV or manual entry.") from exc
     method = "text-layer"
     if len(text.strip()) < 40:
         method, text = "ocr", ""
@@ -357,6 +359,8 @@ def extract_pdf(content: bytes) -> dict:
             notes.append("read by OCR: low confidence, check every figure")
         except (ocr.OcrUnavailable, ocr.ImageRejected) as exc:
             notes.append(f"no text layer and OCR is not usable: {exc}")
+        except Exception as exc:                                                # noqa: BLE001
+            raise ImportRejected("This PDF could not be read (it may be damaged or protected). Export it again or use Excel/CSV or manual entry.") from exc
     found = extract_statement_text(text)
     required = [c.name for c in MODULES["risk"].columns if c.required and c.name not in ("period", "currency")]
     return {"module": "risk", "method": method, "currency": found["currency"], "scale": found["scale"], "fields": found["fields"],

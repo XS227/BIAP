@@ -11,6 +11,8 @@ export type InsightView = {
   keyFindings: Item[]; positive: Item[]; risks: Item[]; early: Item[]; possible: Item[];
   comparison: { available: boolean; reason: string; rows: ContextRow[]; statement: string | null; previousLabel?: string; currentLabel?: string };
   actions: Item[]; missing: Item[]; improve: Item[]; quality: Quality | null; limitations: string[]; hasV2: boolean;
+  /** Server section states (populated | none_found | not_enough_data | none_triggered ...) and how many early-warning rules could run. Older servers: empty. */
+  riskStatus: string; earlyStatus: string; ruleCoverage: { rules: number; checked: number; triggered: number; notEnoughData: number } | null;
 };
 type Any = Record<string, any>;
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
@@ -60,6 +62,8 @@ export function insightView(raw: Insight | Any | null | undefined): InsightView 
     improve: arr(r.improve).map((m): Item | null => (m && typeof m === 'object' && str((m as Any).field) ? { text: str((m as Any).field).replace(/_/g, ' '), detail: str((m as Any).unlocks) || undefined, evidence: [] } : itemOf(m, cur))).filter((x): x is Item => x !== null),
     quality: dq ? { level: str(dq.level) || null, confidence: str(dq.confidence) || null, factors: arr(dq.factors).map((f) => (typeof f === 'string' ? f.trim() : itemOf(f, cur)?.text || '')).filter(Boolean) } : null,
     limitations: arr(r.limitations ?? r.limits).map((x) => (typeof x === 'string' ? x.trim() : itemOf(x, cur)?.text || '')).filter(Boolean), hasV2: v2,
+    riskStatus: str((r.sectionStatus as Any | undefined)?.riskIndicators), earlyStatus: str((r.sectionStatus as Any | undefined)?.earlyWarnings),
+    ruleCoverage: r.ruleCoverage && typeof r.ruleCoverage === 'object' ? { rules: Number(r.ruleCoverage.rules) || 0, checked: Number(r.ruleCoverage.checked) || 0, triggered: Number(r.ruleCoverage.triggered) || 0, notEnoughData: Number(r.ruleCoverage.notEnoughData) || 0 } : null,
   };
 }
 /** Number of sections of the eleven that have content (used by tests and the "nothing to show" state). */
@@ -73,3 +77,20 @@ export const CONFIRMED_LABEL = 'Confirmed calculation';
 export const rowValue = (v: number | null, r: InsightRow, cur?: string) => (v === null || v === undefined ? '—' : formatValue(v, unitOf(r.unit), cur));
 /** Change text of one comparison row: rates (shares in %) in percentage points ("pp"), everything else in relative %. Screen and PDF both use this. */
 export const rowChange = (r: InsightRow): string => { const c = changeLabel(r.unit, r.previous, r.current); return c.kind === 'none' ? (r.changePct === null || r.changePct === undefined ? '—' : `${r.changePct > 0 ? '+' : ''}${formatValue(r.changePct, 'pct')}`) : c.text; };
+
+/** Empty-state text of the Risk card. "No risk found" is only said when rules actually ran; otherwise it is insufficient data, never a green all-clear. */
+export function riskEmptyText(v: Pick<InsightView, 'risks' | 'riskStatus' | 'ruleCoverage' | 'missing'>): { text: string; level: 'none' | 'insufficient' } {
+  if (v.risks.length) return { text: '', level: 'none' };
+  const c = v.ruleCoverage;
+  if (v.riskStatus === 'not_enough_data' || (c && c.rules > 0 && c.checked === 0)) {
+    const need = v.missing.length ? ` Missing: ${v.missing.slice(0, 3).map((m) => m.text).join('; ')}.` : '';
+    return { text: `Not enough data to judge risk yet: none of the ${c?.rules ?? ''} risk rules could run on what is saved. This is not a clean result.${need}`.replace('  ', ' '), level: 'insufficient' };
+  }
+  const checked = c && c.rules > 0 ? ` ${c.checked} of ${c.rules} rules could run and none triggered${c.notEnoughData ? `; ${c.notEnoughData} lacked data` : ''}.` : '';
+  return { text: `No risk flagged by the rules.${checked} This is not a guarantee: the rules only see what you entered.`, level: 'none' };
+}
+export function earlyEmptyText(v: Pick<InsightView, 'early' | 'earlyStatus' | 'ruleCoverage'>): string {
+  if (v.early.length) return '';
+  if (v.earlyStatus === 'not_enough_data') return 'Not enough periods or fields to check early-warning rules yet. This is not a clean result.';
+  return 'No early warning signal found in the saved data.';
+}

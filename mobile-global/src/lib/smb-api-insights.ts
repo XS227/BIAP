@@ -1,4 +1,4 @@
-import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { GLOBAL_API_BASE, globalBaseReady } from '@/lib/global-api';
 import { authFetch } from '@/lib/auth-session';
 import { describeNetworkFailure, errorText, formatMetric, toSections } from '@/lib/smb-format';
 import { smbCompute, smbGetDataset, smbGetProfile, smbSpec } from '@/lib/smb-api';
@@ -15,12 +15,13 @@ import { getSmbTestServer } from '@/lib/smb-test-server';
 import type { Insight, ScenarioChanges, ScenarioResult } from '@/lib/smb-charts-data';
 
 /** Management Intelligence and What-if calls. Same transport as smb-api.ts (test-server override included). All server-side, rule based; nothing is sent to an AI service and nothing is saved. */
-const BASE = `${GLOBAL_API_BASE}/global/smb`;
+const base = () => `${GLOBAL_API_BASE}/global/smb`;   // read at call time: a test build may switch the server
 
 async function send(path: string, init: RequestInit): Promise<Response> {
+  await globalBaseReady;
   const t = await getSmbTestServer();
   const headers = { ...(await activeCompanyHeaders(path)), ...(init.headers as Record<string, string> | undefined) };   // X-BIAP-Company: the active company's own data only
-  if (!t) return authFetch(`${BASE}${path}`, { ...init, headers });
+  if (!t) return authFetch(`${base()}${path}`, { ...init, headers });
   return fetch(`${t.base}/global/smb${path}`, { ...init, headers: { ...headers, Authorization: `Bearer ${t.token}` } });
 }
 

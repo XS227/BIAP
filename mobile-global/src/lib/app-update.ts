@@ -1,6 +1,6 @@
 import { Alert, Linking } from 'react-native';
 import Constants from 'expo-constants';
-import { GLOBAL_API_BASE } from '@/lib/global-api';
+import { GLOBAL_API_BASE, globalBaseReady } from '@/lib/global-api';
 import { channelOf, channelTitle, releasePath, releaseMatchesChannel, updateAvailable as updateAvailableFor, type Channel, type ReleaseInfo } from '@/lib/update-logic';
 
 type GlobalRelease = ReleaseInfo;
@@ -16,6 +16,7 @@ const updateAvailable = (release: GlobalRelease): boolean => updateAvailableFor(
 const appTitle = (): string => channelTitle(installedChannel());
 
 async function fetchRelease(): Promise<GlobalRelease> {
+  await globalBaseReady;
   const response = await fetch(`${GLOBAL_API_BASE}${releasePath(installedChannel())}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const release = (await response.json()) as GlobalRelease;

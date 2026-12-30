@@ -162,6 +162,16 @@ def _dq(module: str, rows: list, b: "_B", n_obs: int, snapshot: bool, sample: bo
     return {"level": level, "confidence": confidence, "confidenceNote": "A descriptive label from the factors below, not a statistical probability.", "factors": factors}
 
 
+def _no_rule_could_run(rules: list) -> bool:
+    """True when the module has rules and every one of them lacked the data to run: then "no risk found" would be a false comfort (insufficient data, not a clean result)."""
+    return bool(rules) and not any(r.get("status") in ("not_triggered", "triggered") for r in rules)
+
+
+def _rule_counts(rules: list) -> dict:
+    st = [r.get("status") for r in rules]
+    return {"rules": len(st), "checked": sum(1 for x in st if x in ("not_triggered", "triggered")), "triggered": st.count("triggered"), "notEnoughData": st.count("not_enough_data")}
+
+
 def _shape(module: str, ds: Optional[dict], profile: Optional[dict], *, available: bool, reason: Optional[str] = None, b: Optional[_B] = None, summary: str = "",
            period: Optional[dict] = None, comparison: Optional[dict] = None, currency: Optional[str] = None, improve: Optional[list] = None, headline: Optional[str] = None,
            rows: Optional[list] = None, n_obs: int = 0, snapshot: bool = False, periods: Optional[list] = None) -> dict:
@@ -186,7 +196,7 @@ def _shape(module: str, ds: Optional[dict], profile: Optional[dict], *, availabl
         state = {s: "not_enough_data" for s in SECTIONS if s not in ("dataQuality", "limitations")}
     else:
         state = {"executiveSummary": "populated" if summary else "not_enough_data", "keyFindings": "populated" if findings else "not_enough_data",
-                 "positiveIndicators": "populated" if positive else "none_found", "riskIndicators": "populated" if risks else "none_found",
+                 "positiveIndicators": "populated" if positive else "none_found", "riskIndicators": "populated" if risks else ("not_enough_data" if _no_rule_could_run(b.rules) else "none_found"),
                  "earlyWarnings": "populated" if early else ("none_triggered" if any(r["status"] == "not_triggered" for r in b.rules) else "not_enough_data"),
                  "possibleExplanations": "populated" if poss else "none_suggested", "periodComparison": "populated" if cmp_.get("available") else "not_enough_data",
                  "recommendedActions": "populated" if actions else "none", "missingInformation": "populated" if b.missing else "none"}
@@ -195,7 +205,7 @@ def _shape(module: str, ds: Optional[dict], profile: Optional[dict], *, availabl
             "period": period, "source": (ds or {}).get("source"), "executiveSummary": summary, "headline": headline or (summary.split(". ")[0].rstrip(".") if summary else None),
             "keyFindings": findings, "positiveIndicators": positive, "riskIndicators": risks, "earlyWarnings": early, "possibleExplanations": poss,
             "periodComparison": cmp_, "recommendedActions": actions, "missingInformation": b.missing, "dataQuality": dq, "limitations": limits,
-            "earlyWarningRules": b.rules, "sectionStatus": state, "improve": improve or [], "context": b.extra,
+            "earlyWarningRules": b.rules, "ruleCoverage": _rule_counts(b.rules), "sectionStatus": state, "improve": improve or [], "context": b.extra,
             "confirmed": {"basis": "Calculations and rules applied to the figures entered; each item states its figures and period.", "keyFindings": findings,
                           "positiveIndicators": positive, "riskIndicators": risks, "earlyWarnings": early, "periodComparison": cmp_},
             "possible": {"basis": POSSIBLE_NOTE, "explanations": poss},

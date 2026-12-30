@@ -1,7 +1,30 @@
 import type { BlockingGate, EngineBlocks, GlobalInvestmentDecision } from '@/lib/decision-tier';
 import type { MarketViews, StoredScanEvidence } from '@/lib/markets-views';
 
-export const GLOBAL_API_BASE = (process.env.EXPO_PUBLIC_BIAP_GLOBAL_API_BASE || 'https://biap.dadashi.no/global-api').replace(/\/$/, '');
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { cleanBase } from './smb-format.ts';
+
+/** The build's API address (EAS env or the production default). Test builds only (EXPO_PUBLIC_SMB_TEST_BUILD=1) may override it at runtime from the "Test server" card;
+ *  the override lives in the app's private storage, is never part of the APK or the repository, and "Reset" returns to the build address. Certificate checks are never touched. */
+export const BUILD_API_BASE = (process.env.EXPO_PUBLIC_BIAP_GLOBAL_API_BASE || 'https://biap.dadashi.no/global-api').replace(/\/$/, '');
+export let GLOBAL_API_BASE = BUILD_API_BASE;
+const TEST_BUILD = process.env.EXPO_PUBLIC_SMB_TEST_BUILD === '1';
+const BASE_OVERRIDE_KEY = 'biap:test-api-base:v1';
+/** Resolves once the stored override (if any) is applied. Every API call awaits it, so no request goes to the wrong address after a restart. */
+export const globalBaseReady: Promise<void> = (async () => {
+  if (!TEST_BUILD) return;
+  try { const b = cleanBase((await AsyncStorage.getItem(BASE_OVERRIDE_KEY)) || ''); if (b) GLOBAL_API_BASE = b; } catch { /* keep the build address */ }
+})();
+export const isTestBuild = () => TEST_BUILD;
+/** null or '' resets to the build address. Returns false when the address is not acceptable (https://host[:port][/path]) or this is not a test build. */
+export async function setGlobalApiBaseOverride(raw: string | null): Promise<boolean> {
+  if (!TEST_BUILD) return false;
+  if (!raw || !raw.trim()) { GLOBAL_API_BASE = BUILD_API_BASE; try { await AsyncStorage.removeItem(BASE_OVERRIDE_KEY); } catch { /* ignore */ } return true; }
+  const b = cleanBase(raw);
+  if (!b || !b.startsWith('https://')) return false;
+  GLOBAL_API_BASE = b; try { await AsyncStorage.setItem(BASE_OVERRIDE_KEY, b); } catch { /* applies for this session */ }
+  return true;
+}
 
 export type GlobalExchange = {
   code: string;
@@ -543,6 +566,8 @@ const FALLBACK_COUNTRIES: GlobalCountry[] = [
   ] },
 ];
 
+import { classifyFailure, failureMessage, isTransportFailure } from './net-failure.ts';
+
 export class GlobalApiError extends Error {
   code: string;
   retryable: boolean;
@@ -586,12 +611,15 @@ export function toNetworkError(err: unknown, timedOut: boolean): GlobalApiError 
   if (err instanceof GlobalApiError) return err;
   if (timedOut) return new GlobalApiError('CLIENT_TIMEOUT', 'The request took too long and was cancelled.', { retryable: true });
   const text = err instanceof Error ? err.message : String(err);
-  return new GlobalApiError('NETWORK_ERROR', `Connection problem: ${text.slice(0, 160)}`, { retryable: true });
+  const kind = classifyFailure(err, 'NETWORK_ERROR');
+  // A TLS/handshake failure is reported as such and in plain words (never as "no data"); the technical text is kept short for support.
+  return new GlobalApiError(kind === 'tls' ? 'TLS_ERROR' : 'NETWORK_ERROR', `${failureMessage(kind)} (${text.slice(0, 120)})`, { retryable: true });
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 async function requestOnce<T>(path: string, init: RequestInit | undefined, timeoutMs: number): Promise<T> {
+  await globalBaseReady;
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
@@ -660,7 +688,7 @@ export async function fetchGlobalInstruments(
   params.set('limit', String(Math.max(1, Math.min(options.limit ?? 100, 1000))));
   params.set('offset', String(Math.max(0, options.offset ?? 0)));
   const suffix = params.toString() ? `?${params.toString()}` : '';
-  return request(`/global/instruments/${encodeURIComponent(country.toUpperCase())}/${encodeURIComponent(exchange)}${suffix}`, undefined, 25_000);
+  return request(`/global/instruments/${encodeURIComponent(country.toUpperCase())}/${encodeURIComponent(exchange)}${suffix}`, undefined, 25_000, 1);   // read-only search: one bounded retry on a connection failure
 }
 
 export async function analyzeGlobalInstrument(instrument: GlobalInstrument): Promise<GlobalAnalysis> {
@@ -675,7 +703,7 @@ export async function analyzeGlobalInstrument(instrument: GlobalInstrument): Pro
       isin: instrument.isin || undefined,
       lei: instrument.lei || undefined,
     }),
-  }, 120_000);
+  }, 120_000, 1);   // analysis is read-only on the server, so one retry after a connection failure is safe
 }
 
 export async function scanGlobalMarket(country: string, exchange: string, topN = 10): Promise<GlobalScanResponse> {
@@ -748,6 +776,7 @@ export async function fetchGlobalBrokerReadiness(): Promise<{
   providers: GlobalBrokerIntegration[];
 } | null> {
   try {
+    await globalBaseReady;
     const response = await fetch(`${GLOBAL_API_BASE}/global/brokers`, {
       headers: { Accept: 'application/json' },
     });
@@ -872,4 +901,9 @@ let flagsPromise: Promise<Record<string, unknown> | null> | null = null;
 export function sessionGlobalStatus(): Promise<Record<string, unknown> | null> {
   if (!flagsPromise) flagsPromise = fetchGlobalStatus().then((s) => { if (!s) flagsPromise = null; return s; });
   return flagsPromise;
+}
+
+/** True when the failure is the connection itself (TLS, offline, timeout), not an answer about the data. */
+export function isTransportError(err: unknown): boolean {
+  return isTransportFailure(classifyFailure(err, (err as GlobalApiError | null)?.code));
 }
