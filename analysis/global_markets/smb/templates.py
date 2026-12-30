@@ -78,4 +78,5 @@ def guide_markdown() -> str:
         for c in m.columns:
             lines.append(f"| `{c.name}` | {c.fa} | {c.kind} | {'yes' if c.required else 'no'} | {c.en} | {c.fa_desc} | {c.example} |")
         lines.append("")
+    lines += [""] + ['### Reusing annual revenue across modules', '', 'For a single company with a calendar financial year, set the company currency before entering data. Save 12 distinct monthly revenue figures excluding VAT in KPI or Unit economics. In Financial health, use Advanced and enter the year. Review the source and period, then tap the suggestion if the definition matches your accounts. A company with a different fiscal year should use its own annual statement.', '', 'An incomplete year, unconfirmed data, a sample or a currency mismatch cannot supply an annual total. If two eligible totals disagree, reconcile them before reuse. Earlier KPI and Unit economics datasets without a recorded currency must be checked and saved again for suggestions. No automatic currency conversion or cross-company consolidation occurs.']
     return "\n".join(lines) + "\n"

@@ -17,6 +17,11 @@ export const LEGACY_TO_COMPANY_MODULE: Record<string, string> = {
   journey: 'journey', voc: 'voc', behavior: 'behavior', 'financial-model': 'risk', scenario: 'kpi', mbr: 'kpi', 'executive-report': 'kpi', report: 'kpi',
 };
 
+/** Markets-side modules that have a company-data twin computed on the saved company figures (read only): key -> kind of /global/smb/analytics/*. 'forecast' opens the My Company forecast. */
+export const LEGACY_TO_ANALYTICS: Record<string, string> = {
+  sql: 'sql', eda: 'eda', anomaly: 'anomaly', swot: 'strategy', 'market-entry': 'strategy', plan: 'strategy', forecast: 'forecast',
+};
+
 const label = (l: NonNullable<ListedPick>) => `${l.name || l.ticker} (${l.ticker}) · ${l.exchange} · ${l.currency}`;
 
 /** The company a module reads. A listed-type company with a stored listing exposes that listing as its issuer, so the public data can be read without converting the profile. */
@@ -40,9 +45,12 @@ export type ModulePlan =
   | { mode: 'issuer' }                                              // public issuer data (the module's normal path)
   | { mode: 'company-open'; companyModule: string }                 // saved company data exists: open its analysis
   | { mode: 'company-enter'; companyModule: string }                // module maps to a company module but nothing is saved yet
+  | { mode: 'company-analytics'; kind: string }                    // computed from the saved company figures (SQL, EDA, anomaly, strategy, forecast)
   | { mode: 'company-unsupported' };                                // this module reads issuers only
 export function modulePlan(key: string, ctx: ResolvedContext, saved: readonly string[]): ModulePlan {
   if (ctx.kind !== 'company') return { mode: 'issuer' };
+  const kind = LEGACY_TO_ANALYTICS[key];
+  if (kind) return saved.length ? { mode: 'company-analytics', kind } : { mode: 'company-enter', companyModule: 'kpi' };
   const m = LEGACY_TO_COMPANY_MODULE[key];
   if (!m) return { mode: 'company-unsupported' };
   return saved.includes(m) ? { mode: 'company-open', companyModule: m } : { mode: 'company-enter', companyModule: m };
@@ -53,6 +61,7 @@ export function planText(plan: ModulePlan, ctx: ResolvedContext): string {
   switch (plan.mode) {
     case 'company-open': return `${who}: saved figures exist for this analysis. Open it to see the calculation, charts and management insight.`;
     case 'company-enter': return `${who}: no saved figures for this analysis yet. Enter them manually, import Excel/CSV (PDF where supported) or connect accounting; only the fields this analysis needs are asked for.`;
+    case 'company-analytics': return `${who}: calculated from the figures you saved for this company. Public issuer data is not mixed in.`;
     case 'company-unsupported': return 'This analysis reads listed issuers. Pick a listed issuer in Market, or use one of the My Company analyses.';
     default: return '';
   }

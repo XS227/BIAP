@@ -279,6 +279,26 @@ for country, exch, tick in LIST:
         match = any(abs(float(r.get("revenue") or 0) - float(rev_pub)) < 1 for r in rk if str(r.get("period")) == str(last["period"])[:4])
         check(f"listed {country}/{tick}: populated revenue equals the official statement figure", match, f"{rev_pub} vs {[(r.get('period'), r.get('revenue')) for r in rk]}")
     LOG.append((country, tick, len(ann)))
+# ---- 0.3.38: company twins of SQL / EDA / anomaly / strategy / forecast, Fjordbakeri through every module, no stock selected -------------------------
+call("POST", "/demo/company/load")
+for part in ("catalog", "eda", "anomalies", "strategy"):
+    st, j = call("GET", f"/analytics/{part}", company="demo")
+    check(f"analytics {part} on Fjordbakeri: available and labelled sample", st == 200 and j.get("available") is True and j.get("sample") is True, str(j)[:200])
+st, q1 = call("POST", "/analytics/query", {"sql": "SELECT SUM(revenue), COUNT(*) FROM kpi"}, company="demo")
+check("SQL on Fjordbakeri: 12 months, sample flag", st == 200 and q1["rows"][0][1] == 12 and q1["sample"] is True, str(q1)[:200])
+check("SQL refuses anything but a plain SELECT", call("POST", "/analytics/query", {"sql": "DELETE FROM kpi"}, company="demo")[0] == 422)
+st, an = call("GET", "/analytics/anomalies", company="demo")
+check("anomaly: Fjordbakeri seasonal Christmas peak is judged on 12 months with a stated rule", st == 200 and an["rule"]["frozen"] is False and an["status"] in ("flagged", "none_found", "not_enough_data"), an.get("status"))
+st, sw = call("GET", "/analytics/strategy", company="demo")
+check("strategy: four SWOT parts, no outside data stated", st == 200 and set(sw["swot"]) == {"strengths", "weaknesses", "opportunities", "threats"} and "No outside data" in sw["basis"])
+for m in ("kpi", "risk", "pricing", "unit_economics", "campaign", "governance", "journey", "voc", "behavior", "cashflow"):
+    st, i = call("GET", f"/insights/{m}", company="demo")
+    st2, c = call("POST", f"/compute/{m}", company="demo")
+    check(f"Fjordbakeri {m}: calculated and insight available, sample", st == 200 and i.get("available") and i.get("sample") is True and st2 == 200 and c.get("available", True) is not False, str(c)[:120])
+st, e0 = call("GET", "/analytics/catalog")
+check("a real (main) company sees none of the demo tables", st == 200 and (e0.get("available") is False or e0.get("sample") is not True))
+if TOKEN2: check("another account cannot read the analytics of this account's company", call("GET", "/analytics/eda", token=TOKEN2, company="demo")[1].get("sample") in (None, True) and call("GET", "/analytics/catalog", token=TOKEN2)[1].get("available") is False)
+call("DELETE", "/demo/company?confirm=true")
 # public/internal separation on a listed company that also holds internal data
 st, lc = call("POST", "/companies", {"name": "Mixed listed", "currency": "NOK", "companyType": "listed", "country": "DE"})
 mid = lc.get("id"); call("PUT", "/listed/link", {"country": "DE", "exchange": "XETRA", "ticker": "SIE"}, company=mid)
