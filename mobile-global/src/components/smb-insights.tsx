@@ -20,6 +20,8 @@ const Bullets = ({ items, color }: { items: Item[]; color?: string }) => <>{item
 </View>)}</>;
 
 /** Management Intelligence: the eleven interpretation sections of one module (insights v2), parsed defensively by smb-insights-model. Confirmed calculations and possible explanations are visibly separate. Rule based; nothing here is invented. */
+const NOT_ENOUGH = 'Not enough data to assess this yet (for example only one period or too few fields are saved). This is not the same as "no risk found": add more periods or fields.';
+
 export function SmbInsights({ insight, title }: { insight: Insight | null; title?: string }) {
   const [open, setOpen] = useState<Record<string, boolean>>({ summary: true, findings: true, positive: true, risks: true, early: true, possible: true, compare: true, actions: true, missing: false, quality: true, limits: false });
   const tog = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
@@ -39,9 +41,9 @@ export function SmbInsights({ insight, title }: { insight: Insight | null; title
       <SmbText small secondary>{[v.periodLabel ? `Period: ${v.periodLabel}` : '', cur ? `Currency: ${cur}` : '', v.source ? `Source: ${v.source}` : ''].filter(Boolean).join(' · ')}</SmbText></> : null}</SmbCard>
     <SmbGrid>{[
       <SmbCard key="f" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('findings', '2. Key Findings', v.keyFindings.length)}{open.findings ? (v.keyFindings.length ? <Bullets items={v.keyFindings} /> : none('No findings from the saved data.')) : null}</SmbCard>,
-      <SmbCard key="p" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('positive', '3. Positive Indicators', v.positive.length)}{open.positive ? (v.positive.length ? <Bullets items={v.positive} /> : none('None found by the rules in the saved data.')) : null}</SmbCard>,
-      <SmbCard key="r" tone={v.risks.length ? SEV.medium : undefined}>{badge(CONFIRMED_LABEL, GREEN)}{head('risks', '4. Risk Indicators', v.risks.length)}{open.risks ? (v.risks.length ? <Bullets items={v.risks} /> : none('No risk flagged by the rules. This is not a guarantee: the rules only see what you entered.')) : null}</SmbCard>,
-      <SmbCard key="e">{badge(CONFIRMED_LABEL, GREEN)}{head('early', '5. Early Warning Signals', v.early.length)}{open.early ? (v.early.length ? <Bullets items={v.early} /> : none('No early warning signal found in the saved data.')) : null}</SmbCard>,
+      <SmbCard key="p" tone={GREEN}>{badge(CONFIRMED_LABEL, GREEN)}{head('positive', '3. Positive Indicators', v.positive.length)}{open.positive ? (v.positive.length ? <Bullets items={v.positive} /> : none(v.status.positiveIndicators === 'not_enough_data' ? NOT_ENOUGH : 'None found by the rules in the saved data.')) : null}</SmbCard>,
+      <SmbCard key="r" tone={v.risks.length ? SEV.medium : undefined}>{badge(CONFIRMED_LABEL, GREEN)}{head('risks', '4. Risk Indicators', v.risks.length)}{open.risks ? (v.risks.length ? <Bullets items={v.risks} /> : none(v.status.riskIndicators === 'not_enough_data' ? NOT_ENOUGH : 'No risk flagged by the rules. This is not a guarantee: the rules only see what you entered.')) : null}</SmbCard>,
+      <SmbCard key="e">{badge(CONFIRMED_LABEL, GREEN)}{head('early', '5. Early Warning Signals', v.early.length)}{open.early ? (v.early.length ? <Bullets items={v.early} /> : none(v.status.earlyWarnings === 'not_enough_data' ? NOT_ENOUGH : 'No early warning signal found in the saved data.')) : null}</SmbCard>,
     ]}</SmbGrid>
     <SmbCard tone={VIOLET}>{badge(POSSIBLE_LABEL, VIOLET)}{head('possible', '6. Possible Explanations', v.possible.length)}{open.possible ? (v.possible.length ? <>
       <Bullets items={v.possible} color={undefined} />

@@ -185,8 +185,11 @@ def _shape(module: str, ds: Optional[dict], profile: Optional[dict], *, availabl
     if not available:
         state = {s: "not_enough_data" for s in SECTIONS if s not in ("dataQuality", "limitations")}
     else:
+        # "nothing found" is only said when at least one rule could actually be assessed; with too little history the honest status is "not enough data"
+        assessable = any(r["status"] in ("triggered", "not_triggered") for r in b.rules)
         state = {"executiveSummary": "populated" if summary else "not_enough_data", "keyFindings": "populated" if findings else "not_enough_data",
-                 "positiveIndicators": "populated" if positive else "none_found", "riskIndicators": "populated" if risks else "none_found",
+                 "positiveIndicators": "populated" if positive else ("none_found" if assessable else "not_enough_data"),
+                 "riskIndicators": "populated" if risks else ("none_found" if assessable else "not_enough_data"),
                  "earlyWarnings": "populated" if early else ("none_triggered" if any(r["status"] == "not_triggered" for r in b.rules) else "not_enough_data"),
                  "possibleExplanations": "populated" if poss else "none_suggested", "periodComparison": "populated" if cmp_.get("available") else "not_enough_data",
                  "recommendedActions": "populated" if actions else "none", "missingInformation": "populated" if b.missing else "none"}

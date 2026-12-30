@@ -7,6 +7,8 @@ export type EvidenceLine = string;
 export type Item = { text: string; detail?: string; severity?: 'high' | 'medium' | 'low'; basis?: string; evidence: EvidenceLine[]; horizon?: string; kpi?: string; direction?: string; limitations?: string };
 export type Quality = { level: string | null; confidence: string | null; factors: string[] };
 export type InsightView = {
+  /** Server section status: populated | none_found | not_enough_data | none_triggered | none_suggested | none. "Nothing found" is only said when the rules could assess; otherwise "not enough data". */
+  status: Record<string, string>;
   module: string; available: boolean; reason: string; sample: boolean; currency?: string; periodLabel: string; source: string; executiveSummary: string;
   keyFindings: Item[]; positive: Item[]; risks: Item[]; early: Item[]; possible: Item[];
   comparison: { available: boolean; reason: string; rows: ContextRow[]; statement: string | null; previousLabel?: string; currentLabel?: string };
@@ -53,6 +55,7 @@ export function insightView(raw: Insight | Any | null | undefined): InsightView 
   return {
     module: str(r.module), available: r.available === true, reason: str(r.reason), sample: Boolean(r.sample), currency: cur,
     periodLabel: str((r.period as Any | null)?.label) || (str((r.period as Any | null)?.from) && str((r.period as Any | null)?.to) ? `${str((r.period as Any).from)} to ${str((r.period as Any).to)}` : ''), source: str(r.source),
+    status: Object.fromEntries(Object.entries((r.sectionStatus && typeof r.sectionStatus === 'object' ? r.sectionStatus : {}) as Record<string, unknown>).map(([k, v]) => [k, str(v)])),
     executiveSummary: str(r.executiveSummary) || str(r.headline),
     keyFindings: items(r.keyFindings, cur), positive: items(r.positiveIndicators ?? r.positive, cur), risks: items(r.riskIndicators ?? r.risks, cur), early: items(r.earlyWarnings, cur), possible,
     comparison: { available: pcRaw.available === true && rows.length > 0, reason: str(pcRaw.reason), rows, statement: efficiencyStatement(rows), previousLabel: str(pcRaw.previousLabel) || undefined, currentLabel: str(pcRaw.currentLabel) || undefined },

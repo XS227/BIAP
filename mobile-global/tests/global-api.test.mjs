@@ -74,3 +74,28 @@ test('parseGlobalApiError tolerates non-JSON proxy bodies', () => {
   assert.equal(err.code, 'HTTP_504');
   assert.equal(err.retryable, true);
 });
+
+test('Issue #187: an Android TLS handshake failure is named as a connection problem, retried once for market search, never shown as empty or as missing data', async () => {
+  speedUpBackoff();
+  assert.equal(api.classifyTransport('javax.net.ssl.SSLHandshakeException: connection closed'), 'tls');
+  assert.equal(api.classifyTransport('Trust anchor for certification path not found'), 'tls');
+  assert.equal(api.classifyTransport('Unable to resolve host "biap.dadashi.no"'), 'dns');
+  assert.equal(api.classifyTransport('Network request failed'), 'offline');
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new TypeError('javax.net.ssl.SSLHandshakeException: connection closed'); };
+  await assert.rejects(() => api.fetchGlobalInstruments('US', 'NASDAQ', { q: 'AMZN' }), (err) => {
+    assert.equal(err.code, 'TLS_ERROR');
+    assert.match(err.message, /secure connection/i);
+    assert.match(err.message, /not missing data/i);
+    assert.doesNotMatch(err.message, /upload|private data|certificate validation (is|was) (off|disabled)/i);
+    return true;
+  });
+  assert.equal(calls, 2); // 1 try + 1 retry, bounded
+});
+
+test('Issue #187: a search with no matches is an empty result, not an error', async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ country: 'SE', exchange: 'NASDAQ_STOCKHOLM', totalMatched: 0, returned: 0, offset: 0, hasMore: false, instruments: [] }), text: async () => '' });
+  const r = await api.fetchGlobalInstruments('SE', 'NASDAQ_STOCKHOLM', { q: 'zzzz' });
+  assert.equal(r.returned, 0);
+  assert.deepEqual(r.instruments, []);
+});

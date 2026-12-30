@@ -575,12 +575,34 @@ export function parseGlobalApiError(status: number, body: string): GlobalApiErro
   });
 }
 
-/** Network-layer failure (connection abort/reset, DNS, offline) vs. our own timeout. */
+export type TransportKind = 'tls' | 'dns' | 'timeout' | 'offline' | 'connection';
+/** Names what kind of transport problem a low-level error text describes. Android reports a failed secure handshake as javax.net.ssl.SSLHandshakeException (also "connection closed", "Trust anchor for certification path not found", "certificate" errors). */
+export function classifyTransport(text: string): TransportKind {
+  if (/SSL|TLS|handshake|certificate|trust anchor|CertPath|PKIX/i.test(text)) return 'tls';
+  if (/UnknownHost|Unable to resolve host|ENOTFOUND|getaddrinfo|DNS/i.test(text)) return 'dns';
+  if (/timed? ?out|ETIMEDOUT|SocketTimeout/i.test(text)) return 'timeout';
+  if (/Network request failed|offline|ENETUNREACH|Network is unreachable|No address associated/i.test(text)) return 'offline';
+  return 'connection';
+}
+/** Plain wording for each kind. These are connection problems, not "no data" and not a reason to ask for private data; certificate validation is never bypassed. */
+export function transportMessage(kind: TransportKind): string {
+  switch (kind) {
+    case 'tls': return 'The secure connection to the BIAP server could not be set up (TLS handshake failed). This is a connection problem, not missing data. Try again; if it repeats, switch between Wi-Fi and mobile data, turn off any VPN or Private DNS filter, and check the device date and time.';
+    case 'dns': return 'The BIAP server address could not be found (DNS). Check the internet connection, a VPN or Private DNS setting, and try again.';
+    case 'timeout': return 'The BIAP server did not answer in time. The first search in a market can be slow; try again in a moment.';
+    case 'offline': return 'No internet connection reached the BIAP server. Check Wi-Fi or mobile data and try again.';
+    default: return 'The connection to the BIAP server was interrupted. This is a connection problem, not missing data. Try again.';
+  }
+}
+
+/** Network-layer failure (connection abort/reset, DNS, offline, TLS) vs. our own timeout. The technical text is kept after the plain message so it can be reported. */
 export function toNetworkError(err: unknown, timedOut: boolean): GlobalApiError {
   if (err instanceof GlobalApiError) return err;
-  if (timedOut) return new GlobalApiError('CLIENT_TIMEOUT', 'The request took too long and was cancelled.', { retryable: true });
+  if (timedOut) return new GlobalApiError('CLIENT_TIMEOUT', transportMessage('timeout'), { retryable: true });
   const text = err instanceof Error ? err.message : String(err);
-  return new GlobalApiError('NETWORK_ERROR', `Connection problem: ${text.slice(0, 160)}`, { retryable: true });
+  const kind = classifyTransport(text);
+  const e = new GlobalApiError(kind === 'tls' ? 'TLS_ERROR' : 'NETWORK_ERROR', `${transportMessage(kind)} (${text.slice(0, 120)})`, { retryable: true });
+  return e;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -654,7 +676,7 @@ export async function fetchGlobalInstruments(
   params.set('limit', String(Math.max(1, Math.min(options.limit ?? 100, 1000))));
   params.set('offset', String(Math.max(0, options.offset ?? 0)));
   const suffix = params.toString() ? `?${params.toString()}` : '';
-  return request(`/global/instruments/${encodeURIComponent(country.toUpperCase())}/${encodeURIComponent(exchange)}${suffix}`, undefined, 25_000);
+  return request(`/global/instruments/${encodeURIComponent(country.toUpperCase())}/${encodeURIComponent(exchange)}${suffix}`, undefined, 45_000, 1);
 }
 
 export async function analyzeGlobalInstrument(instrument: GlobalInstrument): Promise<GlobalAnalysis> {

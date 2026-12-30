@@ -109,3 +109,11 @@ test('provenance source: the server may send an object (provider, type, document
   assert.equal(L.sourceLabel(null), undefined);
   assert.match(L.provLine(L.provOf({ kind: 'official', source: { provider: 'x' }, period: '2025-12-27', retrievedAt: '2026-10-28T10:00:00Z', currency: 'USD' }, 'official')), /Source: x · Period: 2025-12-27 · Retrieved: 2026-10-28 · Currency: USD/);
 });
+
+test('per-customer amounts keep two decimals at any size (Issue #187)', async () => {
+  const F = await import('../src/lib/smb-format.ts');
+  assert.equal(F.fmtPerUnit(433.4065934), '433.41');
+  assert.equal(F.fmtPerUnit(1234.5678), '1,234.57');
+  const s = F.toSections({ module: 'kpi', periods: [{ period: '2026-11', revenue: 197200, revenuePerCustomer: 1234.5678 }] }, 'NOK');
+  assert.ok(JSON.stringify(s).includes('1,234.57 NOK'));
+});
