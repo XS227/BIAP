@@ -168,3 +168,44 @@ def test_sample_data_is_separate_from_real_data(client):
     assert client.get(f"{B}/suggestions/unit_economics?period=2026-01", headers=A).json()["suggestions"] == []   # sample is never offered to real data
     assert put(client, "kpi", real).json()["saved"]                               # real data replaces the sample
     assert compute(client, "kpi")["sample"] is False
+
+
+def test_reuse_full_customer_year_and_refuse_conflicts_and_currency_changes(client):
+    def offered():
+        return client.get(f"{B}/suggestions/risk?period=2026", headers=A).json()["suggestions"]
+
+    client.put(f"{B}/profile", headers=A, json={"currency": "NOK"})
+    year = [{"period": f"2026-{m:02d}", "revenue": 1000 * m, "active_customers": 20} for m in range(1, 13)]
+    assert put(client, "unit_economics", year[:11]).json()["saved"]
+    assert offered() == []
+    assert put(client, "unit_economics", year).json()["saved"]
+    assert offered() == [{"from": "unit_economics", "field": "revenue", "value": 78000, "currency": "NOK",
+                          "how": "sum of 12 saved months", "fromPeriod": "2026"}]
+    assert put(client, "kpi", [{"period": "2026", "revenue": 78000}]).json()["saved"]
+    assert len(offered()) == 1 and offered()[0]["value"] == 78000
+    assert put(client, "kpi", [{"period": "2026", "revenue": 79000}]).json()["saved"]
+    assert offered() == []
+    client.delete(f"{B}/datasets/kpi", headers=A)
+    r = client.put(f"{B}/profile", headers=A, json={"currency": "EUR"})
+    assert r.status_code == 409 and r.json()["needsDecision"]               # saved figures are labelled NOK: the user must decide
+    assert client.put(f"{B}/profile", headers=A, json={"currency": "EUR", "currencyAction": "relabel"}).status_code == 200
+    assert offered() == []                                                  # relabelled, not converted: the NOK figures are never offered as EUR
+
+
+def test_reuse_requires_known_currency_on_saved_data():
+    old = {"kpi": {"confirmed": True, "source": "manual", "rows": [{"period": "2026", "revenue": 1}]}}
+    assert shared.suggestions(old, "risk", "2026", "NOK") == []
+    assert shared.suggestions(old, "risk", "2026", None) == []
+
+
+def test_reuse_after_a_converted_currency_uses_the_converted_figures(client):
+    def offered():
+        return client.get(f"{B}/suggestions/risk?period=2026", headers=A).json()["suggestions"]
+
+    client.put(f"{B}/profile", headers=A, json={"currency": "NOK"})
+    year = [{"period": f"2026-{m:02d}", "revenue": 1000 * m, "active_customers": 20} for m in range(1, 13)]
+    assert put(client, "unit_economics", year).json()["saved"]
+    assert offered()[0]["value"] == 78000
+    assert client.put(f"{B}/profile", headers=A, json={"currency": "EUR", "currencyAction": "convert", "rate": 0.1}).status_code == 200
+    got = offered()
+    assert got and got[0]["currency"] == "EUR" and got[0]["value"] == pytest.approx(7800.0, abs=0.05)
