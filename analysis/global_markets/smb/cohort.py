@@ -20,11 +20,11 @@ FLAT_PP = 1.0              # a change smaller than this many pp is described as 
 
 
 def pp(a: Optional[float], b: Optional[float]) -> Optional[float]:
-    return None if a is None or b is None else round(b - a, 4)
+    return None if a is None or b is None else round(b - a, 8)
 
 
 def rel(a: Optional[float], b: Optional[float]) -> Optional[float]:
-    return None if a is None or b is None or a == 0 else round((b - a) / abs(a) * 100, 4)
+    return None if a is None or b is None or a == 0 else round((b - a) / abs(a) * 100, 8)
 
 
 def _direction(change: Optional[float], tol: float = FLAT_PP) -> str:
@@ -62,18 +62,18 @@ def analyse(rows: list) -> dict:
         if not size:
             skipped.append({"cohort": n, "reason": "no period_offset 0 row (or size is 0), so retention cannot be computed"})
             continue
-        ret = {k: round(v / size * 100, 4) for k, v in sorted(s.items())}
+        ret = {k: round(v / size * 100, 8) for k, v in sorted(s.items())}
         offs = sorted(s)
         step_churn, cum_churn = {}, {}
         for k in offs:
             if k == 0:
                 continue
-            cum_churn[k] = round(100 - ret[k], 4)
+            cum_churn[k] = round(100 - ret[k], 8)
             if k - 1 in s and s[k - 1]:
-                step_churn[k] = round((s[k - 1] - s[k]) / s[k - 1] * 100, 4)         # share of the previous period's active users no longer active
+                step_churn[k] = round((s[k - 1] - s[k]) / s[k - 1] * 100, 8)         # share of the previous period's active users no longer active
         gaps = [k for k in range(0, max(offs) + 1) if k not in s]
         cohorts.append({"cohort": n, "size": size, "observed": {k: s[k] for k in offs}, "retentionPct": ret, "cumulativeChurnPct": cum_churn, "stepChurnPct": step_churn,
-                        "lastOffset": max(offs), "missingOffsets": gaps, "small": size < SMALL_COHORT, "onePersonPp": round(100 / size, 4),
+                        "lastOffset": max(offs), "missingOffsets": gaps, "small": size < SMALL_COHORT, "onePersonPp": round(100 / size, 8),
                         "returned": [k for k in offs if k > 0 and k - 1 in s and s[k] > s[k - 1]]})
     by = {c["cohort"]: c for c in cohorts}
     max_off = max((c["lastOffset"] for c in cohorts), default=0)
@@ -86,7 +86,7 @@ def analyse(rows: list) -> dict:
         unw = sum(c["retentionPct"][k] for c in el) / len(el)
         wt = sum(c["observed"][k] for c in el) / sum(c["size"] for c in el) * 100
         periods.append({"offset": k, "eligibleCohorts": len(el), "cohorts": [c["cohort"] for c in el], "totalStart": sum(c["size"] for c in el),
-                        "totalActive": sum(c["observed"][k] for c in el), "unweightedAvgPct": round(unw, 4), "weightedAvgPct": round(wt, 4), "note": None})
+                        "totalActive": sum(c["observed"][k] for c in el), "unweightedAvgPct": round(unw, 8), "weightedAvgPct": round(wt, 8), "note": None})
     changes = []                                                  # like-for-like between consecutive period offsets
     for k in range(1, max_off):
         both = [c for c in cohorts if k in c["retentionPct"] and k + 1 in c["retentionPct"]]
@@ -97,14 +97,14 @@ def analyse(rows: list) -> dict:
         a_w = sum(c["observed"][k] for c in both) / sum(c["size"] for c in both) * 100
         b_w = sum(c["observed"][k + 1] for c in both) / sum(c["size"] for c in both) * 100
         changes.append({"fromOffset": k, "toOffset": k + 1, "cohorts": [c["cohort"] for c in both], "eligibleCohorts": len(both),
-                        "unweighted": {"from": round(a_u, 4), "to": round(b_u, 4), "pp": pp(a_u, b_u), "relPct": rel(a_u, b_u)},
-                        "weighted": {"from": round(a_w, 4), "to": round(b_w, 4), "pp": pp(a_w, b_w), "relPct": rel(a_w, b_w)}})
+                        "unweighted": {"from": round(a_u, 8), "to": round(b_u, 8), "pp": pp(a_u, b_u), "relPct": rel(a_u, b_u)},
+                        "weighted": {"from": round(a_w, 8), "to": round(b_w, 8), "pp": pp(a_w, b_w), "relPct": rel(a_w, b_w)}})
     cohort_changes = []                                           # consecutive cohorts, same offsets only
     for a, b in zip(cohorts, cohorts[1:]):
         offs = sorted(set(a["retentionPct"]) & set(b["retentionPct"]) - {0})
         cohort_changes.append({"from": a["cohort"], "to": b["cohort"], "sizeFrom": a["size"], "sizeTo": b["size"], "sizeChange": b["size"] - a["size"],
                                "sizeRelPct": rel(a["size"], b["size"]),
-                               "byOffset": [{"offset": k, "from": round(a["retentionPct"][k], 4), "to": round(b["retentionPct"][k], 4), "pp": pp(a["retentionPct"][k], b["retentionPct"][k]),
+                               "byOffset": [{"offset": k, "from": round(a["retentionPct"][k], 8), "to": round(b["retentionPct"][k], 8), "pp": pp(a["retentionPct"][k], b["retentionPct"][k]),
                                              "relPct": rel(a["retentionPct"][k], b["retentionPct"][k])} for k in offs],
                                "notComparable": sorted((set(a["retentionPct"]) ^ set(b["retentionPct"])) - {0})})
     trends = []                                                   # retention across cohorts at each offset (needs >= 2 eligible cohorts)
@@ -114,7 +114,7 @@ def analyse(rows: list) -> dict:
             d = pp(vals[0], vals[-1])
             consistent_down = all(x > y for x, y in zip(vals, vals[1:]))
             consistent_up = all(x < y for x, y in zip(vals, vals[1:]))
-            trends.append({"offset": p["offset"], "cohorts": p["cohorts"], "values": [round(v, 4) for v in vals], "firstToLastPp": d, "direction": _direction(d),
+            trends.append({"offset": p["offset"], "cohorts": p["cohorts"], "values": [round(v, 8) for v in vals], "firstToLastPp": d, "direction": _direction(d),
                            "consecutiveDecline": consistent_down and len(vals) >= 3, "consecutiveRise": consistent_up and len(vals) >= 3})
     churn_trend = []                                              # step churn along each cohort (needs >= 2 steps)
     for c in cohorts:

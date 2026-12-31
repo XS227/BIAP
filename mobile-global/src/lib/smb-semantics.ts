@@ -1,4 +1,5 @@
 import type { Direction, InsightRow, MgmtChart, ChartSpec, Series, Unit } from './smb-charts-data.ts';
+import { fx } from './smb-round.ts';
 
 /** Pure helpers for Charts v2: axis scales, change labels (pp vs relative %), contextual cost/revenue direction, chart de-duplication, mixed-unit splitting, legend flags and cohort statistics.
  *  Nothing here invents values: every number is derived from the numbers it is given. */
@@ -32,7 +33,7 @@ export function axisScale(values: number[], kind: 'bars' | 'line', opts: { axis?
 // ------------------------------------------------------------------ change labels
 export const isRate = (unit: string | null | undefined): boolean => { const u = String(unit ?? '').toLowerCase(); return u === 'pct' || u === '%' || u === 'percent' || u === 'pp'; };
 const sgn = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '');
-const f1 = (v: number) => Math.abs(v).toFixed(1).replace('.', ',');
+const f1 = (v: number) => fx(Math.abs(v), 1).replace('.', ',');
 /** A change between two values. For rates (shares in %) the absolute difference is in percentage points ("pp"); for everything else it is the relative change in %. Never mixes the two. */
 export function changeLabel(unit: string | null | undefined, prev: number | null | undefined, cur: number | null | undefined): { kind: 'pp' | 'rel' | 'none'; value: number | null; text: string; relative: number | null } {
   const p = num(prev), c = num(cur);
@@ -146,5 +147,19 @@ export function cohortStats(cohorts: CohortIn[]): { rows: CohortRow[]; totalCoho
     rows.push({ offset: o, eligible: el.length, weighted, unweighted, churn: weighted === null ? null : 100 - weighted, ppChange: ch ? ch.value : null, relChange: ch ? ch.relative : null, comparable: !prev || prev.eligible === el.length });
   }
   return { rows, totalCohorts: cohorts.length };
+}
+/** Retention rows from the server's cohort engine (modules.behavior -> ``analysis``): the same numbers the Excel export and the insights use, so the app does not
+ *  re-derive them. Changes are like-for-like (only cohorts observed in both periods), in percentage points. */
+export function serverCohortStats(analysis: any): { rows: CohortRow[]; totalCohorts: number } | null {
+  const ps = Array.isArray(analysis?.periods) ? analysis.periods : null;
+  if (!ps) return null;
+  const ch = new Map<number, any>((Array.isArray(analysis.periodChanges) ? analysis.periodChanges : []).map((c: any) => [Number(c.toOffset), c]));
+  const rows: CohortRow[] = ps.map((p: any) => {
+    const c = ch.get(Number(p.offset));
+    const w = num(p.weightedAvgPct);
+    return { offset: Number(p.offset), eligible: Number(p.eligibleCohorts) || 0, weighted: w, unweighted: num(p.unweightedAvgPct), churn: w === null ? null : 100 - w,
+      ppChange: c ? num(c.weighted?.pp) : null, relChange: c ? num(c.weighted?.relPct) : null, comparable: true };
+  });
+  return { rows, totalCohorts: Array.isArray(analysis.cohorts) ? analysis.cohorts.length : 0 };
 }
 export type { Series, Unit };

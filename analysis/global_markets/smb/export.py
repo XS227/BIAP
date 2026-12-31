@@ -129,7 +129,11 @@ def _res_risk(ws, result: dict, rows: list) -> None:
             v = m["value"] if m and m["available"] else None
             vals.append(None if v is None else (v * 100 if unit == "ratio" else v))
         ratio_rows.append([name, "%" if unit == "ratio" else "times (x)"] + vals)
-    _table(ws, ["Ratio", "Unit"] + [str(y["period"]) for y in years], ratio_rows, {i: "0.00" for i in range(3, 3 + len(years))})
+    rtop = _table(ws, ["Ratio", "Unit"] + [str(y["period"]) for y in years], ratio_rows, {i: "0.00" for i in range(3, 3 + len(years))})
+    for k, row in enumerate(ratio_rows, start=rtop + 1):                 # percentages: 1 decimal (same as the app and the PDF); multiples: 2 decimals
+        if row[1] == "%":
+            for i in range(3, 3 + len(years)):
+                ws.cell(row=k, column=i).number_format = "0.0"
 
 
 def _res_campaign(ws, result: dict, rows: list) -> None:
@@ -250,7 +254,11 @@ def _financial_intel_sheet(wb, fi: dict) -> None:
     for grp, items in fi["metrics"].items():
         for m in items:
             rrows.append([grp, m["name"], m["value"], m["unit"], m["basis"], m["formula"], ", ".join(f"{k}={v}" for k, v in m["inputs"].items()), m["period"], (m.get("previous") or {}).get("value"), m.get("reason") or ""])
-    _table(ws, ["Group", "Metric", "Value", "Unit", "Basis", "Formula", "Inputs", "Period", "Previous year", "Why not available"], rrows, {3: "0.####", 9: "0.####"})
+    ftop = _table(ws, ["Group", "Metric", "Value", "Unit", "Basis", "Formula", "Inputs", "Period", "Previous year", "Why not available"], rrows, {3: "0.####", 9: "0.####"})
+    for k, row in enumerate(rrows, start=ftop + 1):                      # ratios are fractions: shown as percent with ONE decimal, like the app and the PDF
+        fmt = "0.0%" if row[3] == "ratio" else "0.00" if row[3] == "x" else "#,##0"
+        for cc in (3, 9):
+            ws.cell(row=k, column=cc).number_format = fmt
     if fi.get("listed"):
         ws.append([])
         lrows = [[m["name"], m["value"], m["basis"], m["origin"], m.get("period") or "", m.get("reason") or ""] for m in fi["listed"]["metrics"]]
@@ -299,7 +307,9 @@ def _advisor_sheets(wb, adv: dict, base: int = 0) -> None:
            [[MODULES[m["module"]].en, m["name"], m["value"], m["unit"], m["basis"], (f"{m['adequacy']['level']} ({m['adequacy']['periods']})" if m.get("adequacy") else ""), "; ".join(m.get("assumptions", []))] for m in adv["metrics"]])
     _widths(ms)
     qs = wb.create_sheet("Advisor data quality", base + 4)
-    _table(qs, ["Module", "Rows", "Periods", "Completeness (%)", "Source", "Limitations"], [[MODULES[q["module"]].en, q["rows"], ", ".join(q["periods"]), q["completenessPct"], q["source"], "; ".join(q["limitations"])] for q in adv["dataQuality"]])
+    _dim = lambda q, k: ((q.get("reliability") or {}).get("dimensions") or {}).get(k, {}).get("label", "")                          # noqa: E731
+    _table(qs, ["Module", "Rows", "Periods", "Fields filled (%)", "Input completeness", "Source", "Source reliability", "Analytical support", "Limitations"],
+           [[MODULES[q["module"]].en, q["rows"], ", ".join(q["periods"]), q["completenessPct"], _dim(q, "inputCompleteness"), q["source"], _dim(q, "sourceReliability"), _dim(q, "analyticalSupport"), "; ".join(q["limitations"])] for q in adv["dataQuality"]])
     _widths(qs)
     fc = adv.get("forecast") or {}
     fs2 = wb.create_sheet("Advisor forecast", base + 5)
@@ -473,6 +483,14 @@ def _management_sheets(wb, ins: dict, sample: bool) -> None:
     pt = _table(pc, ["Module", "Metric", "Previous period", "Current period", "Previous value", "Current value", "Change (unit of metric)", "Change (%)", "Unit", "Direction"], prow,
                 {5: "#,##0.00", 6: "#,##0.00", 7: "#,##0.00", 8: _PCT})
     last = pc.max_row
+    for rr in range(pt + 1, last + 1):                                   # one display precision for percentages everywhere: 1 decimal; multiples: 2 decimals
+        unit = str(pc.cell(row=rr, column=9).value or "")
+        if unit in ("%", "pp", "pct", "percent"):
+            for cc in (5, 6, 7):
+                pc.cell(row=rr, column=cc).number_format = "0.0"
+        elif unit == "x":
+            for cc in (5, 6, 7):
+                pc.cell(row=rr, column=cc).number_format = "0.00"
     _cf_text(pc, f"G{pt + 1}:H{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED})
     _cf_text(pc, f"J{pt + 1}:J{last}", f"$J{pt + 1}", {"better": _GREEN, "worse": _RED, "neutral": _GREY, "unknown": _GREY})
     for col, w in zip("ABCDEFGHIJ", (28, 52, 16, 16, 16, 16, 18, 12, 14, 12)):
@@ -508,11 +526,13 @@ def _business_advisor_sheet(wb, adv: dict, base: int, profile: Optional[dict]) -
     for f in adv["findings"]:
         rows.append([f["severity"], "Finding" if f["kind"] != "conflict" else "Conflict between modules", f["domain"], f["title"], f["detail"], f["basis"], "\n".join(_ev_text(e) for e in f["evidence"]) or "(none)"])
     for r in adv["relationships"]:
-        rows.append(["cannot assess" if r["status"] == "cannot_assess" else (r.get("assessment") or ""), "Relationship", "", r["title"], r["statement"], r["basis"], "\n".join(_ev_text(e) for e in r["evidence"]) or "(no data)"])
+        lay = r.get("layers") or {}
+        lay_txt = "".join(f"\n{lab}: " + " ".join(lay[k]) for k, lab in (("confirmed", "Confirmed calculation"), ("supported", "Supported interpretation"), ("hypotheses", "Hypothesis (not confirmed)"), ("missing", "Missing information")) if lay.get(k))
+        rows.append(["cannot assess" if r["status"] == "cannot_assess" else (r.get("assessment") or "context"), "Relationship", "", r["title"], r["statement"] + lay_txt, "not calculated" if r["basis"] == "unavailable" else r["basis"], "\n".join(_ev_text(e) for e in r["evidence"]) or "(no data)"])
     ws.append([])
     top = _table(ws, ["Severity / status", "Type", "Domain", "Title", "Detail", "Basis", "Evidence [period; basis; calculation; source]"], rows)
     _wrap_rows(ws, top + 1, (3, 4, 6))
-    _cf_text(ws, f"A{top + 1}:A{ws.max_row}", f"$A{top + 1}", {"high": _RED, "concern": _RED, "medium": _AMBER, "cannot assess": _GREY, "ok": _GREEN, "low": _GREY})
+    _cf_text(ws, f"A{top + 1}:A{ws.max_row}", f"$A{top + 1}", {"high": _RED, "concern": _RED, "medium": _AMBER, "cannot assess": _GREY, "context": _GREY, "ok": _GREEN, "low": _GREY})
     ws.append([])
     _put(ws, ["Risk alerts"]); ws.cell(row=ws.max_row, column=1).font = Font(bold=True)
     al = [["financial", a["severity"], a["title"]] for a in adv["riskAlerts"]["financial"]] + [["operational", a["severity"], a["title"]] for a in adv["riskAlerts"]["operational"]] + \

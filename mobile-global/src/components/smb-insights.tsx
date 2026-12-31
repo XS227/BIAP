@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Brand } from '@/constants/theme';
 import { SmbButton, SmbCard, SmbGrid, SmbRow, SmbText } from '@/components/smb-ui';
 import { directionColor, directionWord, type Insight } from '@/lib/smb-charts-data';
-import { CONFIRMED_LABEL, POSSIBLE_LABEL, earlyEmptyText, insightView, riskEmptyText, rowChange, rowValue, type Item } from '@/lib/smb-insights-model';
+import { CONFIRMED_LABEL, POSSIBLE_LABEL, earlyEmptyText, insightView, qualityDimensions, riskEmptyText, rowChange, rowValue, type Item } from '@/lib/smb-insights-model';
 export { rowChange, rowValue };
 
 const SEV: Record<string, string> = { high: '#dc2626', medium: '#d97706', low: '#0ea5e9' };
@@ -64,7 +64,7 @@ export function SmbInsights({ insight, title }: { insight: Insight | null; title
       {open.missing && v.improve.length ? <><SmbText small bold>Improve analysis</SmbText>{v.improve.map((m, i) => <SmbText key={i} small>• {m.text}{m.detail ? `: unlocks ${m.detail}` : ''}</SmbText>)}
         <SmbButton label="Enter more data" onPress={() => router.push('/smb-data' as never)} /></> : null}</SmbCard>
     <SmbCard>{head('quality', '10. Data Quality and Confidence')}{open.quality ? (v.quality ? <>
-      <SmbText small>Quality: <SmbText small bold>{v.quality.level || 'not stated'}</SmbText>{v.quality.confidence ? <SmbText small> · Confidence: <SmbText small bold>{v.quality.confidence}</SmbText></SmbText> : null}</SmbText>
+      <SmbText small>Quality: <SmbText small bold>{v.quality.level || 'not stated'}</SmbText>{qualityDimensions(v.quality) ? <SmbText small> · {qualityDimensions(v.quality)}</SmbText> : v.quality.confidence ? <SmbText small> · Confidence: <SmbText small bold>{v.quality.confidence}</SmbText></SmbText> : null}</SmbText>
       {v.quality.factors.map((f, i) => <SmbText key={i} small secondary>• {f}</SmbText>)}</> : none('No data-quality assessment was returned for this module.')) : null}</SmbCard>
     <SmbCard>{head('limits', '11. Analysis Limitations', v.limitations.length)}{open.limits ? (v.limitations.length ? v.limitations.map((l, i) => <SmbText key={i} small secondary>• {l}</SmbText>) : none('No module-specific limitation was returned. Results only reflect what was entered.')) : null}</SmbCard>
   </View>;

@@ -5,7 +5,12 @@ import { changeLabel, contextualDirections, efficiencyStatement, type ContextRow
  *  A missing or malformed key just omits its section: nothing here prints "undefined", "NaN" or an invented value. Old (0.3.35) keys are read as a fallback. */
 export type EvidenceLine = string;
 export type Item = { text: string; detail?: string; severity?: 'high' | 'medium' | 'low'; basis?: string; evidence: EvidenceLine[]; horizon?: string; kpi?: string; direction?: string; limitations?: string };
-export type Quality = { level: string | null; confidence: string | null; factors: string[] };
+export type Quality = { level: string | null; confidence: string | null; factors: string[]; completeness: string | null; source: string | null; support: string | null };
+/** Three separate labels (never one blended "confidence"): how much was entered, where it came from, and how much the calculations can support. */
+export function qualityDimensions(q: Quality | null | undefined): string {
+  if (!q) return '';
+  return [q.completeness ? `Input completeness: ${q.completeness}` : '', q.source ? `Source reliability: ${q.source}` : '', q.support ? `Analytical support: ${q.support}` : ''].filter(Boolean).join(' · ');
+}
 export type InsightView = {
   /** Server section status: populated | none_found | not_enough_data | none_triggered | none_suggested | none. "Nothing found" is only said when the rules could assess; otherwise "not enough data". */
   status: Record<string, string>;
@@ -63,7 +68,7 @@ export function insightView(raw: Insight | Any | null | undefined): InsightView 
     comparison: { available: pcRaw.available === true && rows.length > 0, reason: str(pcRaw.reason), rows, statement: efficiencyStatement(rows), previousLabel: str(pcRaw.previousLabel) || undefined, currentLabel: str(pcRaw.currentLabel) || undefined },
     actions, missing,
     improve: arr(r.improve).map((m): Item | null => (m && typeof m === 'object' && str((m as Any).field) ? { text: str((m as Any).field).replace(/_/g, ' '), detail: str((m as Any).unlocks) || undefined, evidence: [] } : itemOf(m, cur))).filter((x): x is Item => x !== null),
-    quality: dq ? { level: str(dq.level) || null, confidence: str(dq.confidence) || null, factors: arr(dq.factors).map((f) => (typeof f === 'string' ? f.trim() : itemOf(f, cur)?.text || '')).filter(Boolean) } : null,
+    quality: dq ? { level: str(dq.level) || null, confidence: str(dq.confidence) || null, completeness: str(dq.dimensions?.inputCompleteness?.label) || null, source: str(dq.dimensions?.sourceReliability?.label) || null, support: str(dq.dimensions?.analyticalSupport?.label) || null, factors: arr(dq.factors).map((f) => (typeof f === 'string' ? f.trim() : itemOf(f, cur)?.text || '')).filter(Boolean) } : null,
     limitations: arr(r.limitations ?? r.limits).map((x) => (typeof x === 'string' ? x.trim() : itemOf(x, cur)?.text || '')).filter(Boolean), hasV2: v2,
     riskStatus: str((r.sectionStatus as Any | undefined)?.riskIndicators), earlyStatus: str((r.sectionStatus as Any | undefined)?.earlyWarnings),
     ruleCoverage: r.ruleCoverage && typeof r.ruleCoverage === 'object' ? { rules: Number(r.ruleCoverage.rules) || 0, checked: Number(r.ruleCoverage.checked) || 0, triggered: Number(r.ruleCoverage.triggered) || 0, notEnoughData: Number(r.ruleCoverage.notEnoughData) || 0 } : null,

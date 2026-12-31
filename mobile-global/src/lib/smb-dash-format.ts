@@ -1,3 +1,4 @@
+import { fx, roundHalfUp } from './smb-round.ts';
 /** Pure helpers for the My Company dashboard and module pages. A missing value is never shown as 0. */
 export type ModuleCard = { id: string; icon: string; title: string; blurb: string };
 export const SMB_MODULE_CARDS: ModuleCard[] = [
@@ -37,7 +38,7 @@ export function tileText(t: DashTileLike, currency?: string | null): { value: st
   if (!t || typeof t.value !== 'number' || !Number.isFinite(t.value)) return { value: 'No data', note: (t && t.reason) || NO_DATA_FALLBACK, hasValue: false };
   const unit = t.unit || '';
   const pct = unit === '%' || unit === 'percent';
-  const body = pct ? `${t.value.toFixed(1)}%` : Math.abs(t.value) >= 1000 ? Math.round(t.value).toLocaleString('en-US') : String(Math.round(t.value * 100) / 100);
+  const body = pct ? `${fx(t.value, 1)}%` : Math.abs(t.value) >= 1000 ? Math.round(t.value).toLocaleString('en-US') : String(roundHalfUp(t.value, 2));
   const cur = !pct && (unit === 'currency' || unit === '' || unit === currency) ? (currency || '') : (!pct ? unit : '');
   return { value: cur ? `${body} ${cur}` : body, note: t.period || '', hasValue: true };
 }

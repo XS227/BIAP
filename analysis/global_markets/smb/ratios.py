@@ -27,7 +27,7 @@ def _ratio(num: Optional[float], den: Optional[float]) -> Optional[float]:
 def _metric(mid: str, en: str, fa: str, value: Optional[float], unit: str, needs: list[str], row: dict, note: Optional[str] = None) -> dict:
     missing = [k for k in needs if row.get(k) is None]
     zero = [k for k in needs if row.get(k) == 0 and k in ("total_assets", "total_liabilities", "revenue", "current_liabilities", "total_equity", "interest_expense", "debt_service")]
-    out = {"id": mid, "name": {"en": en, "fa": fa}, "value": None if value is None else round(value, 4), "unit": unit,
+    out = {"id": mid, "name": {"en": en, "fa": fa}, "value": None if value is None else round(value, 8), "unit": unit,
            "available": value is not None, "missing": missing}
     if value is None and not missing and zero:
         out["reason"] = f"{', '.join(zero)} is zero"
@@ -49,7 +49,7 @@ def altman_private(row: dict) -> dict:
     z = 6.56 * parts["working_capital_to_assets"] + 3.26 * parts["retained_earnings_to_assets"] + 6.72 * parts["ebit_to_assets"] + 1.05 * parts["equity_to_liabilities"]
     zone = "safe" if z > SAFE_ABOVE else "grey" if z >= DISTRESS_BELOW else "distress"
     return {"id": "altman_z2", "name": {"en": "Altman Z'' (private company)", "fa": "آلتمن Z″ (شرکت خصوصی)"}, "available": True, "missing": [],
-            "value": round(z, 4), "zone": zone, "components": {k: round(v, 4) for k, v in parts.items()},
+            "value": round(z, 8), "zone": zone, "components": {k: round(v, 8) for k, v in parts.items()},
             "thresholds": {"safeAbove": SAFE_ABOVE, "distressBelow": DISTRESS_BELOW},
             "note": "Book equity is used instead of market value. Not calibrated on small Nordic companies: a screening signal about the entered figures only."}
 
@@ -77,11 +77,17 @@ def ratios(row: dict) -> list[dict]:
     ]
 
 
+def latest_year(res: Optional[dict]) -> Optional[dict]:
+    """The newest year of an ``assess`` result. ``years`` is newest FIRST, so the last element is the OLDEST: never use ``years[-1]`` for the latest figures."""
+    ys = (res or {}).get("years") or []
+    return max(ys, key=lambda y: str(y.get("period"))) if ys else None
+
+
 def assess(rows: list[dict]) -> dict:
     """Latest year first. ``trend`` compares the two latest years when both have a Z''."""
     ordered = sorted(rows, key=lambda r: str(r.get("period")), reverse=True)
     years = [{"period": r.get("period"), "currency": r.get("currency"), "altman": altman_private(r), "ratios": ratios(r)} for r in ordered]
     trend = None
     if len(years) >= 2 and years[0]["altman"]["available"] and years[1]["altman"]["available"]:
-        trend = {"from": years[1]["period"], "to": years[0]["period"], "zChange": round(years[0]["altman"]["value"] - years[1]["altman"]["value"], 4)}
+        trend = {"from": years[1]["period"], "to": years[0]["period"], "zChange": round(years[0]["altman"]["value"] - years[1]["altman"]["value"], 8)}
     return {"module": "risk", "years": years, "trend": trend}

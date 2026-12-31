@@ -24,7 +24,8 @@ def test_screenshot_values_margin_in_percentage_points_and_per_customer_precisio
     i = kpi([row(1, 186500, 136000, 431), row(2, 197200, 140500, 455)])
     rows = {r["label"]: r for r in i["periodComparison"]["rows"]}
     m = rows["Profit margin"]
-    assert (m["previous"], m["current"], m["changeUnit"]) == (27.08, 28.75, "pp") and abs(m["change"] - 1.67) < 0.01
+    from global_markets.smb.rounding import half_up
+    assert (half_up(m["previous"], 2), half_up(m["current"], 2), m["changeUnit"]) == (27.08, 28.75, "pp") and abs(m["change"] - 1.67) < 0.01       # stored at full precision, rounded once for display
     pc = rows["Revenue per customer"]
     assert round(pc["previous"], 2) == 432.71 and round(pc["current"], 2) == 433.41      # two decimals survive, not 433 -> 433
     assert rows["Customers"]["previous"] == 431 and rows["Customers"]["current"] == 455

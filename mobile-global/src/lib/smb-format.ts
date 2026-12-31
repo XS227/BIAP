@@ -1,3 +1,4 @@
+import { fx, roundHalfUp } from './smb-round.ts';
 /** Pure helpers for the "Small business" screens (no React, no network). Tested in tests/smb-format.test.mjs. */
 
 export type SmbColumn = { name: string; fa: string; kind: string; required: boolean; basic?: boolean; unlocks?: string | null; description: { en: string; fa: string }; example: unknown };
@@ -56,10 +57,10 @@ export function zoneColor(z: Zone): string { return z === 'safe' ? '#16a34a' : z
 /** A ratio value for display: "ratio" and "pct" units as percent, "x" as a multiple, null as N/A (never 0 and never estimated). */
 export function formatMetric(value: number | null | undefined, unit?: string): string {
   if (value === null || value === undefined || Number.isNaN(value)) return 'N/A';
-  if (unit === 'ratio') return `${(value * 100).toFixed(1)} %`;
-  if (unit === '%' || unit === 'pct') return `${value.toFixed(1)} %`;
-  if (unit === 'x') return `${value.toFixed(2)}×`;
-  return `${Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(Math.round(value * 100) / 100)}${unit ? ` ${unit}` : ''}`;
+  if (unit === 'ratio') return `${fx(value * 100, 1)} %`;
+  if (unit === '%' || unit === 'pct') return `${fx(value, 1)} %`;
+  if (unit === 'x') return `${fx(value, 2)}×`;
+  return `${Math.abs(value) >= 1000 ? Math.round(value).toLocaleString('en-US') : String(roundHalfUp(value, 2))}${unit ? ` ${unit}` : ''}`;
 }
 
 export type Section = { title: string; rows: { label: string; value: string }[] };

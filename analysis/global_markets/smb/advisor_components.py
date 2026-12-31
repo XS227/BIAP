@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+from . import ratios as ratios_mod
+
 COMPONENTS = (("financial_management", "Financial management"), ("risk_management", "Risk management"), ("sales_performance", "Sales performance"),
               ("marketing_performance", "Marketing performance"), ("customer_behaviour", "Customer behaviour"), ("pricing_profitability", "Pricing and profitability"),
               ("strategic_management", "Strategic management"), ("market_competitor", "Market and competitor analysis"), ("cash_flow_liquidity", "Cash flow and liquidity"))
@@ -103,8 +105,7 @@ def kpi_series(c: Ctx) -> list:
 
 
 def risk_year(c: Ctx):
-    ys = (c.res.get("risk") or {}).get("years") or []
-    return ys[-1] if ys else None
+    return ratios_mod.latest_year(c.res.get("risk"))
 
 
 def risk_ratios(c: Ctx) -> dict:

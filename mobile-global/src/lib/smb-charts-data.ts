@@ -1,6 +1,7 @@
 /** Pure chart descriptions built from the user's SAVED rows and the server's calculation result. No numbers are invented here:
  *  every value is read from `rows` (what the user saved) or `result` (what the server calculated from them). */
-import { changeLabel, cohortStats, contextualDirections, dedupCharts, isRate } from './smb-semantics.ts';
+import { changeLabel, cohortStats, contextualDirections, dedupCharts, isRate, serverCohortStats } from './smb-semantics.ts';
+import { fx, roundHalfUp } from './smb-round.ts';
 export type Unit = 'money' | 'pct' | 'num' | 'x' | 'pp';
 export type Series = { name: string; color: string; values: (number | null)[]; /** drawn dashed / hatched: the values are estimates (forecast, assumption), not calculated from saved data */ estimated?: boolean; /** only used by splitMixedUnits: a series with its own unit */ unit?: Unit };
 export type RiskCell = { severity: 'high' | 'medium' | 'low' | 'none' | 'na'; text: string };
@@ -25,14 +26,14 @@ const ok = (values: (number | null)[]) => values.some((v) => v !== null);
 /** Compact label for axes ("1.2M", "340k"); full grouped number for read-outs. */
 export function compact(v: number): string {
   const a = Math.abs(v);
-  if (a >= 1e9) return `${(v / 1e9).toFixed(1)}B`;
-  if (a >= 1e6) return `${(v / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M`;
+  if (a >= 1e9) return `${fx(v / 1e9, 1)}B`;
+  if (a >= 1e6) return `${fx(v / 1e6, a >= 1e7 ? 0 : 1)}M`;
   if (a >= 1e4) return `${Math.round(v / 1e3)}k`;
-  if (a >= 1e3) return `${(v / 1e3).toFixed(1)}k`;
-  return String(Math.round(v * 100) / 100);
+  if (a >= 1e3) return `${fx(v / 1e3, 1)}k`;
+  return String(roundHalfUp(v, 2));
 }
 export function groupDigits(n: number, decimals = 0): string {
-  const f = Math.abs(n).toFixed(decimals); const [i, d] = f.split('.');
+  const f = fx(Math.abs(n), decimals); const [i, d] = f.split('.');
   return `${n < 0 ? '−' : ''}${i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}${d ? `,${d}` : ''}`;
 }
 export function formatValue(v: number | null | undefined, unit: Unit, currency?: string, short = false): string {
@@ -98,7 +99,7 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: Char
       const max = Math.max(hi + 2, Math.ceil(z.value + 0.5)), min = Math.min(0, Math.floor(z.value - 0.5));
       out.push({ kind: 'gauge', id: 'risk-gauge', title: `Altman Z″ risk gauge (${latest.period})`, value: z.value, min, max,
         zones: [{ from: min, to: lo, color: '#dc2626', label: 'Distress' }, { from: lo, to: hi, color: '#d97706', label: 'Grey zone' }, { from: hi, to: max, color: '#16a34a', label: 'Safe zone' }],
-        caption: `Z″ = ${z.value.toFixed(2)} · distress zone below ${lo}, safe zone above ${hi}. Screening signal, not a guarantee: the safe zone does not rule out bankruptcy.` });
+        caption: `Z″ = ${fx(z.value, 2)} · distress zone below ${lo}, safe zone above ${hi}. Screening signal, not a guarantee: the safe zone does not rule out bankruptcy.` });
     }
     const labels = ys.map((y) => String(y.period)); const rs = sorted(rows, 'period');
     const zs = ys.map((y) => (y.altman?.available ? num(y.altman.value) : null));
@@ -162,14 +163,14 @@ export function chartsFor(moduleId: string, result: Row, rows: Row[], ctx?: Char
     const cs: Row[] = result.cohorts || [];
     const offs = [...new Set(cs.flatMap((c) => Object.keys(c.retentionPct || {}).map(Number)))].sort((a, b) => a - b);
     out.push({ kind: 'heat', id: 'beh-heat', title: 'Cohort retention', rowLabels: cs.map((c) => `${c.cohort} (${c.size})`), colLabels: offs.map((o) => `+${o}`), values: cs.map((c) => offs.map((o) => num((c.retentionPct || {})[String(o)]))), note: 'Share of each cohort still active. Empty = not observed yet.' });
-    const st = cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} })));
+    const st = serverCohortStats(result.analysis) ?? cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} })));
     const labels = st.rows.map((r) => `+${r.offset}`);
     out.push({ kind: 'line', id: 'beh-curve', title: 'Retention by period: weighted and unweighted average', unit: 'pct', labels, axis: { min: 0, max: 100 },
       series: [{ name: 'Weighted average (by cohort size)', color: PALETTE[0], values: st.rows.map((r) => r.weighted) }, { name: 'Unweighted average (mean of cohorts)', color: PALETTE[1], values: st.rows.map((r) => r.unweighted) }],
       note: 'Fixed 0–100 % axis. Only cohorts that have reached a period count for it; a period that is not yet observed is never treated as zero.' });
     if (st.rows.length) out.push({ kind: 'table', id: 'beh-stats', title: `Retention statistics (${st.totalCohorts} cohorts)`, columns: ['Period', 'Eligible cohorts', 'Weighted', 'Unweighted', 'Change (pp)', 'Churn'],
       rows: st.rows.map((r) => [`+${r.offset}`, `${r.eligible} of ${st.totalCohorts}`, formatValue(r.weighted, 'pct'), formatValue(r.unweighted, 'pct'), r.ppChange === null ? '—' : `${formatValue(r.ppChange, 'pp')}${r.comparable ? '' : ' *'}`, formatValue(r.churn, 'pct')]),
-      note: 'Change = weighted retention versus the previous period, in percentage points (pp). * = a different number of cohorts is eligible, so the change is not like-for-like.' });
+      note: 'Change = weighted retention versus the previous period, in percentage points (pp), like-for-like (only cohorts observed in both periods). * = not like-for-like.' });
   }
   if (moduleId === 'voc') {
     const th: Row[] = [...(result.themes || [])].sort((a, b) => (num(a.scorePct) ?? 0) - (num(b.scorePct) ?? 0));
@@ -440,7 +441,9 @@ export function keyFigures(moduleId: string, result: Row, rows: Row[], currency?
     const cs: Row[] = result.cohorts || [];
     const at = (o: string) => { const v = cs.map((c) => num((c.retentionPct || {})[o])).filter((x): x is number => x !== null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
     cards.push(card({ label: 'Cohorts', value: cs.length, unit: 'num' }), card({ label: 'Customers in cohorts', value: sumNonNull(cs.map((c) => num(c.size))), unit: 'num' }));
-    if (at('1') !== null) { const w1 = cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} }))).rows.find((r) => r.offset === 1); cards.push(card({ label: 'Retention at +1 period (weighted by cohort size)', value: w1?.weighted ?? null, unit: 'pct' }), card({ label: 'Retention at +1 period (unweighted mean)', value: at('1'), unit: 'pct' })); }
+    const stc = serverCohortStats(result.analysis) ?? cohortStats(cs.map((c) => ({ cohort: String(c.cohort), size: num(c.size), retentionPct: c.retentionPct || {} })));
+    const r1 = stc.rows.find((r) => r.offset === 1);
+    if (r1 && (r1.weighted !== null || r1.unweighted !== null)) cards.push(card({ label: 'Retention at +1 period (weighted by cohort size)', value: r1.weighted, unit: 'pct' }), card({ label: 'Retention at +1 period (unweighted mean)', value: r1.unweighted, unit: 'pct' }));
   }
   const kept = cards.filter((c) => c.value !== null || c.text);
   return kept.length ? { kind: 'cards', id: `${moduleId}-key`, title: 'Key figures', cards: kept, note } : null;

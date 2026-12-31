@@ -9,11 +9,11 @@ import math
 from collections import defaultdict
 from typing import Optional
 
-from . import ratios
+from . import cohort as _cohort, ratios
 
 
 def _m(mid: str, en: str, fa: str, value, unit: str = "", **extra) -> dict:
-    return {"id": mid, "name": {"en": en, "fa": fa}, "value": None if value is None else round(float(value), 4), "unit": unit, **extra}
+    return {"id": mid, "name": {"en": en, "fa": fa}, "value": None if value is None else round(float(value), 8), "unit": unit, **extra}
 
 
 def _div(a, b) -> Optional[float]:
@@ -44,7 +44,7 @@ def kpi(rows: list[dict]) -> dict:
 
 
 def _pct(x: Optional[float]) -> Optional[float]:
-    return None if x is None else round(x * 100, 2)
+    return None if x is None else round(x * 100, 8)
 
 
 def pricing(rows: list[dict]) -> dict:
@@ -92,7 +92,7 @@ def pricing(rows: list[dict]) -> dict:
 
 
 def _r(x: Optional[float]) -> Optional[float]:
-    return None if x is None else round(x, 4)
+    return None if x is None else round(x, 8)
 
 
 def unit_economics(rows: list[dict]) -> dict:
@@ -187,7 +187,7 @@ def voc(rows: list[dict]) -> dict:
         weights = [r.get("responses") or 1 for r in rs]
         avg = sum(r["score"] * w for r, w in zip(rs, weights)) / sum(weights)
         top = max(r.get("scale_max") or 5 for r in rs)
-        themes.append({"theme": name, "averageScore": round(avg, 3), "scaleMax": top, "scorePct": _pct(avg / top), "responses": sum(r.get("responses") or 0 for r in rs) or None})
+        themes.append({"theme": name, "averageScore": round(avg, 8), "scaleMax": top, "scorePct": _pct(avg / top), "responses": sum(r.get("responses") or 0 for r in rs) or None})
     return {"module": "voc", "available": True, "themes": sorted(themes, key=lambda t: t["scorePct"]), "lowestTheme": min(themes, key=lambda t: t["scorePct"])["theme"],
             "note": "Scores are aggregated only; no text is analysed."}
 
@@ -201,7 +201,8 @@ def behavior(rows: list[dict]) -> dict:
         base = series.get(0)
         out.append({"cohort": name, "size": base, "retentionPct": {str(k): _pct(_div(v, base)) for k, v in sorted(series.items())} if base else None,
                     "note": None if base else "no period_offset 0 row, so retention cannot be computed"})
-    return {"module": "behavior", "available": True, "cohorts": out}
+    # weighted and unweighted averages, like-for-like changes and eligible-cohort counts come from the ONE cohort engine; the app only displays them
+    return {"module": "behavior", "available": True, "cohorts": out, "analysis": _cohort.analyse(rows)}
 
 
 def compute(module: str, rows: list[dict]) -> dict:

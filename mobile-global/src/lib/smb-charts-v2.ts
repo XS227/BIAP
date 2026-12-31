@@ -53,12 +53,20 @@ export function cashflowCharts(result: Row, rows: Row[], currency?: string): Mgm
 
 // ------------------------------------------------------------------ risk heatmap (modules x indicators)
 const RANK: Record<string, number> = { na: -1, none: 0, low: 1, medium: 2, high: 3 };
+/** "Complete" only when the module's input is complete AND nothing is listed as missing; an empty missing list alone proves nothing. */
+const complete = (v: InsightView): RiskCell => {
+  const c = (v.quality?.completeness || '').toLowerCase();
+  if (c === 'complete' && !v.missing.length) return { severity: 'none', text: 'Complete' };
+  if (c === 'incomplete') return { severity: 'medium', text: 'Incomplete' };
+  if (c === 'partial' || v.missing.length) return { severity: 'low', text: v.missing.length ? `Partial (${v.missing.length} missing)` : 'Partial' };
+  return { severity: 'na', text: 'Not stated' };
+};
 const maxSev = (xs: (string | undefined)[]): RiskCell['severity'] => { let best: RiskCell['severity'] = 'none'; for (const x of xs) { const s = (x === 'high' || x === 'medium' || x === 'low' ? x : 'none') as RiskCell['severity']; if (RANK[s] > RANK[best]) best = s; } return best; };
 const word = (s: RiskCell['severity']) => (s === 'high' ? 'High' : s === 'medium' ? 'Medium' : s === 'low' ? 'Low' : s === 'none' ? 'None flagged' : 'No data');
 /** Modules x indicators. Severity colours always come with a text label; a module without data is "No data" (grey), never "low risk". */
 export function riskHeatmap(insights: Record<string, Insight | Row | null | undefined>, titleOf: (id: string) => string, advisor?: Row | null): ChartSpec | null {
   const ids = Object.keys(insights); if (!ids.length) return null;
-  const cols = ['Risk indicators', 'Early warnings', 'Data confidence', 'Missing information', 'Advisor alerts'];
+  const cols = ['Risk indicators', 'Early warnings', 'Analytical support', 'Input completeness', 'Advisor alerts'];
   const adv: Row[] = [...(advisor?.findings || []), ...(advisor?.riskAlerts?.financial || []), ...(advisor?.riskAlerts?.operational || [])];
   const cells: RiskCell[][] = [];
   const rowLabels: string[] = [];
@@ -67,11 +75,11 @@ export function riskHeatmap(insights: Record<string, Insight | Row | null | unde
     if (!v || !v.available) { cells.push(cols.map(() => ({ severity: 'na', text: 'No data' }))); continue; }
     const rs = maxSev(v.risks.map((r) => r.severity || 'medium'));
     const ew = v.early.length ? maxSev(v.early.map((r) => r.severity || 'medium')) : 'none';
-    const lvl = (v.quality?.level || v.quality?.confidence || '').toLowerCase();
-    const dq: RiskCell = !lvl ? { severity: 'na', text: 'Not stated' } : /low|weak|poor/.test(lvl) ? { severity: 'medium', text: 'Low confidence' } : /mod|medium|fair/.test(lvl) ? { severity: 'low', text: 'Moderate' } : { severity: 'none', text: 'High confidence' };
+    const lvl = (v.quality?.support || v.quality?.confidence || v.quality?.level || '').toLowerCase();
+    const dq: RiskCell = !lvl ? { severity: 'na', text: 'Not stated' } : /low|weak|poor/.test(lvl) ? { severity: 'medium', text: 'Low support' } : /mod|medium|fair/.test(lvl) ? { severity: 'low', text: 'Moderate' } : { severity: 'none', text: 'High support' };
     const av = adv.filter((f) => (f.modules || []).includes(id)); const as = maxSev(av.map((f) => String(f.severity)));
     cells.push([{ severity: rs, text: v.risks.length ? `${word(rs)} (${v.risks.length})` : word('none') }, { severity: ew, text: v.early.length ? `${word(ew)} (${v.early.length})` : word('none') }, dq,
-      { severity: v.missing.length ? 'low' : 'none', text: v.missing.length ? `${v.missing.length} item${v.missing.length > 1 ? 's' : ''}` : 'Complete' }, { severity: as, text: av.length ? `${word(as)} (${av.length})` : word('none') }]);
+      complete(v), { severity: as, text: av.length ? `${word(as)} (${av.length})` : word('none') }]);
   }
   return { kind: 'riskheat', id: 'risk-heatmap', title: 'Risk heatmap: modules and indicators', rowLabels, colLabels: cols, cells, note: 'Colour and text show the highest severity found by the rules. "No data" means the module cannot be assessed; it does not mean low risk.' };
 }

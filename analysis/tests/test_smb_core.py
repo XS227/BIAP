@@ -233,7 +233,7 @@ def test_assessment_orders_years_and_reports_trend():
 def test_kpi_growth_margin_and_target():
     rows = [{"period": "2026-01", "revenue": 100.0, "costs": 60.0, "customers": 10, "target_revenue": 120.0}, {"period": "2026-02", "revenue": 120.0, "costs": 66.0, "customers": 12, "target_revenue": 120.0}]
     p = modules.kpi(rows)["periods"]
-    assert p[0]["growthPct"] is None and p[1]["growthPct"] == 20.0 and p[1]["marginPct"] == 45.0 and p[0]["targetAttainmentPct"] == 83.33
+    assert p[0]["growthPct"] is None and p[1]["growthPct"] == 20.0 and p[1]["marginPct"] == 45.0 and abs(p[0]["targetAttainmentPct"] - 83.33) < 0.005
 
 
 def test_pricing_margin_and_elasticity_needs_variation():

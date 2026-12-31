@@ -1,18 +1,25 @@
+import { fx, roundHalfUp } from './smb-round.ts';
 /** Pure helpers for the Business Advisor screen and its PDF report (no React, no network). */
 export type Section = { title: string; rows: { label: string; value: string }[] };
 
 export const SEVERITY_LABEL: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low', info: 'Note' };
 export function severityColor(s: string): string { return s === 'high' ? '#dc2626' : s === 'medium' ? '#d97706' : s === 'low' ? '#0ea5e9' : '#64748b'; }
-export const BASIS_LABEL: Record<string, string> = { calculated: 'Calculated', estimated: 'Estimate', assumption: 'Assumption', official: 'Official', market: 'Market data' };
-export const BASIS_COLOR: Record<string, string> = { calculated: '#15803d', estimated: '#b45309', assumption: '#7c3aed', official: '#0369a1', market: '#0f766e' };
+/** The four kinds of statement the cross-variable agents keep apart. Order is fixed: what was calculated, what the calculations support, what is only a hypothesis, what is missing. */
+export const LAYER_LABEL: Record<string, string> = { confirmed: 'Confirmed calculation', supported: 'Interpretation supported by the figures', hypotheses: 'Hypothesis (not confirmed)', missing: 'Missing information' };
+export function layerLines(layers: any): { key: string; label: string; items: string[] }[] {
+  if (!layers || typeof layers !== 'object') return [];
+  return (['confirmed', 'supported', 'hypotheses', 'missing'] as const).map((k) => ({ key: k, label: LAYER_LABEL[k], items: (Array.isArray(layers[k]) ? layers[k] : []).map(String).filter(Boolean) })).filter((x) => x.items.length > 0);
+}
+export const BASIS_LABEL: Record<string, string> = { unavailable: 'Not calculated', calculated: 'Calculated', estimated: 'Estimate', assumption: 'Assumption', official: 'Official', market: 'Market data' };
+export const BASIS_COLOR: Record<string, string> = { unavailable: '#64748b', calculated: '#15803d', estimated: '#b45309', assumption: '#7c3aed', official: '#0369a1', market: '#0f766e' };
 export const ORIGIN_LABEL: Record<string, string> = { internal: 'Internal data', official: 'Official statements', public: 'Public market data' };
 
 function money(v: number | null | undefined, unit: string, currency?: string): string {
   if (v === null || v === undefined || Number.isNaN(v)) return '—';
-  if (unit === 'ratio') return `${(v * 100).toFixed(1)} %`;
-  if (unit === '%') return `${v.toFixed(1)} %`;
-  if (unit === 'x') return `${v.toFixed(2)}×`;
-  const n = Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US').replace(/,/g, '\u00a0') : String(Math.round(v * 100) / 100);
+  if (unit === 'ratio') return `${fx(v * 100, 1)} %`;
+  if (unit === '%') return `${fx(v, 1)} %`;
+  if (unit === 'x') return `${fx(v, 2)}×`;
+  const n = Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US').replace(/,/g, '\u00a0') : String(roundHalfUp(v, 2));
   return unit === 'money' && currency ? `${n} ${currency}` : unit === 'periods' ? `${n} periods` : n;
 }
 export const metricText = (m: Record<string, any>, currency?: string) => money(m.value, m.unit, currency);
@@ -74,7 +81,7 @@ export function advisorViewModel(a: Vm, titleOf: (id: string) => string = (id) =
     scenarioNote: String(es.scenarioNote || ''),
     findings: (a.findings || []).map(find),
     keyFindings: (a.keyFindings || []).map((k: Vm) => ({ id: k.id, severity: k.severity, text: k.text, basis: k.basis, evidence: ev(k.evidence) })),
-    relationships: (a.relationships || []).map((r: Vm) => ({ id: r.id, title: r.title, status: r.status, assessment: r.assessment || '', statement: r.statement, basis: r.basis, evidence: ev(r.evidence) })),
+    relationships: (a.relationships || []).map((r: Vm) => ({ id: r.id, title: r.title, status: r.status, assessment: r.assessment || '', statement: r.statement, basis: r.basis, evidence: ev(r.evidence), layers: layerLines(r.layers) })),
     riskAlerts: { financial: (a.riskAlerts?.financial || []).map(find), operational: (a.riskAlerts?.operational || []).map(find), cannotAssess: (a.riskAlerts?.cannotAssess || []).map((c: Vm) => `${c.area}: ${c.text}`) },
     conflicts: (a.conflicts || []).map(find),
     plans: horizons.map(([h, key]) => ({ horizon: h, title: HORIZON_LABEL[h], items: ((a[key] as Vm[] | undefined) || recs.filter((r) => r.horizon === h)).map((r: Vm) => ({ priority: r.priority, action: r.action, because: r.because, severity: r.severity, basis: r.basis, evidence: ev(r.evidence) })) })),
@@ -83,7 +90,7 @@ export function advisorViewModel(a: Vm, titleOf: (id: string) => string = (id) =
     forecast: { available: Boolean(fc.available), reason: String(fc.reason || ''), cashFlow: String(a.cashFlow?.reason || ''),
       rows: fc.available ? (fc.revenue?.points || []).map((p: Vm) => ({ label: `Revenue ${p.period} (estimate)`, value: metricText({ value: p.value, unit: 'money' }, cur), range: `${metricText({ value: p.low, unit: 'money' }, cur)} to ${metricText({ value: p.high, unit: 'money' }, cur)}` })) : [],
       assumptions: fcAssump, limitations: (a.forecasts?.limitations || fc.limitations || []).filter(Boolean) as string[] },
-    quality: (a.dataQuality || []).map((q: Vm) => ({ module: q.module, title: titleOf(q.module), line: `${q.rows} rows · ${q.periods?.length ? `${q.periods.length} periods` : 'no period column'} · ${q.completenessPct ?? '—'} % of fields filled · source ${q.source || '—'}`,
+    quality: (a.dataQuality || []).map((q: Vm) => ({ module: q.module, title: titleOf(q.module), line: `${q.rows} rows · ${q.periods?.length ? `${q.periods.length} periods` : 'no period column'} · ${q.completenessPct ?? '—'} % of fields filled · source ${q.source || '—'}${q.reliability?.dimensions ? ` · input completeness ${q.reliability.dimensions.inputCompleteness?.label} · source reliability ${q.reliability.dimensions.sourceReliability?.label} · analytical support ${q.reliability.dimensions.analyticalSupport?.label}` : ''}`,
       reliability: q.reliability?.level || 'low', shares: q.shares ? `calculated ${q.shares.calculated} % · estimated ${q.shares.estimated} % · assumption ${q.shares.assumption} %` : 'no statements yet', limitations: (q.limitations || []) as string[] })),
     metrics: (a.metrics || []).map((m: Vm) => ({ module: m.module, title: titleOf(m.module), name: m.name, value: metricText(m, cur), basis: m.basis, adequacy: m.adequacy ? `${m.adequacy.level} (${m.adequacy.periods} periods)` : '' })),
     missing: (a.missingInformation || []).map((m: Vm) => (m.field && m.kind !== 'relationship' ? `${m.module ? titleOf(m.module) + ': ' : ''}${m.field}, needed for ${m.neededFor}` : m.kind === 'module' ? `${titleOf(m.module)}: adds ${m.neededFor}` : `${m.field}: ${m.neededFor}`)),
@@ -117,7 +124,7 @@ export function coordinationView(a: Record<string, any>): Record<string, any> {
   const cur: string | undefined = a.currency || undefined;
   const co = a.coordination || {};
   return {
-    relationships: (co.relationships || a.relationships || []).map((r: Record<string, any>) => ({ id: r.id, title: r.title, status: r.status, assessment: r.assessment || '', statement: r.statement, basis: r.basis, evidence: (r.evidence || []).map((e: Record<string, any>) => evidenceText(e, cur)) })),
+    relationships: (co.relationships || a.relationships || []).map((r: Record<string, any>) => ({ id: r.id, title: r.title, status: r.status, assessment: r.assessment || '', statement: r.statement, basis: r.basis, evidence: (r.evidence || []).map((e: Record<string, any>) => evidenceText(e, cur)), layers: layerLines(r.layers) })),
     conflicts: (co.conflicts || []).map((x: Record<string, any>) => ({ id: x.id, title: x.title, status: x.status, statusLabel: CONFLICT_LABEL[x.status] || x.status, pair: (x.pair || []).join(' vs '), severity: x.severity || '',
       statement: x.statement, evidence: (x.evidence || []).map((e: Record<string, any>) => evidenceText(e, cur)) })),
     detected: Number(co.conflictsDetected ?? 0),

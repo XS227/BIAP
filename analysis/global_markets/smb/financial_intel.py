@@ -81,7 +81,7 @@ def _f(x) -> Optional[float]:
     return v if v == v and abs(v) != float("inf") else None
 
 
-def _r(x, n=4):
+def _r(x, n=8):
     return None if x is None else round(float(x), n)
 
 
@@ -390,7 +390,22 @@ def compute(datasets: dict, profile: Optional[dict] = None, public: Optional[dic
            "notice": "Calculations on the figures shown; screening signals, not predictions and not advice."}
     if ctype == "listed":
         out["listed"] = _listed_block(public)
+    out["relationships"] = _relationships(datasets, pub)
     return out
+
+
+def _relationships(datasets: dict, public: Optional[dict]) -> list:
+    """Cross-variable reading (revenue vs cost growth, profit vs cash flow, debt vs investment, ...): relationships between figures, with confirmed / supported /
+    hypothesis / missing kept apart. Listed company: its own official annual statements; otherwise the company's own saved rows."""
+    from . import crossvar
+    try:
+        if public is not None and ((public.get("statements") or {}).get("annual")):
+            return crossvar.relationships(crossvar.from_statements(public["statements"]["annual"]), source="official annual statements")
+        used, _sample = insights.select(datasets)
+        return crossvar.relationships(crossvar.from_internal((used.get("risk") or {}).get("rows") or [], (used.get("cashflow") or {}).get("rows") or []),
+                                      unit_economics=(used.get("unit_economics") or {}).get("rows"), source="saved data")
+    except Exception as exc:                                                           # noqa: BLE001 - additive block, never breaks the ratios
+        return [{"id": "cross_variable_error", "status": "cannot_assess", "title": "Cross-variable reading", "statement": f"not available ({type(exc).__name__})", "evidence": [], "basis": "unavailable", "missing": [], "assessment": None}]
 
 
 def attach(result: dict, datasets: dict, profile: Optional[dict] = None, public: Optional[dict] = None) -> dict:

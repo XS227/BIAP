@@ -156,12 +156,12 @@ export default function SmbAdvisorScreen() {
       </> : null}
 
       <SmbText bold>Relationships between areas</SmbText>
-      <SmbGrid>{vm.relationships.map((r: any) => <SmbCard key={r.id} tone={r.status === 'cannot_assess' ? '#94a3b8' : r.assessment === 'concern' ? '#d97706' : '#16a34a'}>
-        <View style={smbStyles.rowWrap}><SmbBadge label={r.status === 'cannot_assess' ? 'Cannot assess' : r.assessment === 'concern' ? 'Watch' : 'No flag'} color={r.status === 'cannot_assess' ? '#64748b' : r.assessment === 'concern' ? '#d97706' : '#16a34a'} /><SmbBadge label={BASIS_LABEL[r.basis] || r.basis} color={BASIS_COLOR[r.basis] || '#64748b'} /></View>
+      <SmbGrid>{vm.relationships.map((r: any) => <SmbCard key={r.id} tone={r.status === 'cannot_assess' ? '#94a3b8' : r.assessment === 'concern' ? '#d97706' : r.assessment === 'ok' ? '#16a34a' : '#0369a1'}>
+        <View style={smbStyles.rowWrap}><SmbBadge label={r.status === 'cannot_assess' ? 'Cannot assess' : r.assessment === 'concern' ? 'Watch' : r.assessment === 'ok' ? 'No flag' : 'Context'} color={r.status === 'cannot_assess' ? '#64748b' : r.assessment === 'concern' ? '#d97706' : r.assessment === 'ok' ? '#16a34a' : '#0369a1'} /><SmbBadge label={BASIS_LABEL[r.basis] || r.basis} color={BASIS_COLOR[r.basis] || '#64748b'} /></View>
         <SmbText bold>{r.title}</SmbText>
         <SmbText small>{r.statement}</SmbText>
         <Pressable accessibilityRole="button" onPress={() => toggle(`rel-${r.id}`)}><SmbText small color={Brand.primary}>{open[`rel-${r.id}`] ? '▾' : '▸'} Evidence ({r.evidence.length})</SmbText></Pressable>
-        {open[`rel-${r.id}`] ? r.evidence.map((e: string, k: number) => <SmbText key={k} small secondary>• {e}</SmbText>) : null}
+        {open[`rel-${r.id}`] ? <>{(r.layers || []).map((l: any) => <View key={l.key}><SmbText small bold>{l.label}</SmbText>{l.items.map((t: string, k: number) => <SmbText key={k} small secondary>• {t}</SmbText>)}</View>)}{r.evidence.map((e: string, k: number) => <SmbText key={k} small secondary>• {e}</SmbText>)}</> : null}
       </SmbCard>)}</SmbGrid>
 
       <SmbText bold>Risk alerts</SmbText>

@@ -51,7 +51,7 @@ def test_response_structure_and_backward_compatible_fields(client):
     assert a["plan"]["shortTerm"] == a["planShortTerm"] and a["plan"]["longTerm"] == a["planLong"]
     assert a["planMedium"], "a medium (3-12 months) plan is present"
     assert all(r["horizon"] == "medium" for r in a["planMedium"])
-    assert {r["id"] for r in a["relationships"]} == {"revenue_profitability", "pricing_margins", "advertising_cac", "retention_ltv", "liquidity_risk", "objectives_actual"}
+    assert {r["id"] for r in a["relationships"]} == {"revenue_profitability", "pricing_margins", "advertising_cac", "retention_ltv", "liquidity_risk", "objectives_actual", "revenue_vs_cost_growth", "profit_vs_cash_flow", "debt_vs_investment", "liquidity_vs_capex", "retention_vs_acquisition", "retained_earnings_vs_equity_debt", "short_term_vs_long_term_investment"}
     assert all(c["kind"] in ("conflict", "data") for c in a["conflicts"])
     assert a["executiveSummary"]["headline"] and f"{len(LOADED)} of {len(ORDER)}" in a["executiveSummary"]["text"]
     assert not a["forecasts"]["revenueProfit"]["available"] and a["forecasts"]["cashFlow"]["available"] is False   # fixture has 3 months: withheld
@@ -74,8 +74,8 @@ def test_missing_data_is_cannot_assess_never_zero_risk():
     rel = {r["id"]: r for r in a["relationships"]}
     for rid in ("revenue_profitability", "liquidity_risk", "advertising_cac", "retention_ltv", "pricing_margins", "objectives_actual"):
         assert rel[rid]["status"] == "cannot_assess" and rel[rid]["assessment"] is None and "Cannot assess" in rel[rid]["statement"] and rel[rid]["evidence"] == []
-        assert rel[rid]["missing"]
-    assert len(a["riskAlerts"]["cannotAssess"]) == 6 and a["riskAlerts"]["financial"] == []
+        assert rel[rid]["missing"] and rel[rid]["basis"] == "unavailable"          # a relationship without its variables is never labelled "calculated"
+    assert len(a["riskAlerts"]["cannotAssess"]) == 13 and a["riskAlerts"]["financial"] == []
     assert not any(f["modules"][0] in ("risk", "kpi") for f in a["findings"])                # no liquidity finding is invented
     assert "Cannot assess" in a["executiveSummary"]["text"]
     assert any(m["kind"] == "relationship" for m in a["missingInformation"])

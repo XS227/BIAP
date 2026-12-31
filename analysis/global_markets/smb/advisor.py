@@ -19,6 +19,9 @@ import re
 from typing import Optional
 
 from . import modules
+from . import confidence as _confidence
+from . import crossvar as _crossvar
+from . import ratios as ratios_mod
 from . import advisor_components as _components
 from .fields import MODULES, ORDER
 
@@ -133,8 +136,7 @@ def analyze(datasets: dict, profile: Optional[dict] = None, public: Optional[dic
         for key, nm, unit in (("marginPct", "Profit margin (latest period)", "%"), ("growthPct", "Revenue growth (latest period)", "%"), ("targetAttainmentPct", "Target attainment (latest period)", "%")):
             if last_kpi.get(key) is not None:
                 metrics.append(_metric(f"kpi_{key}", "kpi", nm, last_kpi[key], unit, "calculated", period=last_kpi["period"]))
-    risk_years = (res.get("risk") or {}).get("years") or []
-    ry = risk_years[-1] if risk_years else None
+    ry = ratios_mod.latest_year(res.get("risk"))              # newest year (years are newest first)
     zone = z = None
     ratios: dict = {}
     if ry:
@@ -424,9 +426,10 @@ class _Ctx:
 
     def period(self, mod: str) -> Optional[str]:
         r = self.res.get(mod) or {}
-        for k in ("periods", "years"):
-            if r.get(k):
-                return str(r[k][-1].get("period"))
+        if r.get("years"):                                            # newest first: the latest is the maximum period, not the last element
+            return str(max(r["years"], key=lambda y: str(y.get("period"))).get("period"))
+        if r.get("periods"):                                          # oldest first
+            return str(r["periods"][-1].get("period"))
         ps = sorted({str(x["period"]) for x in (self.used.get(mod) or {}).get("rows", []) if x.get("period")})
         return ps[-1] if ps else None
 
@@ -455,7 +458,8 @@ def _rel(rid, title, status, assessment, statement, evidence, basis, missing=Non
 
 
 def _cannot(rid, title, why, missing) -> dict:
-    return _rel(rid, title, "cannot_assess", None, f"Cannot assess: {why}. This is not a sign of low risk; the data to judge it is missing.", [], "calculated", missing)
+    # basis "unavailable": a relationship whose variables are missing is never labelled "calculated"
+    return _rel(rid, title, "cannot_assess", None, f"Cannot assess: {why}. This is not a sign of low risk; the data to judge it is missing.", [], "unavailable", missing)
 
 
 def relationships(res, rows, ctx, metrics, ue, cm, cm_src, breakeven, channels, products) -> list:
@@ -511,7 +515,7 @@ def relationships(res, rows, ctx, metrics, ue, cm, cm_src, breakeven, channels, 
     else:
         out.append(_cannot("retention_ltv", "Customer retention and lifetime value", "needs Unit economics with customers lost and revenue", ["unit_economics: customers, churn inputs"]))
     # liquidity vs financial risk
-    ry = ((res.get("risk") or {}).get("years") or [None])[-1]
+    ry = ratios_mod.latest_year(res.get("risk"))
     if ry:
         rr = {r["id"]: r["value"] for r in ry.get("ratios", []) if r.get("available")}
         z = ry.get("altman") or {}
@@ -540,6 +544,10 @@ def relationships(res, rows, ctx, metrics, ue, cm, cm_src, breakeven, channels, 
                         (f"{len(bad)} of {len(items)} governance KPIs are off track." if items else "No governance KPIs saved.") + (f" Revenue is {k['targetAttainmentPct']}% of target in {k['period']}." if k and k.get("targetAttainmentPct") is not None else ""), ev, "calculated"))
     else:
         out.append(_cannot("objectives_actual", "Management objectives and actual performance", "needs Governance KPIs with targets or a KPI revenue target", ["governance: target and current values", "kpi: revenue_target"]))
+    # relationships BETWEEN variables (revenue vs cost growth, profit vs cash flow, debt vs investment, liquidity vs capex, retention vs acquisition, retained earnings, short vs long term)
+    used = ctx.used
+    out.extend(_crossvar.relationships(_crossvar.from_internal((used.get("risk") or {}).get("rows") or [], (used.get("cashflow") or {}).get("rows") or []),
+                                       unit_economics=(used.get("unit_economics") or {}).get("rows"), cohort=(res.get("behavior") or {}).get("analysis"), source=S("risk")))
     return out
 
 
@@ -577,15 +585,25 @@ def scenarios(datasets: dict, profile: Optional[dict], used: dict) -> list:
 
 
 def _reliability(quality: list, metrics: list, findings: list, used: dict) -> list:
-    """Per module reliability indicator: periods and completeness, and the share of its statements that are calculated, estimated or assumption based. No confidence percentage."""
+    """Per module reliability: the SAME three labels and the SAME rule as the module insight (``confidence.assess``): input completeness, source reliability and
+    analytical confidence, plus the share of calculated, estimated and assumption based statements. No confidence percentage."""
+    snapshot_modules = ("pricing", "governance", "journey", "voc")
     for q in quality:
-        st = [m["basis"] for m in metrics if m["module"] == q["module"]] + [e["basis"] for f in findings for e in f["evidence"] if e["module"] == q["module"]]
+        m = q["module"]
+        d = used.get(m) or {}
+        rows = d.get("rows") or []
+        st = [x["basis"] for x in metrics if x["module"] == m] + [e["basis"] for f in findings for e in f["evidence"] if e["module"] == m]
         n = len(st)
         q["shares"] = {b: round(100 * st.count(b) / n, 1) for b in ("calculated", "estimated", "assumption")} if n else None
-        comp = q["completenessPct"] or 0
-        lvl = "low" if q["rows"] < 3 or comp < 60 else "fair" if (q["module"] in ("kpi", "unit_economics", "risk") and len(q["periods"]) < 3) or comp < 85 else "good"
-        q["reliability"] = {"level": lvl, "periods": len(q["periods"]), "completenessPct": q["completenessPct"], "statements": n,
-                            "basis": "number of rows and periods, share of fields filled, and the share of statements that rest on estimates or assumptions (not a statistical confidence)"}
+        opt = [c.name for c in MODULES[m].columns if not c.required]
+        fill = (sum(1 for r in rows for c in opt if r.get(c) not in (None, "")) / (len(opt) * len(rows))) if opt and rows else None
+        n_obs = len(rows) if m in snapshot_modules else len({str(r.get("cohort")) for r in rows}) if m == "behavior" else len(q["periods"]) or len(rows)
+        est_share = (st.count("estimated") + st.count("assumption")) / n if n else None
+        a = _confidence.assess(n_obs=n_obs, snapshot=m in snapshot_modules, fill=fill, est_share=est_share, missing_items=sum(1 for c in opt if not any(r.get(c) not in (None, "") for r in rows)),
+                               source=d.get("source"), sample=d.get("source") == "demo")
+        q["reliability"] = {"level": {"high": "good", "moderate": "fair"}.get(a["confidence"], "low"), "dimensions": a["dimensions"],
+                            "periods": len(q["periods"]), "completenessPct": q["completenessPct"], "statements": n,
+                            "basis": "three separate labels (input completeness, source reliability, analytical support); not a statistical confidence"}
     return quality
 
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from typing import Optional
 
-from . import modules, ratios, shared
+from . import confidence as _conf, modules, ratios, shared
 from .advisor import _adequacy
 from .fields import MODULES, ORDER
 
@@ -118,7 +118,7 @@ NOTICE = "Rule based reading of the figures you entered. No AI service; threshol
 POSSIBLE_NOTE = "Possible explanations are hypotheses suggested by a pattern in the data. Correlation is not causation: none of them is a finding, and each lists the data that would confirm or refute it."
 
 
-def _dq(module: str, rows: list, b: "_B", n_obs: int, snapshot: bool, sample: bool, periods: Optional[list]) -> dict:
+def _dq(module: str, rows: list, b: "_B", n_obs: int, snapshot: bool, sample: bool, periods: Optional[list], source: Optional[str] = None) -> dict:
     """Data quality: level and a descriptive confidence label with the factors behind it. Not a statistical probability."""
     opt = [c.name for c in MODULES[module].columns if not c.required] if module in MODULES else []
     fill = None
@@ -127,19 +127,7 @@ def _dq(module: str, rows: list, b: "_B", n_obs: int, snapshot: bool, sample: bo
     est = sum(1 for f in b.findings if f["basis"] == "estimated")
     tot = len(b.findings)
     est_share = est / tot if tot else None
-    if snapshot:
-        lvl_n = "good" if n_obs >= 8 else "fair" if n_obs >= 4 else "limited" if n_obs >= 2 else "very limited"
-    else:
-        lvl_n = "good" if n_obs >= 12 else "fair" if n_obs >= 6 else "limited" if n_obs >= 3 else "very limited"
-    comp = 1.0 if fill is None else fill
-    if lvl_n == "good" and comp >= 0.8 and (est_share or 0) <= 0.5:
-        level = "good"
-    elif lvl_n in ("good", "fair") and comp >= 0.5:
-        level = "fair"
-    elif lvl_n in ("good", "fair", "limited") or comp >= 0.5:
-        level = "limited"
-    else:
-        level = "insufficient"
+    lvl_n = _conf.observation_level(n_obs, snapshot)
     factors = [{"factor": "observations" if snapshot else "periods", "value": n_obs, "assessment": lvl_n,
                 "note": f"{n_obs} {'observation(s)' if snapshot else 'period(s)'} saved; at least 12 periods (8 observations) rate 'good', 6 (4) 'fair', 3 (2) 'limited'."}]
     if fill is not None:
@@ -158,8 +146,10 @@ def _dq(module: str, rows: list, b: "_B", n_obs: int, snapshot: bool, sample: bo
                         "note": "Saved months are consecutive." if not gaps else f"{gaps} gap(s) between saved months: comparisons use the previous saved period, not necessarily the previous month."})
     if sample:
         factors.append({"factor": "sample_data", "value": True, "assessment": "limited", "note": "Sample data: figures are illustrative, not the company's own."})
-    confidence = {"good": "high", "fair": "moderate"}.get(level, "low")
-    return {"level": level, "confidence": confidence, "confidenceNote": "A descriptive label from the factors below, not a statistical probability.", "factors": factors}
+    ass = _conf.assess(n_obs=n_obs, snapshot=snapshot, fill=fill, est_share=est_share, missing_items=len(b.missing), source=source, sample=sample)
+    return {"level": ass["level"], "confidence": ass["confidence"], "dimensions": ass["dimensions"],
+            "confidenceNote": "Three separate labels: input completeness (how much was entered), source reliability (where it came from) and analytical confidence (how much the calculations can support). Descriptive, not a statistical probability.",
+            "factors": factors}
 
 
 def _no_rule_could_run(rules: list) -> bool:
@@ -187,7 +177,7 @@ def _shape(module: str, ds: Optional[dict], profile: Optional[dict], *, availabl
 
     findings, positive, risks, early, poss = stamp(b.findings), stamp(b.positive), stamp(ordered), stamp(b.early), stamp(b.poss)
     actions = [{"priority": i + 1, **a} for i, a in enumerate(acts)]
-    dq = _dq(module, rows or [], b, n_obs, snapshot, sample, periods) if available else {
+    dq = _dq(module, rows or [], b, n_obs, snapshot, sample, periods, (ds or {}).get("source")) if available else {
         "level": "insufficient", "confidence": "low", "confidenceNote": "A descriptive label from the factors below, not a statistical probability.",
         "factors": [{"factor": "rows", "value": 0, "assessment": "insufficient", "note": reason or "no_data"}]}
     limits = list(b.limits) or ["No analysis is possible without confirmed saved data for this module."]
