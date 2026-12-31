@@ -1,0 +1,8 @@
+[Unit]
+Description=BIAP: bygging av app
+[Slice]
+MemoryHigh=3300M
+MemoryMax=3600M
+MemorySwapMax=1000M
+CPUWeight=10
+CPUQuota=200%
