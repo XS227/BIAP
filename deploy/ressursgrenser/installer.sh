@@ -11,10 +11,10 @@ reload(){ [ -n "${BIAP_PROVE:-}" ] && return 0; systemctl daemon-reload; sudo -u
 if [ "${1:-}" = fjern ]; then
   [ -n "${BIAP_PROVE:-}" ] || systemctl disable --now biap-diskmaal.timer || true
   for u in $FASTE $JOBBER; do rm -f "$S/$u.service.d/$N"; done
-  rm -f "$S/biap.slice" "$S"/biap-diskmaal.{service,timer} "$U/biapforskning.slice" "$U/biap-sustainability-worker.service.d/$N" "$B"/biap-{diskvakt,kjor,diskmaal}
+  rm -f "$S/biap.slice" "$S"/biap-diskmaal.{service,timer} "$U/biapforskning.slice" "$U/biapbygg.slice" "$U/biap-sustainability-worker.service.d/$N" "$B"/biap-{diskvakt,kjor,diskmaal,bygg}
   reload; echo "Fjernet. Start biap-fin, biap-global og biap-mcp på nytt når det passer."; exit 0
 fi
-install -m755 bin/biap-diskvakt bin/biap-kjor bin/biap-diskmaal "$B/"
+install -m755 bin/biap-diskvakt bin/biap-kjor bin/biap-diskmaal bin/biap-bygg "$B/"
 install -m644 system/biap.slice system/biap-diskmaal.service system/biap-diskmaal.timer "$S/"
 for u in $FASTE $JOBBER; do
   [ -f "$S/$u.service" ] || [ -n "${BIAP_PROVE:-}" ] || { echo "hopper over $u (finnes ikke)"; continue; }
@@ -22,8 +22,12 @@ for u in $FASTE $JOBBER; do
   install -d "$S/$u.service.d"; install -m644 $f "$S/$u.service.d/$N"
 done
 install -d -o ubuntu -g ubuntu "$U/biap-sustainability-worker.service.d"
-install -o ubuntu -g ubuntu -m644 user/biapforskning.slice "$U/"
+install -o ubuntu -g ubuntu -m644 user/biapforskning.slice user/biapbygg.slice "$U/"
 install -o ubuntu -g ubuntu -m644 user/jobb.conf "$U/biap-sustainability-worker.service.d/$N"
+# Kotlin i samme prosess som Gradle sparer ca. 1 GB. Andre valg i filen beholdes.
+G=${BIAP_GRADLE:-/home/ubuntu/.gradle}; install -d -o ubuntu -g ubuntu "$G"
+grep -qs '^kotlin.compiler.execution.strategy=' "$G/gradle.properties" || cat user/gradle.properties >> "$G/gradle.properties"
+chown ubuntu:ubuntu "$G/gradle.properties"
 reload
 [ -n "${BIAP_PROVE:-}" ] && { echo "prøve ferdig"; exit 0; }
 systemctl enable --now biap-diskmaal.timer

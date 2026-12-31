@@ -1,0 +1,11 @@
+#!/bin/bash
+# Bygger BIAP-appen (og kjører emulatoren) med tak, så nettsidene på serveren går foran:  biap-bygg bash build.sh
+# Én bygging om gangen. Neste venter i kø i inntil 40 minutter.
+[ $# -gt 0 ] || { echo "bruk: biap-bygg <kommando>"; exit 2; }
+[ -z "${BIAP_BYGG:-}" ] || exec "$@"
+/usr/local/bin/biap-diskvakt || exit 75
+export BIAP_BYGG=1 XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+exec 9>"$HOME/.cache/biap-bygg.lock"
+flock -n 9 || { echo "En annen bygging kjører. Venter i kø."; flock -w 2400 9 || { echo "Ga opp etter 40 minutter."; exit 75; }; }
+# To av fire kjerner, lavest prioritet på CPU og disk. ~/.gradle/gradle.properties lar Kotlin kjøre i samme prosess.
+exec systemd-run --user --scope --quiet --slice=biapbygg.slice nice -n 15 ionice -c3 taskset -c 2,3 "$@"
